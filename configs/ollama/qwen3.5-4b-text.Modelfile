@@ -10,6 +10,7 @@ PARAMETER presence_penalty 1.5
 PARAMETER temperature 1
 PARAMETER top_k 20
 PARAMETER top_p 0.95
+PARAMETER num_gpu 99
 LICENSE """                                Apache License
                            Version 2.0, January 2004
                         http://www.apache.org/licenses/
