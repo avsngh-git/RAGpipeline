@@ -24,7 +24,7 @@ Question text, answers, run views and per-run records stay under ignored
 | Mode and budgets | `deep_research`, default budgets (12 tool calls, 5 papers per wait, 900 s wait cap, 1,800 s active time) |
 | Generator | Ollama `qwen3.5-2b-text:q4_k_m`, settings as served (ADR-0021, ADR-0025) |
 | Services | Host API and `research-worker` (`online` handler) in `sci_research_agent`; Qdrant v1.19.1; RTX 3050 Laptop (4 GB) |
-| Script | [`scripts/phase35_live_evaluation.py`](../../scripts/phase35_live_evaluation.py) |
+| Script | [`scripts/phase35_live_evaluation.py`](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/scripts/phase35_live_evaluation.py) |
 
 ## Scripted CI cases
 

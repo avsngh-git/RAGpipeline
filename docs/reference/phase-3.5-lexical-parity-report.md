@@ -25,7 +25,7 @@ under ignored `local-reference/phase35/lexical-parity/` and
 | Generation configuration | `configs/phase35-generation-index-lexical.example.json` (`sha256:3130e408…`) |
 | Development queries | 21: 10 `calibration-v1`, 9 allowlisted `benchmark-development-questions-v1` (q11–q19), 2 `calibration-v13-development`; each with its family filters |
 | Sampled queries | 200: the first 12 whitespace-separated words of 200 snapshot chunks, chosen with `random.Random(35)` from the chunks sorted by ID |
-| Scripts | [`scripts/phase35_lexical_parity.py`](../../scripts/phase35_lexical_parity.py), [`scripts/phase35_builtin_bm25_comparison.py`](../../scripts/phase35_builtin_bm25_comparison.py) |
+| Scripts | [`scripts/phase35_lexical_parity.py`](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/scripts/phase35_lexical_parity.py), [`scripts/phase35_builtin_bm25_comparison.py`](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/scripts/phase35_builtin_bm25_comparison.py) |
 
 No held-out data was read.
 
