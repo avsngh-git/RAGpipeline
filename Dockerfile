@@ -7,7 +7,8 @@ ENV PYTHONDONTWRITEBYTECODE=1 \
 WORKDIR /app
 
 RUN apt-get update \
-    && apt-get install --yes --only-upgrade libssl3t64 openssl libbrotli1 \
+    && apt-get install --yes --only-upgrade \
+        apt libapt-pkg6.0t64 libbrotli1 libc-bin libc6 libssl3t64 login openssl passwd \
     && rm -rf /var/lib/apt/lists/* \
     && conda install --yes --name base --override-channels -c conda-forge \
         conda=26.9.2 \

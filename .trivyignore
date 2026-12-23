@@ -1,3 +1,4 @@
 # One accepted finding per line:
 #   <CVE-or-GHSA-id> # reason: <why it is accepted>; expires: YYYY-MM-DD
 # tests/test_trivyignore.py rejects entries without a reason or past their expiry.
+CVE-2026-145808 # reason: only affects the transformers serve command, which the image never runs; the fix (5.25.0) needs huggingface_hub 2.x and a check that search results do not change; expires: 2027-01-31
