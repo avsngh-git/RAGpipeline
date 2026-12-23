@@ -1,7 +1,7 @@
 # Phase 3.5 Qdrant compatibility spike (P35-02)
 
 Date: 2026-10-04. Card: P35-02 ([#46](https://github.com/avsngh-git/RAGpipeline/issues/46)).
-Script: [`scripts/phase35_qdrant_spike.py`](../../scripts/phase35_qdrant_spike.py), run against a
+Script: [`scripts/phase35_qdrant_spike.py`](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/scripts/phase35_qdrant_spike.py), run against a
 disposable container with no volume:
 
 ```bash

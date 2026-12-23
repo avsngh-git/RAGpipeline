@@ -18,23 +18,28 @@ dependencies:
   - psycopg-pool=3.3.3
   - websockets=16.1.1
   - numpy=2.5.3
-  - opentelemetry-api=1.45.1
-  - opentelemetry-sdk=1.45.1
-  - opentelemetry-exporter-otlp-proto-http=1.45.1
+  - opentelemetry-api=1.45.2
+  - opentelemetry-sdk=1.45.2
+  - opentelemetry-exporter-otlp-proto-http=1.45.2
   - prometheus_client=0.26.0
   # pip-audit, 2026-10-24: GHSA-fq56-3cx3-fjxp, GHSA-wfhq-q4j2-c37m,
   # GHSA-rfpc-qcw5-3pc4, GHSA-9vhv-jxww-xfm5.
-  - filelock>=4.2.1
+  - filelock>=4.3.0
   # Security floors (pip-audit and Trivy, 2026-10-23).
   - brotli-python>=1.2.1
   - certifi>=2026.10.19
-  - dnspython>=2.9.0
+  - dnspython>=2.9.2
   - pillow>=13.0.0
   - pytorch-cpu=2.14
   - transformers=5.17.0
   - sentence-transformers=6.1.0
   - tokenizers=0.23.2
   - safetensors=0.8.0
+  # orjson has no fixed release for PYSEC-2026-4403 to 4406 (pip-audit, 2026-12-23).
+  # These versions use meteorjson, the Trail of Bits fork with the fixes.
+  - meteorjson>=3.13.0
+  - langgraph-sdk>=0.4.17
+  - langsmith>=0.18.2
   - pip:
       - bm25s==0.3.11
       - huggingface_hub==1.33.0

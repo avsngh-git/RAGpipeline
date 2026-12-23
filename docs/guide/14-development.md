@@ -35,7 +35,7 @@ Other top-level directories:
 | `tests/` | Unit and API tests at the top level; `integration/` for live services; `security/` for attack suites |
 | `benchmarks/` | Frozen retrieval profiles, acceptance configurations, scripted regression cases |
 | `configs/` | Versioned JSON configurations and Ollama model files |
-| `scripts/` | Demo loader and smoke test, migration wrapper, evaluation and acceptance scripts from each phase |
+| `scripts/` | Demo loader and smoke test, migration wrapper, index export and generator checks. Finished one-time assessment and experiment scripts are kept in the `v1.0.0` tag |
 | `docs/` | This guide, ADRs, operations guides, reports, plans and the specification |
 | `local-reference/`, `manifests/`, `data/` | Git-ignored private data: review files, indexes, model caches, artifacts, run outputs |
 
