@@ -78,6 +78,7 @@ The repository ignores `.env`; keep real credentials there and out of commits. S
 | `TRANSFORMERS_OFFLINE` | Same value as `HF_HUB_OFFLINE` ([Compose](../../docker-compose.yml)) | Keeps Transformers in offline mode after setup ([Compose](../../docker-compose.yml)). |
 | `RESEARCH_PLATFORM_LLM_BASE_URL` | `http://ollama:11434` ([Compose](../../docker-compose.yml)) | Sets the optional Ollama endpoint ([Compose](../../docker-compose.yml)). |
 | `RESEARCH_PLATFORM_LLM_MODEL` | `qwen3.5-2b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the optional Ollama model ([Compose](../../docker-compose.yml)). |
+| `RESEARCH_PLATFORM_LLM_WRITER_MODEL` | `qwen3.5-4b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the Ollama model that writes answers ([Compose](../../docker-compose.yml)). |
 | `OPENALEX_API_KEY` | Empty ([Compose](../../docker-compose.yml)) | Optional OpenAlex credential for online discovery ([settings](../../src/research_platform/config.py)). |
 | `RESEARCH_PLATFORM_DEPENDENCY_TIMEOUT_SECONDS` | `2` ([Compose](../../docker-compose.yml)) | Bounds PostgreSQL and Qdrant readiness checks ([readiness](../../src/research_platform/services/readiness.py)). |
 

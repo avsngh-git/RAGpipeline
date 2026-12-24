@@ -1,5 +1,6 @@
 """Deterministic model client for offline workflows and tests."""
 
+import json
 from collections import deque
 from collections.abc import Mapping
 from dataclasses import dataclass
@@ -38,15 +39,21 @@ class ScriptedReply:
 
 
 class ScriptedLLM:
-    """Consume predefined replies while recording every model call."""
+    """Consume predefined replies while recording every model call.
+
+    A run makes one line-selection call per passage. Unless the next reply is for such a
+    call, it is answered with ``selected_lines``, so that scripts need not list them all.
+    """
 
     def __init__(
         self,
         replies: Sequence[ScriptedReply],
         *,
         identity: ModelIdentity | None = None,
+        selected_lines: tuple[int, ...] = (1,),
     ) -> None:
         self._replies = deque(replies)
+        self._selected_lines = selected_lines
         self._identity = identity or ModelIdentity(
             name="scripted",
             runtime="scripted",
@@ -65,6 +72,15 @@ class ScriptedLLM:
         """Return the next matching reply, validated against the requested model."""
 
         self.calls.append(call)
+        if call.kind is CallKind.SELECT and not (
+            self._replies and self._replies[0].kind is CallKind.SELECT
+        ):
+            self._replies.appendleft(
+                ScriptedReply(
+                    kind=CallKind.SELECT,
+                    content=json.dumps({"lines": self._selected_lines}),
+                )
+            )
         if not self._replies:
             raise AssertionError(
                 f"script exhausted; expected {call.kind.value}, actual <none>"

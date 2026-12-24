@@ -375,7 +375,12 @@ async def _build_research_services(
     from research_platform.agents.graph_quick import build_quick_graph
     from research_platform.config import DiscoverySettings
     from research_platform.ingestion.provenance import code_revision
-    from research_platform.llm.ollama import OllamaClient, decoding_settings
+    from research_platform.llm.ollama import (
+        OllamaClient,
+        decoding_settings,
+        unload_ollama_model,
+        writer_decoding_settings,
+    )
     from research_platform.llm.probe import OllamaProbe
     from research_platform.observability.content import (
         TraceContent,
@@ -390,10 +395,12 @@ async def _build_research_services(
     from research_platform.runs.executor import RunExecutor
     from research_platform.runs.repository import RunRepository
     from research_platform.runs.runner import (
+        AnswerWriter,
         ResearchRunner,
         RunnerDependencies,
         resolve_serving_identity,
     )
+    from research_platform.search.gpu_handoff import GpuHandoff
     from research_platform.search.paper_related import RelatedPaperReader
     from research_platform.tools.research_tools import ResearchTools
     from research_platform.worker.queue import IngestionQueue
@@ -429,6 +436,21 @@ async def _build_research_services(
         )
     )
     llm = OllamaClient.from_settings(llm_http, settings)
+    handoff = (
+        GpuHandoff(
+            (runtime.embedder.move, runtime.reranker.move),
+            before=lambda: unload_ollama_model(
+                settings.llm_base_url, settings.llm_model
+            ),
+        )
+        if getattr(getattr(runtime, "reranker_runtime", None), "device", None) == "cuda"
+        else None
+    )
+    writer = AnswerWriter(
+        llm=OllamaClient.writer_from_settings(llm_http, settings),
+        decoding=writer_decoding_settings(settings),
+        slot=handoff.lend if handoff is not None else None,
+    )
     checkpointer = await stack.enter_async_context(
         open_checkpointer(settings.database_url)
     )
@@ -439,6 +461,8 @@ async def _build_research_services(
             repository=store,
             tools=tools,
             llm=llm,
+            writer=writer,
+            rank_lines=runtime.reranker.score_texts,
             checkpointer=checkpointer,
             serving=serving,
             thinking=settings.llm_thinking,
@@ -473,7 +497,9 @@ async def _build_research_services(
         store=store,
         executor=executor,
         serving=serving,
-        llm_available=OllamaProbe(llm_http, model=settings.llm_model),
+        llm_available=OllamaProbe(
+            llm_http, models=(settings.llm_model, settings.llm_writer_model)
+        ),
     )
 
 

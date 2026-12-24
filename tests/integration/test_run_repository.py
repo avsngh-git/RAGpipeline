@@ -216,10 +216,12 @@ def test_abstract_evidence_saved_and_cited() -> None:
                 ClaimResult(
                     claim_id="claim-1",
                     text="The abstract reports a useful result.",
-                    quote="The abstract describes a useful result.",
                     evidence=(
                         EvidenceCitation(
-                            handle="E1", chunk_id=abstract_id, paper_id=paper_id
+                            handle="E1",
+                            chunk_id=abstract_id,
+                            paper_id=paper_id,
+                            quote="The abstract describes a useful result.",
                         ),
                     ),
                     support=SupportLabel.SUPPORTED,
@@ -236,6 +238,10 @@ def test_abstract_evidence_saved_and_cited() -> None:
 
         assert kind == "abstract"
         assert stored.claims[0].evidence[0].chunk_id == abstract_id
+        assert (
+            stored.claims[0].evidence[0].quote
+            == "The abstract describes a useful result."
+        )
 
     _with_database(exercise)
 

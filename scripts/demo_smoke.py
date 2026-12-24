@@ -162,13 +162,15 @@ def _run_integrity(run: Any, papers_with_claim: list[bool]) -> bool:
     valid = True
     for claim in claims:
         papers_with_claim.append(True)
-        if not isinstance(claim, dict) or claim.get("quote") is None:
-            valid = False
-            continue
-        evidence = claim.get("evidence")
+        evidence = claim.get("evidence") if isinstance(claim, dict) else None
         if not isinstance(evidence, list):
             valid = False
             continue
+        # Runs from before ADR-0036 keep one quote on the claim instead.
+        if claim.get("quote") is None and any(
+            not isinstance(item, dict) or item.get("quote") is None for item in evidence
+        ):
+            valid = False
         if any(
             not isinstance(item, dict) or item.get("paper_id") not in paper_ids
             for item in evidence

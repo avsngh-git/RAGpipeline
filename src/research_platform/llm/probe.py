@@ -1,4 +1,4 @@
-"""Cached health probe for the configured Ollama model."""
+"""Cached health probe for the configured Ollama models."""
 
 from __future__ import annotations
 
@@ -10,22 +10,21 @@ import httpx
 
 
 class OllamaProbe:
-    """Cached check that Ollama answers and has the configured model."""
+    """Cached check that Ollama answers and has every configured model."""
 
     def __init__(
         self,
         http: httpx.AsyncClient,
         *,
-        model: str,
+        models: tuple[str, ...],
         ttl_seconds: float = 15.0,
         timeout_seconds: float = 2.0,
         clock: Callable[[], float] = time.monotonic,
     ) -> None:
         self._http = http
-        self._model = model
-        self._expected_names = {model}
-        if ":" not in model:
-            self._expected_names.add(f"{model}:latest")
+        self._models = {
+            model if ":" in model else f"{model}:latest" for model in models
+        }
         self._ttl_seconds = ttl_seconds
         self._timeout_seconds = timeout_seconds
         self._clock = clock
@@ -40,18 +39,13 @@ class OllamaProbe:
             response = await self._http.get("/api/tags", timeout=self._timeout_seconds)
             payload: Any = response.json()
             models = payload.get("models") if isinstance(payload, dict) else None
-            available = (
-                response.status_code == 200
-                and isinstance(models, list)
-                and any(
-                    isinstance(item, dict)
-                    and any(
-                        item.get(key) in self._expected_names
-                        for key in ("name", "model")
-                    )
-                    for item in models
-                )
-            )
+            installed = {
+                item.get(key)
+                for item in (models if isinstance(models, list) else ())
+                if isinstance(item, dict)
+                for key in ("name", "model")
+            }
+            available = response.status_code == 200 and self._models <= installed
         except (httpx.HTTPError, ValueError, TypeError):
             available = False
         self._cached_at = now

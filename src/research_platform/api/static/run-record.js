@@ -72,6 +72,28 @@ function formatSummary(summary) {
   return Object.entries(summary || {}).map(([key, value]) => `${key}: ${typeof value === "string" ? value : JSON.stringify(value)}`).join(" · ");
 }
 
+// One model call reads one passage, so a run has dozens in a row: fold them together.
+function selectionGroup(list, openSet) {
+  const last = list.lastElementChild;
+  if (last?.dataset.group === "select") {
+    const calls = last.querySelector("ol");
+    last.querySelector("summary").textContent = `Picked the lines that answer the question from ${calls.children.length + 1} passages`;
+    return calls;
+  }
+  const calls = h("ol", { class: "story" });
+  const details = h("details", { open: openSet.has("select-group") },
+    h("summary", { text: "Picked the lines that answer the question from 1 passage" }), calls);
+  details.addEventListener("toggle", (event) => {
+    if (event.target !== details) return;
+    if (details.open) openSet.add("select-group");
+    else openSet.delete("select-group");
+  });
+  const item = h("li", { class: "model" }, details);
+  item.dataset.group = "select";
+  list.append(item);
+  return calls;
+}
+
 export function renderStory(view, record, textCache, openSet, fetchText) {
   const list = h("ol", { class: "story" });
   const events = storyEvents(record);
@@ -81,7 +103,7 @@ export function renderStory(view, record, textCache, openSet, fetchText) {
     const failed = event.status === "failed" || event.status === "rejected";
     const item = h("li", { class: [isModel ? "model" : "tool", failed ? "fail" : ""].filter(Boolean).join(" ") });
     const title = isModel
-      ? ({ plan: "Planned the next searches", evaluate: "Judged whether the evidence was enough", synthesize: "Wrote the answer", judge: "Checked claim support", probe: "Checked the model" }[event.kind] || `Model call · ${event.kind}`)
+      ? ({ plan: "Planned the next searches", evaluate: "Judged whether the evidence was enough", select: "Read one passage", synthesize: "Wrote the answer", judge: "Chose papers to import", probe: "Checked the model" }[event.kind] || `Model call · ${event.kind}`)
       : "Tool call";
     item.append(h("div", { class: "spread" },
       h("strong", { text: title }), h("span", { class: "muted num", text: fmtMs(event.duration_ms || 0) })));
@@ -125,7 +147,8 @@ export function renderStory(view, record, textCache, openSet, fetchText) {
         event.status === "cached" ? "cached" : `${event.status}${event.error_category ? ` · ${event.error_category}` : ""}`,
         event.status === "cached" ? "" : failed ? "bad" : "warn"));
     }
-    list.append(item);
+    if (event.kind === "select" && isModel) selectionGroup(list, openSet).append(item);
+    else list.append(item);
   }
   if (activeStatuses.includes(view.status)) {
     const last = events.map((event) => event.recorded_at).filter(Boolean).at(-1) || view.created_at;

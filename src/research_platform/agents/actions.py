@@ -52,6 +52,19 @@ class DiscoverPapersAction(_ActionModel):
         return self
 
 
+class DiscoverByKeywordsAction(_ActionModel):
+    """The fallback for a failed ``discover_papers``; only code requests it.
+
+    It is not in ``Action``, so a model can neither see nor propose it.
+    """
+
+    tool: Literal["discover_by_keywords"] = "discover_by_keywords"
+    terms: tuple[str, ...] = Field(min_length=1, max_length=4)
+    year_from: int | None = Field(None, ge=2020, le=2100)
+    year_to: int | None = Field(None, ge=2020, le=2100)
+    limit: int = Field(10, ge=1, le=10)
+
+
 class RequestIngestionAction(_ActionModel):
     tool: Literal["request_ingestion"]
     paper_ids: tuple[str, ...] = Field(min_length=1, max_length=5)
@@ -93,6 +106,7 @@ Action = Annotated[
     | FindRelatedPapersAction,
     Field(discriminator="tool"),
 ]
+RunnableAction = Action | DiscoverByKeywordsAction
 
 
 class ActionBatch(_ActionModel):
@@ -121,7 +135,7 @@ class SufficiencyDecision(_ActionModel):
         return data
 
 
-def action_key(action: Action) -> str:
+def action_key(action: RunnableAction) -> str:
     """Return a canonical duplicate-detection key for an action."""
     payload = action.model_dump(mode="json")
     if "query" in payload:

@@ -13,8 +13,12 @@ from uuid import UUID
 
 from opentelemetry.trace import Status, StatusCode
 
-from research_platform.agents.actions import Action
-from research_platform.agents.answering import answer_question
+from research_platform.agents.actions import Action, RunnableAction
+from research_platform.agents.answering import (
+    RankLines,
+    WriterSlot,
+    answer_question,
+)
 from research_platform.agents.evidence import EvidenceRegistry
 from research_platform.agents.prompts import format_observation
 from research_platform.agents.state import ResearchState
@@ -74,6 +78,10 @@ class NodeDependencies:
     pause_active: Callable[[], AbstractAsyncContextManager[None]] = _no_pause
     sleep: Callable[[float], Awaitable[None]] = asyncio.sleep
     now: Callable[[], datetime] = field(default=_utc_now)
+    # See answer_question for these three.
+    writer: LLMClient | None = None
+    writer_slot: WriterSlot | None = None
+    rank_lines: RankLines | None = None
 
 
 def effective_context(deps: NodeDependencies, state: ResearchState) -> ToolContext:
@@ -168,7 +176,11 @@ def to_tool_call_record(observation: ToolObservation) -> ToolCallRecord:
 
 
 async def _run_action(
-    deps: NodeDependencies, state: ResearchState, action: Action
+    deps: NodeDependencies,
+    state: ResearchState,
+    action: RunnableAction,
+    *,
+    evidence_first: bool = False,
 ) -> tuple[dict[str, Any], ToolObservation]:
     with get_tracer().start_as_current_span(f"tool.{action.tool}") as span:
         observation, ledger = await deps.tools.execute(
@@ -176,9 +188,13 @@ async def _run_action(
         )
         TOOL_CALLS.labels(observation.tool, observation.status).inc()
         TOOL_LATENCY.labels(observation.tool).observe(observation.duration_ms / 1000)
+        max_passages = deps.context.budgets.max_evidence_passages
+        if evidence_first:
+            # The first searches usually fill the registry, so passages that must be
+            # shown get room of their own.
+            max_passages += len(observation.evidence)
         registry, new_refs = state["registry"].register(
-            observation.evidence,
-            max_passages=deps.context.budgets.max_evidence_passages,
+            observation.evidence, max_passages=max_passages, first=evidence_first
         )
 
         await deps.repository.append_tool_call(
@@ -225,10 +241,17 @@ async def run_action(
 
 
 async def run_action_observed(
-    deps: NodeDependencies, state: ResearchState, action: Action
+    deps: NodeDependencies,
+    state: ResearchState,
+    action: RunnableAction,
+    *,
+    evidence_first: bool = False,
 ) -> tuple[dict[str, Any], ToolObservation]:
-    """Like ``run_action``, also returning the observation."""
-    return await _run_action(deps, state, action)
+    """Like ``run_action``, also returning the observation.
+
+    ``evidence_first`` puts the new passages ahead of all earlier evidence.
+    """
+    return await _run_action(deps, state, action, evidence_first=evidence_first)
 
 
 async def record_observation(
@@ -276,5 +299,8 @@ async def answer_node(deps: NodeDependencies, state: ResearchState) -> dict[str,
         texts=texts,
         budgets=deps.context.budgets,
         thinking=deps.thinking,
+        writer=deps.writer,
+        writer_slot=deps.writer_slot,
+        rank_lines=deps.rank_lines,
     )
     return {"answer": answer, "model_calls": state["model_calls"] + answer.model_calls}

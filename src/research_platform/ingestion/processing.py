@@ -88,6 +88,7 @@ class PdfEvidenceProcessor:
         excluded_source_pages_by_document: Mapping[UUID, frozenset[int]] | None = None,
         source_content_review_identity: str | None = None,
         reuse_snapshot_extractions: bool = False,
+        omit_flagged_tables: bool = False,
     ) -> None:
         self._pool = pool
         self._snapshot_id = snapshot_id
@@ -111,6 +112,7 @@ class PdfEvidenceProcessor:
             raise ValueError("source content review identity must be a SHA-256 ID")
         self._source_content_review_identity = source_content_review_identity
         self._reuse_snapshot_extractions = reuse_snapshot_extractions
+        self._omit_flagged_tables = omit_flagged_tables
         if reuse_snapshot_extractions and snapshot_id is None:
             raise ValueError("snapshot extraction reuse requires a snapshot")
         self._selected_extractions: dict[UUID, _SelectedExtractionCheckpoint] = {}
@@ -140,6 +142,8 @@ class PdfEvidenceProcessor:
                 "parser_configuration_id": parser_id,
                 "source_content_review": self._source_content_review_record(),
             }
+            if self._omit_flagged_tables:
+                extraction_configuration["flagged_tables"] = "omitted"
             extraction_configuration_id = _identity(extraction_configuration)
         if self._chunking.strategy == "section-aware":
             chunking_configuration: dict[str, object] = {
@@ -473,16 +477,19 @@ class PdfEvidenceProcessor:
             result = _exclude_source_pages(result, excluded_pages)
 
         flagged = set(tables_requiring_vision_review(result))
-        reviewed_tables = tuple(
-            replace(table, requires_vision_review=table.ordinal in flagged)
-            for table in result.tables
-        )
+        if self._omit_flagged_tables:
+            tables = _without_tables(result.tables, flagged)
+        else:
+            tables = tuple(
+                replace(table, requires_vision_review=table.ordinal in flagged)
+                for table in result.tables
+            )
         result = replace(
             result,
             extraction_id=extraction_id,
             configuration_id=prepared.extraction_configuration_id,
             configuration=dict(prepared.extraction_configuration),
-            tables=reviewed_tables,
+            tables=tables,
         )
         try:
             persisted = await EvidenceRepository(self._pool).persist(result, ())
@@ -503,6 +510,7 @@ class PdfEvidenceProcessor:
             "section_count": persisted.section_count,
             "table_count": persisted.table_count,
             "vision_review_table_ordinals": sorted(flagged),
+            "flagged_tables_omitted": self._omit_flagged_tables,
         }
         if self._snapshot_id is not None:
             output_references["snapshot_id"] = str(self._snapshot_id)
@@ -716,6 +724,14 @@ def _identity(value: Mapping[str, object]) -> str:
         dict(value), sort_keys=True, separators=(",", ":"), ensure_ascii=False
     )
     return "sha256:" + hashlib.sha256(canonical.encode("utf-8")).hexdigest()
+
+
+def _without_tables(
+    tables: tuple[ExtractedTable, ...], omitted_ordinals: set[int]
+) -> tuple[ExtractedTable, ...]:
+    """Drop the given tables and renumber the rest."""
+    kept = [table for table in tables if table.ordinal not in omitted_ordinals]
+    return tuple(replace(table, ordinal=index) for index, table in enumerate(kept))
 
 
 def _exclude_source_pages(

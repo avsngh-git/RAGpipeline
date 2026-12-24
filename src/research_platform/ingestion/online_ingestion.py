@@ -348,6 +348,9 @@ class OnlineIngestionService:
             parser_config=parser_config,
             chunking_config=self._chunking,
             tokenizer=E5SmallV2Embedder(device=self._device),  # type: ignore[arg-type]
+            # Nobody reviews tables during a run, so a flagged table is left out and the
+            # rest of the paper is imported.
+            omit_flagged_tables=True,
         )
         prepared = await processor.prepare()
         configuration: dict[str, object] = {

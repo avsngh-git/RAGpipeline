@@ -5,6 +5,9 @@ date: 2026-10-11
 
 # Scope words in claim verification, and two prompt trials not adopted
 
+[ADR-0036](0036-answers-from-selected-source-lines.md) (proposed) replaces the synthesis and verification
+decisions here.
+
 Requested by the project owner on 2026-10-10 after a review of the model's thinking, and
 accepted by the owner on 2026-10-11. This
 amends decision 4 of [ADR-0025](0025-verified-quote-synthesis-with-thinking.md) (the words

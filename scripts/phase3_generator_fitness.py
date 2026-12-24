@@ -219,6 +219,7 @@ def validate_case_coverage(cases: Sequence[FitnessCase]) -> None:
         CallKind.EVALUATE: 3,
         CallKind.SYNTHESIZE: 3,
         CallKind.JUDGE: 3,
+        CallKind.SELECT: 0,
         CallKind.PROBE: 0,
     }
     if counts != expected_counts:

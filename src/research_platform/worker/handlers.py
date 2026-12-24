@@ -10,7 +10,6 @@ from typing import Protocol, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
-import httpx
 
 from research_platform.ingestion.generation_append import AppendReport
 from research_platform.ingestion.online_ingestion import PaperIngestOutcome
@@ -200,21 +199,6 @@ async def published_chunking_configuration(
             "configuration"
         )
     return cast(Mapping[str, object], configurations[0])
-
-
-async def unload_ollama_model(base_url: str, model: str) -> None:
-    """Ask Ollama to unload the generator before extraction uses the GPU."""
-    try:
-        async with httpx.AsyncClient(base_url=base_url, timeout=30) as http:
-            response = await http.post(
-                "/api/generate", json={"model": model, "keep_alive": 0}
-            )
-            response.raise_for_status()
-    except httpx.HTTPError as error:
-        _LOG.warning(
-            "could not unload the Ollama model",
-            extra={"error_type": type(error).__name__},
-        )
 
 
 @asynccontextmanager

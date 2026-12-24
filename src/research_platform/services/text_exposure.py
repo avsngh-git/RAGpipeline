@@ -31,7 +31,16 @@ def redact_run_view(view: ResearchRunView, *, text_allowed: bool) -> ResearchRun
     return view.model_copy(
         update={
             "claims": tuple(
-                claim.model_copy(update={"quote": None}) for claim in view.claims
+                claim.model_copy(
+                    update={
+                        "quote": None,
+                        "evidence": tuple(
+                            citation.model_copy(update={"quote": None})
+                            for citation in claim.evidence
+                        ),
+                    }
+                )
+                for claim in view.claims
             )
         }
     )

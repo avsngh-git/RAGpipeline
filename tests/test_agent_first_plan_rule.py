@@ -56,7 +56,7 @@ def test_base_searches_come_first_then_the_model_action() -> None:
     assert isinstance(evidence, SearchEvidenceAction)
     assert (evidence.query, evidence.limit, evidence.paper_ids) == (_QUESTION, 20, ())
     assert isinstance(discover, DiscoverPapersAction)
-    assert (discover.query, discover.limit) == (_QUESTION, 5)
+    assert (discover.query, discover.limit) == (_QUESTION, 10)
     assert model == _search("FiQA")
 
 

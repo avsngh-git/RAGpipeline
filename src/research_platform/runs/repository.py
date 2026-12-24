@@ -599,11 +599,16 @@ class RunRepository:
                     )
                     await connection.executemany(
                         """
-                        INSERT INTO claim_evidence (claim_id, chunk_id, handle)
-                        VALUES ($1, $2, $3)
+                        INSERT INTO claim_evidence (claim_id, chunk_id, handle, quote)
+                        VALUES ($1, $2, $3, $4)
                         """,
                         [
-                            (claim_id, citation.chunk_id, citation.handle)
+                            (
+                                claim_id,
+                                citation.chunk_id,
+                                citation.handle,
+                                citation.quote,
+                            )
                             for citation in claim.evidence
                         ],
                     )
@@ -763,7 +768,7 @@ class RunRepository:
                 """
                 SELECT claim.ordinal, claim.claim_text, claim.support, claim.quote,
                        evidence.handle, evidence.chunk_id, evidence.paper_id,
-                       evidence.metadata
+                       evidence.metadata, mapping.quote AS cited_lines
                 FROM claims AS claim
                 LEFT JOIN claim_evidence AS mapping ON mapping.claim_id = claim.id
                 LEFT JOIN research_run_evidence AS evidence
@@ -798,6 +803,7 @@ class RunRepository:
                 handle=row["handle"],
                 chunk_id=row["chunk_id"],
                 paper_id=row["paper_id"],
+                quote=row["cited_lines"],
             )
             citations.append(citation)
             metadata = _json_mapping(row["metadata"])

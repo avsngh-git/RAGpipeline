@@ -49,11 +49,7 @@ from research_platform.tools.research_tools import ResearchTools, ToolLedger
 
 TEST_DATABASE_URL = os.environ.get("RESEARCH_PLATFORM_TEST_DATABASE_URL")
 _IDENTITY = ModelIdentity(name="scripted", runtime="scripted", context_tokens=8192)
-_SYNTHESIS = (
-    '{"relevant_handles":["E1"],"insufficient_evidence":false,'
-    '"claims":[{"handle":"E1","quote":"retrieval improves ranking",'
-    '"text":"Retrieval improves ranking"}],"answer":"Retrieval improves ranking [E1]"}'
-)
+_SYNTHESIS = '{"statements":[{"facts":[1],"text":"Retrieval improves ranking"}]}'
 
 pytestmark = [
     pytest.mark.integration,

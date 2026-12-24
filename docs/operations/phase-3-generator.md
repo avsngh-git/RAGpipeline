@@ -31,7 +31,7 @@ vision projector (`mmproj-*`) file.
 | Argument | File | Hugging Face revision | SHA-256 |
 | --- | --- | --- | --- |
 | `2b` (default, active) | `unsloth/Qwen3.5-2B-GGUF` `Qwen3.5-2B-Q4_K_M.gguf` (1,280,835,840 bytes) | `f6d5376be1edb4d416d56da11e5397a961aca8ae` | `aaf42c8b7c3cab2bf3d69c355048d4a0ee9973d48f16c731c0520ee914699223` |
-| `4b` (comparison only) | `unsloth/Qwen3.5-4B-GGUF` `Qwen3.5-4B-Q4_K_M.gguf` | `35edb278feb3f797d270a605d9745cab09538c12` | `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4` |
+| `4b` (active, writes answers) | `unsloth/Qwen3.5-4B-GGUF` `Qwen3.5-4B-Q4_K_M.gguf` | `35edb278feb3f797d270a605d9745cab09538c12` | `00fe7986ff5f6b463e62455821146049db6f9313603938a70800d1fb69ef11a4` |
 
 ```bash
 scripts/phase3_fetch_generator.sh 2b
@@ -43,7 +43,8 @@ docker compose --profile llm exec -T ollama ollama create qwen3.5-2b-text:q4_k_m
 `configs/ollama/qwen3.5-2b-text.Modelfile` uses the `qwen3.5` renderer and parser and
 sets `PARAMETER num_gpu 99`. Ollama's automatic layer fit otherwise leaves layers on the
 CPU even when GPU memory is free, which cut the 4B model to about 1 token/second.
-`configs/ollama/qwen3.5-4b-text.Modelfile` imports the 4B the same way for comparisons.
+`configs/ollama/qwen3.5-4b-text.Modelfile` imports the 4B the same way (fetch it with `4b`); it writes the answers
+([ADR-0036](../adr/0036-answers-from-selected-source-lines.md)).
 
 Without the `llm` profile, `docker compose up` starts only PostgreSQL, Qdrant and the API.
 Imported models are kept in the `ollama_models` named volume.
@@ -194,12 +195,11 @@ Since 2026-10-11 ([ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md)
 may use "both", "all", "best", "highest", "lowest", "worst", "largest" or "smallest" only
 if its quote does. Restart the API and worker to load it.
 
-Synthesis thinks with no output cap ([ADR-0025](../adr/0025-verified-quote-synthesis-with-thinking.md)):
-expect about 2 to 7 minutes per run on the RTX 3050. The defaults are
-`RESEARCH_PLATFORM_LLM_THINKING=plan,evaluate,synthesize` (evaluate added on 2026-10-07, Phase 4 owner decision 7; evaluation is then uncapped like synthesis), a 32,768-token context, a 1,200-second
-call timeout and a 1,800-second run budget. A view's claims each carry the `quote` that
-code verified against the cited passage; apply migration 017 (`scripts/migrate.py`) to the
-serving database before running this version.
+Since ADR-0036, the 2B model selects source lines and the 4B model writes the claims, both without
+thinking. The defaults are `RESEARCH_PLATFORM_LLM_THINKING=plan,evaluate`, a 32,768-token context for
+the 2B and 8,192 for the 4B, a 1,200-second call timeout and a 1,800-second run budget. Each citation
+in a run view carries the source lines its claim rests on. Before running this version, apply
+migration 030 (`scripts/migrate.py`) to the serving database and import the 4B model.
 
 Changes on 2026-10-08:
 - **Sampling is sent with every call and recorded in `llm_calls.options`:** temperature 1,

@@ -184,6 +184,20 @@ def diagnose(inputs: DiagnosisInputs) -> RunDiagnosis:
                 detail=", ".join(sorted(names)),
             )
         )
+    searches = [
+        call
+        for call in inputs.tool_calls
+        if call.tool_name in {"discover_papers", "discover_by_keywords"}
+    ]
+    if searches and not any(call.status == "succeeded" for call in searches):
+        findings.append(
+            Finding(
+                code="online_search_failed",
+                detail=", ".join(
+                    sorted({call.error_category or "unknown" for call in searches})
+                ),
+            )
+        )
     rejected = Counter(
         call.error_category or "unknown"
         for call in inputs.tool_calls
@@ -270,7 +284,7 @@ def _stage(inputs: DiagnosisInputs) -> DiagnosisStage:
             if not failed:
                 return DiagnosisStage.GENERATION
             kind = failed[-1].record.kind.value
-            if kind == "synthesize":
+            if kind in ("select", "synthesize"):
                 return DiagnosisStage.GENERATION
             if kind in ("plan", "evaluate"):
                 return DiagnosisStage.PLANNING

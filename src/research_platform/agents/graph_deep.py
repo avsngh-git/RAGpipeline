@@ -21,6 +21,11 @@ from research_platform.agents.actions import (
     SufficiencyDecision,
 )
 from research_platform.agents.evidence import pack_evidence
+from research_platform.agents.importing import (
+    discover_by_keywords,
+    import_relevant_papers,
+    search_imported_papers,
+)
 from research_platform.agents.nodes import (
     NodeDependencies,
     answer_node,
@@ -94,7 +99,7 @@ def default_actions(question: str, filters: ResearchFilters) -> tuple[Action, ..
     )
 
 
-PLAN_POLICY: Final = "p4-first-plan-searches-v5"
+PLAN_POLICY: Final = "import-chosen-papers-v7"
 _DISCOVERY_MIN_YEAR: Final = 2020
 
 
@@ -149,7 +154,7 @@ def ensure_first_plan_searches(
                 query=question[:300],
                 year_from=year_from,
                 year_to=filters.year_to,
-                limit=5,
+                limit=10,
             )
         )
     base_searches = {(action.tool, _search_query(action)) for action in base}
@@ -224,6 +229,8 @@ def build_deep_graph(
             "ledger": state["ledger"],
             "registry": state["registry"],
             "observations": state["observations"],
+            "model_calls": state["model_calls"],
+            "listed_paper_ids": state.get("listed_paper_ids", []),
         }
         pending_request = state.get("pending_ingestion_request_id")
         waits = state.get("ingestion_waits", 0)
@@ -252,6 +259,27 @@ def build_deep_graph(
                 request_id, str
             ):
                 pending_request = request_id
+            if (
+                isinstance(action, DiscoverPapersAction)
+                and observation.error_category == "discovery_error"
+            ):
+                update, retried = await discover_by_keywords(
+                    deps, cast(ResearchState, {**state, **current}), action
+                )
+                current.update(update)
+                observation = retried or observation
+            if (
+                isinstance(action, DiscoverPapersAction)
+                and observation.status == "succeeded"
+                and deps.ingestion is not None
+                and deps.tools.ingestion_available
+                and pending_request is None
+                and waits == 0
+            ):
+                update, pending_request = await import_relevant_papers(
+                    deps, cast(ResearchState, {**state, **current}), observation
+                )
+                current.update(update)
 
         return {
             **current,
@@ -360,6 +388,9 @@ def build_deep_graph(
                     "generation": generation,
                     "snapshot_id": snapshot,
                 }
+                update |= await search_imported_papers(
+                    deps, cast(ResearchState, {**state, **update}), summary["outcomes"]
+                )
             else:
                 update = await record_observation(deps, state, observation)
         return {

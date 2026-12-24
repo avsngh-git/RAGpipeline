@@ -9,6 +9,7 @@ from numbers import Real
 from pathlib import Path
 from typing import Any, Literal, cast
 
+from research_platform.ingestion.model_device import move_model
 from research_platform.search.profiles import RerankerIdentity
 from research_platform.search.reranker import (
     RerankerAdapterError,
@@ -144,6 +145,13 @@ class PinnedSentenceTransformersReranker:
             scores.append(float(output_value))
         return tuple(scores)
 
+    def move(self, device: Literal["cpu", "cuda"]) -> None:
+        """Move the loaded model; half precision is only used on the GPU."""
+        self._ensure_loaded()
+        assert self._model is not None and self._torch is not None
+        precision = self.identity.precision if device == "cuda" else "fp32"
+        move_model(self._model, device, _dtype(self._torch, precision))
+
     def _ensure_loaded(self) -> None:
         if self._model is not None and self._tokenizer is not None:
             return
@@ -182,14 +190,7 @@ class PinnedSentenceTransformersReranker:
                 trust_remote_code=False,
                 device=device,
                 max_length=self.identity.maximum_input_tokens,
-                model_kwargs={
-                    "dtype": getattr(
-                        torch,
-                        {"fp32": "float32", "fp16": "float16", "bf16": "bfloat16"}[
-                            runtime_precision
-                        ],
-                    )
-                },
+                model_kwargs={"dtype": _dtype(torch, runtime_precision)},
             )
         except Exception as error:
             _raise_model_error(error, torch, during_load=True)
@@ -228,6 +229,11 @@ def validate_supported_reranker_identity(identity: RerankerIdentity) -> None:
             raise ValueError("Ettin pair budget must be within 1 and 7999 tokens")
     elif identity.maximum_input_tokens != RERANKER_MAXIMUM_INPUT_TOKENS:
         raise ValueError("supported rerankers use a 512-token pair budget")
+
+
+def _dtype(torch: Any, precision: str) -> Any:
+    names = {"fp32": "float32", "fp16": "float16", "bf16": "bfloat16"}
+    return getattr(torch, names[precision])
 
 
 def _identity_activation(logits: Any) -> Any:

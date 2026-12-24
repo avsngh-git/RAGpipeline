@@ -13,7 +13,7 @@ Qdrant services ([integration test services](../../README.md#integration-test-se
 
 | Suite | Needs | What it measures |
 | --- | --- | --- |
-| `scripted-regression` | nothing live | the 33 scripted cases in `benchmarks/phase3/regression-cases-v2.json`; CI runs the same cases |
+| `scripted-regression` | nothing live | the 33 scripted cases in `benchmarks/phase3/regression-cases-v3.json`; CI runs the same cases |
 | `retrieval-dev` | the search services | paper and evidence NDCG@10, MRR@10, judged recall and judgment coverage on development calibration sets |
 | `agent-dev` | the running API, worker and model | the 21 development tasks in both modes: outcomes, kept claims, durations |
 | `security-live` | the model, with fake retrieval | the eight live injection and tool-abuse cases |
@@ -69,7 +69,7 @@ research-runs explain RUN_ID --json
 `evidence`, `generation`, `verification`, `model`, `budget`, `ingestion` or
 `infrastructure`, or `none` for an answered run and `in_progress` for an unfinished one.
 It also lists findings such as `model_declared_insufficient`,
-`planner_never_discovered` or `failed_check:quote_found`. `--spans` adds span timings from
+`planner_never_discovered` or `failed_check:numbers_from_source`. `--spans` adds span timings from
 the JSONL traces.
 
 ## Reproducing one run

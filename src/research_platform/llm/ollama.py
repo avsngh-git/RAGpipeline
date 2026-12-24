@@ -10,7 +10,12 @@ from typing import Any, TypeVar
 import httpx
 from pydantic import BaseModel, ValidationError
 
-from research_platform.config import DEFAULT_LLM_SAMPLING, Settings
+from research_platform.config import (
+    DEFAULT_LLM_SAMPLING,
+    WRITER_CONTEXT_TOKENS,
+    WRITER_SAMPLING,
+    Settings,
+)
 from research_platform.llm.contracts import (
     LLMInvalidOutput,
     LLMRequestRejected,
@@ -40,6 +45,34 @@ def decoding_settings(settings: Settings) -> DecodingSettings:
     )
 
 
+def writer_decoding_settings(settings: Settings) -> DecodingSettings:
+    """The decoding options for the model that writes answers."""
+    return DecodingSettings(
+        seed=settings.llm_seed,
+        context_tokens=WRITER_CONTEXT_TOKENS,
+        timeout_seconds=settings.llm_timeout_seconds,
+        temperature=float(WRITER_SAMPLING["temperature"]),
+        top_k=int(WRITER_SAMPLING["top_k"]),
+        top_p=float(WRITER_SAMPLING["top_p"]),
+        presence_penalty=float(WRITER_SAMPLING["presence_penalty"]),
+    )
+
+
+async def unload_ollama_model(base_url: str, model: str) -> None:
+    """Ask Ollama to unload a model so that other work can use the GPU."""
+    try:
+        async with httpx.AsyncClient(base_url=base_url, timeout=30) as http:
+            response = await http.post(
+                "/api/generate", json={"model": model, "keep_alive": 0}
+            )
+            response.raise_for_status()
+    except httpx.HTTPError as error:
+        logger.warning(
+            "could not unload the Ollama model",
+            extra={"error_type": type(error).__name__},
+        )
+
+
 class OllamaClient:
     """Call Ollama's chat API and validate each response against its schema."""
 
@@ -53,8 +86,13 @@ class OllamaClient:
         timeout_seconds: float,
         seed: int,
         sampling: Mapping[str, float | int] | None = None,
+        unload_after_call: bool = False,
     ) -> None:
         self._http = http
+        # Frees the GPU for other models as soon as a reply is complete.
+        self._keep_alive: dict[str, object] = (
+            {"keep_alive": 0} if unload_after_call else {}
+        )
         self._sampling = dict(sampling or {})
         self._base_url = base_url.rstrip("/")
         self._model = model
@@ -75,6 +113,23 @@ class OllamaClient:
             timeout_seconds=settings.llm_timeout_seconds,
             seed=settings.llm_seed,
             sampling=decoding_settings(settings).sampling_options(),
+        )
+
+    @classmethod
+    def writer_from_settings(
+        cls, http: httpx.AsyncClient, settings: Settings
+    ) -> OllamaClient:
+        """The client for the larger model that writes answers and then unloads."""
+        decoding = writer_decoding_settings(settings)
+        return cls(
+            http,
+            base_url=settings.llm_base_url,
+            model=settings.llm_writer_model,
+            context_tokens=decoding.context_tokens,
+            timeout_seconds=decoding.timeout_seconds,
+            seed=decoding.seed,
+            sampling=decoding.sampling_options(),
+            unload_after_call=True,
         )
 
     async def generate(self, call: StructuredCall[T]) -> StructuredResult[T]:
@@ -99,6 +154,7 @@ class OllamaClient:
                         "model": self._model,
                         "messages": messages,
                         "stream": False,
+                        **self._keep_alive,
                         "format": call.output_model.model_json_schema(),
                         "think": call.think,
                         "options": {
@@ -110,6 +166,11 @@ class OllamaClient:
                             ),
                             "seed": self._seed + call.seed_offset,
                             **self._sampling,
+                            **(
+                                {}
+                                if call.temperature is None
+                                else {"temperature": call.temperature}
+                            ),
                         },
                     },
                 )
