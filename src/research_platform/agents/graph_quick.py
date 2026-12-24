@@ -7,11 +7,7 @@ from typing import Any, cast
 
 from langgraph.graph import END, START, StateGraph
 
-from research_platform.agents.actions import (
-    EVIDENCE_LIMIT,
-    SearchEvidenceAction,
-    SearchPapersAction,
-)
+from research_platform.agents.actions import SearchEvidenceAction, SearchPapersAction
 from research_platform.agents.nodes import (
     NodeDependencies,
     ToolStepFailed,
@@ -69,7 +65,7 @@ def build_quick_graph(
                 paper_ids=tuple(state["candidate_paper_ids"]),
                 year_from=None,
                 year_to=None,
-                limit=EVIDENCE_LIMIT,
+                limit=20,
             ),
         )
         if observation.status == "failed":

@@ -13,7 +13,6 @@ from opentelemetry.trace import get_current_span
 from pydantic import TypeAdapter
 
 from research_platform.agents.actions import (
-    EVIDENCE_LIMIT,
     Action,
     DiscoverPapersAction,
     RequestIngestionAction,
@@ -95,7 +94,7 @@ def default_actions(question: str, filters: ResearchFilters) -> tuple[Action, ..
             {
                 "tool": "search_evidence",
                 "query": question[:500],
-                "limit": EVIDENCE_LIMIT,
+                "limit": 20,
             }
         ),
     )
@@ -134,7 +133,7 @@ def ensure_first_plan_searches(
             paper_ids=(),
             year_from=None,
             year_to=None,
-            limit=EVIDENCE_LIMIT,
+            limit=20,
         ),
     ]
     base_searches = {(action.tool, _search_query(action)) for action in base}

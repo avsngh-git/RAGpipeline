@@ -1,6 +1,5 @@
 """Tests for the tracked frozen profile manifest."""
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -231,24 +230,3 @@ def test_profile_env_override_selects_candidate_without_changing_active(
     assert resolve_frozen_profile_path(
         ROOT / "benchmarks/phase2/active-profile.toml"
     ).name == ("frozen-profile-v10-qdrant.toml")
-
-
-def test_wide_candidate_changes_only_limits_and_selection() -> None:
-    from research_platform.search.application import _resolve_serving_profiles
-
-    root = ROOT / "benchmarks/phase2"
-    today = load_frozen_profile(root / "frozen-profile-v10-qdrant.toml")
-    wide = _resolve_serving_profiles(root / "frozen-profile-v11-wide.toml").frozen
-
-    assert wide.candidate_limits.rerank_top_k == 50
-    assert wide.selection_rules.evidence_per_paper_limit == 50
-    assert wide.selection_rules.evidence_result_character_budget == 24_000
-    assert wide.selection_rules.evidence_result_token_budget == 8_000
-    assert (
-        replace(
-            wide,
-            candidate_limits=today.candidate_limits,
-            selection_rules=today.selection_rules,
-        )
-        == today
-    )
