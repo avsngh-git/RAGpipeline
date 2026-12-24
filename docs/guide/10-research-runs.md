@@ -35,7 +35,7 @@ Budgets are enforced in code, recorded in the run's provenance, and part of its 
 | `max_actions_per_plan` | 4 | 1–10 | Tool calls in one action batch |
 | `max_tool_calls` | 12 | 1–50 | Tool calls in the whole run |
 | `max_citation_depth` | 2 | 0–3 | Hops of citation traversal |
-| `max_evidence_passages` | 40 | 1–100 | Evidence handles (`E1`–`E40`) |
+| `max_evidence_passages` | 50 | 1–100 | Evidence handles (`E1`–`E50`) |
 | `max_synthesis_tokens` | 8,000 | 500–32,000 | Source lines given to the writer, counted at two characters a token (evaluation prompts use half) |
 | `max_model_retries` | 2 | 0–5 | Retries after invalid model output |
 | `max_active_seconds` | 1,800 | up to 3,600 | Wall-clock time spent running |

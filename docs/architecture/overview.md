@@ -96,19 +96,19 @@ Claims are checked after the writer replies. Code maps each cited line number to
 
 ## Search pipeline
 
-The locked retrieval contract has seven stages: validate and normalize the query and filters; retrieve lexically; retrieve densely; fuse ranks; rerank with a cross-encoder; deduplicate and select within the context budget; then return evidence with scores and provenance. In `v10-qdrant`, the lexical branch uses Qdrant sparse vectors with the `scientific-en-v1` analyzer, and the dense branch uses `Alibaba-NLP/gte-modernbert-base`. Reciprocal Rank Fusion combines the branches before the `cross-encoder/ettin-reranker-150m-v1` reranks candidates. Full revisions and preprocessing settings are in the [frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml); the pipeline contract is in [source of truth §9.1](../agents/scientific-research-platform-source-of-truth.md) and [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md).
+The locked retrieval contract has seven stages: validate and normalize the query and filters; retrieve lexically; retrieve densely; fuse ranks; rerank with a cross-encoder; deduplicate and select within the context budget; then return evidence with scores and provenance. In `v11-wide`, the lexical branch uses Qdrant sparse vectors with the `scientific-en-v1` analyzer, and the dense branch uses `Alibaba-NLP/gte-modernbert-base`. Reciprocal Rank Fusion combines the branches before the `cross-encoder/ettin-reranker-150m-v1` reranks candidates. Full revisions and preprocessing settings are in the [frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml); the pipeline contract is in [source of truth §9.1](../agents/scientific-research-platform-source-of-truth.md) and [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md).
 
 | Stage | Implementation |
 | --- | --- |
 | Query and filters | Validate the request and apply snapshot, year, and evidence filters before ranking. ([Source of truth §9.1](../agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
-| Lexical search | Qdrant sparse IDF (`qdrant-v1.19.1-lucene-idf`), `scientific-en-v1` analyzer revision `v1`. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml)) |
-| Dense search | gte-modernbert-base, pinned revision `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768-dimensional vectors. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml)) |
-| Fusion | RRF (`rrf-v1`) with rank constant 10. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml)) |
-| Reranking | Ettin-150M, pinned revision `025501c4e0f9bbeb4c5b198318e0089ff061cc14`, fp16 profile precision. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml)) |
-| Selection | Deduplicate and apply per-paper and result context budgets after ranking. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml)) |
+| Lexical search | Qdrant sparse IDF (`qdrant-v1.19.1-lucene-idf`), `scientific-en-v1` analyzer revision `v1`. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
+| Dense search | gte-modernbert-base, pinned revision `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768-dimensional vectors. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
+| Fusion | RRF (`rrf-v1`) with rank constant 10. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
+| Reranking | Ettin-150M, pinned revision `025501c4e0f9bbeb4c5b198318e0089ff061cc14`, fp16 profile precision. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
+| Selection | Deduplicate and apply per-paper and result context budgets after ranking. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
 | Results | Return paper or evidence hits with ranks, component scores, stable source IDs, and provenance. ([Source of truth §9.2](../agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
 
-The [frozen profile](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml) sets lexical, dense, and fused candidate pools to 50, reranks up to 16 candidates, and returns up to 10 results by default. It keeps up to five support passages per paper and limits evidence results to 4,000 tokens or 12,000 characters. Those are profile settings, not answer-quality guarantees. The profile file preserves its 2026-10-05 `inactive` label, while the later [source of truth §21](../agents/scientific-research-platform-source-of-truth.md) records that `v10-qdrant` serves by default after its parity gate. This overview follows the later status and uses the profile file for the exact retrieval settings.
+The [frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml) sets lexical, dense, and fused candidate pools to 50, reranks all of them, and returns up to 10 results by default. It attaches up to five support passages to each paper hit and limits evidence results to 8,000 tokens or 24,000 characters. Those are profile settings, not answer-quality guarantees. It keeps the models, indexes and fusion of `v10-qdrant` and widens the limits ([ADR-0038](../adr/0038-wider-search.md)).
 
 ## Data model and provenance
 

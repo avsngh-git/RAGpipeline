@@ -85,8 +85,8 @@ The search pipeline follows the [locked retrieval contract](../agents/scientific
 2. **Lexical retrieval**: BM25 with the `scientific-en-v1` analyzer, executed by Qdrant as sparse vectors with an IDF modifier. Top 50.
 3. **Dense retrieval**: `Alibaba-NLP/gte-modernbert-base` embeddings, exact search in Qdrant. Top 50.
 4. **Fusion**: Reciprocal Rank Fusion with rank constant 10. Top 50.
-5. **Reranking**: the `cross-encoder/ettin-reranker-150m-v1` cross-encoder rescores the first 16 fused candidates; the rest follow in fused order. If reranking fails, the response says so and returns the fused order. It never fails silently.
-6. **Selection**: remove overlapping duplicates, cap support passages per paper (5), and keep the result within the evidence budget (4,000 tokens or 12,000 characters).
+5. **Reranking**: the `cross-encoder/ettin-reranker-150m-v1` cross-encoder rescores all 50 fused candidates. If reranking fails, the response says so and returns the fused order. It never fails silently.
+6. **Selection**: remove overlapping duplicates, attach up to 5 supporting passages to each paper hit, and keep the result within the evidence budget (8,000 tokens or 24,000 characters).
 7. **Return** hits with lexical, dense, fusion and reranker ranks and scores, stable IDs, source spans and page locations.
 
 [Search](09-search.md) covers modes, filters and response semantics.

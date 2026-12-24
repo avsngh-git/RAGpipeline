@@ -30,7 +30,7 @@ COPY src ./src
 COPY benchmarks/phase2/acceptance-v14.toml \
      benchmarks/phase2/active-profile.toml \
      benchmarks/phase2/bm25-profile-v1.toml \
-     benchmarks/phase2/frozen-profile-v10-qdrant.toml \
+     benchmarks/phase2/frozen-profile-v11-wide.toml \
      ./benchmarks/phase2/
 COPY configs/phase35-generation-index-lexical.example.json ./configs/
 COPY migrations ./migrations

@@ -1,5 +1,6 @@
 """Tests for the tracked frozen profile manifest."""
 
+from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -69,15 +70,15 @@ def test_active_profile_pointer_is_shared_by_runtime_cli_and_image() -> None:
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
 
-    assert manifest_path.name == "frozen-profile-v10-qdrant.toml"
+    assert manifest_path.name == "frozen-profile-v11-wide.toml"
     assert cli_profile.profile_id == runtime_profile.profile_id
     assert runtime_profile.profile_id == (
-        "sha256:d4d26d267d22c639fde5f486a3e6c22aa9ec113ac4cc3e1aa31f58e857c55ba2"
+        "sha256:1cc6b690116aab2865a19d3462c281da3b3fc025d22b1c8dd8a523dbdf57b6ff"
     )
-    assert runtime_profile.candidate_limits.rerank_top_k == 16
+    assert runtime_profile.candidate_limits.rerank_top_k == 50
     assert "acceptance-v14.toml" in manifest_path.read_text(encoding="utf-8")
     assert ACTIVE_PROFILE_POINTER_FILENAME in dockerfile
-    assert "frozen-profile-v10-qdrant.toml" in dockerfile
+    assert "frozen-profile-v11-wide.toml" in dockerfile
     assert "acceptance-v14.toml" in dockerfile
     assert f"!benchmarks/phase2/{ACTIVE_PROFILE_POINTER_FILENAME}" in dockerignore
 
@@ -91,13 +92,12 @@ def test_default_active_profile_resolves_from_runtime_bundle_directory(
 
     benchmark_dir = tmp_path / "benchmarks" / "phase2"
     benchmark_dir.mkdir(parents=True)
-    for name in ("active-profile.toml", "frozen-profile-v10-qdrant.toml"):
+    for name in ("active-profile.toml", "frozen-profile-v11-wide.toml"):
         shutil.copyfile(ROOT / "benchmarks/phase2" / name, benchmark_dir / name)
     monkeypatch.chdir(tmp_path)
 
     assert (
-        resolve_frozen_profile_path()
-        == benchmark_dir / "frozen-profile-v10-qdrant.toml"
+        resolve_frozen_profile_path() == benchmark_dir / "frozen-profile-v11-wide.toml"
     )
 
 
@@ -111,8 +111,8 @@ def test_active_profile_pointer_rejects_a_changed_manifest_digest(
     benchmark_dir = tmp_path / "benchmarks" / "phase2"
     benchmark_dir.mkdir(parents=True)
     shutil.copyfile(
-        ROOT / "benchmarks/phase2/frozen-profile-v10-qdrant.toml",
-        benchmark_dir / "frozen-profile-v10-qdrant.toml",
+        ROOT / "benchmarks/phase2/frozen-profile-v11-wide.toml",
+        benchmark_dir / "frozen-profile-v11-wide.toml",
     )
     pointer = (ROOT / "benchmarks/phase2/active-profile.toml").read_text(
         encoding="utf-8"
@@ -229,4 +229,25 @@ def test_profile_env_override_selects_candidate_without_changing_active(
     assert resolve_frozen_profile_path() == candidate
     assert resolve_frozen_profile_path(
         ROOT / "benchmarks/phase2/active-profile.toml"
-    ).name == ("frozen-profile-v10-qdrant.toml")
+    ).name == ("frozen-profile-v11-wide.toml")
+
+
+def test_active_wide_profile_changes_only_limits_and_selection() -> None:
+    from research_platform.search.application import _resolve_serving_profiles
+
+    root = ROOT / "benchmarks/phase2"
+    today = load_frozen_profile(root / "frozen-profile-v10-qdrant.toml")
+    wide = _resolve_serving_profiles(root / "frozen-profile-v11-wide.toml").frozen
+
+    assert wide.candidate_limits.rerank_top_k == 50
+    assert wide.selection_rules.evidence_per_paper_limit == 50
+    assert wide.selection_rules.evidence_result_character_budget == 24_000
+    assert wide.selection_rules.evidence_result_token_budget == 8_000
+    assert (
+        replace(
+            wide,
+            candidate_limits=today.candidate_limits,
+            selection_rules=today.selection_rules,
+        )
+        == today
+    )

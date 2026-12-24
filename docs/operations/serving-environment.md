@@ -42,7 +42,7 @@ The final image removes pip after installation, so those commands are not
 available inside the final container.
 
 The pinned embedding and reranker revisions are recorded in
-`benchmarks/phase2/frozen-profile-v10-qdrant.toml`. Download those revisions into
+`benchmarks/phase2/frozen-profile-v11-wide.toml`. Download those revisions into
 the runtime Hugging Face cache before starting the API; the application model
 adapters load local files only.
 
@@ -74,7 +74,7 @@ PyTorch solve selected 2.14.1. The image built as `linux/amd64` and is
 
 For the model check, an empty `HF_HOME` volume was mounted into the image. The
 two model IDs and revisions were read from
-`benchmarks/phase2/frozen-profile-v10-qdrant.toml`, downloaded at those revisions,
+`benchmarks/phase2/frozen-profile-v11-wide.toml`, downloaded at those revisions,
 then loaded with the project embedding and reranker adapters on CPU. One
 synthetic sentence produced a 768-dimensional embedding and one synthetic pair
 produced one finite reranker score. No source text or model output was saved.
