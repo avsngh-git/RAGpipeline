@@ -5,6 +5,7 @@ import json
 import logging
 
 import httpx
+import pytest
 from fastapi import FastAPI
 
 from research_platform.api import create_app
