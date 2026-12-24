@@ -160,8 +160,9 @@ async def published_chunking_configuration(
 
     Child snapshots inherit their parent's chunks, so the configuration comes from
     the ingestion jobs of the first snapshot in the published snapshot's lineage. The
-    demo bundle carries no ingestion jobs; there the ID stored on the text chunks must be
-    that of the project's own corpus configuration.
+    demo bundle carries no ingestion jobs; there the ID stored on the first snapshot's
+    text chunks must be that of the project's own corpus configuration. Imported papers
+    store another ID for the same settings, so later snapshots are not checked.
     """
     async with pool.acquire() as connection:
         snapshot_id = await connection.fetchval(
@@ -201,10 +202,21 @@ async def published_chunking_configuration(
             if lineage
             else await connection.fetch(
                 """
+                WITH RECURSIVE chain(snapshot_id) AS (
+                    SELECT $1::uuid
+                    UNION
+                    SELECT lineage.parent_snapshot_id
+                    FROM snapshot_variant_lineage lineage
+                    JOIN chain ON lineage.snapshot_id = chain.snapshot_id
+                )
                 SELECT DISTINCT chunk.metadata ->> 'chunking_configuration_id' AS id
-                FROM snapshot_item_chunks member
+                FROM chain
+                LEFT JOIN snapshot_variant_lineage parent
+                  ON parent.snapshot_id = chain.snapshot_id
+                JOIN snapshot_item_chunks member
+                  ON member.snapshot_id = chain.snapshot_id
                 JOIN chunks chunk ON chunk.id = member.chunk_id
-                WHERE member.snapshot_id = $1
+                WHERE parent.snapshot_id IS NULL
                 """,
                 snapshot_id,
             )
