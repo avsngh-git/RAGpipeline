@@ -354,7 +354,9 @@ class Phase2SearchExecutor:
             response = SearchResponse(
                 request_id=request_id,
                 snapshot_id=request.snapshot_id,
-                retrieval_profile_id=profile.profile_id,
+                # The caller's own ID: an import binds the profile to a new snapshot,
+                # and that changes its identity.
+                retrieval_profile_id=request.retrieval_profile_id,
                 effective_configuration_id=effective_profile_id,
                 requested_mode=request.mode,
                 effective_mode=effective_mode,

@@ -8,8 +8,10 @@ from dataclasses import replace
 from pathlib import Path
 from uuid import UUID
 
+import httpx
 import pytest
 
+from research_platform.api import Phase2APIServices, create_app
 from research_platform.config import Settings
 from research_platform.ingestion.embeddings import EmbeddingInferenceBusy
 from research_platform.search.application import (
@@ -173,3 +175,33 @@ def test_generation_configuration_needs_lexical_settings(tmp_path: Path) -> None
     invalid.write_text(json.dumps([]), encoding="utf-8")
     with pytest.raises(SearchDependencyUnavailable, match="invalid"):
         _load_generation_configuration(Settings(generation_configuration=invalid))
+
+
+@pytest.mark.parametrize("path", ["/v1/search", "/v1/evidence/search"])
+def test_api_search_works_on_the_snapshot_an_import_published(stack, path) -> None:
+    app = create_app(
+        settings=Settings(environment="test"),
+        api_services=Phase2APIServices(search=stack.executor),
+    )
+    body = {
+        "query": "synthetic table outcomes",
+        "snapshot_id": str(LATER_SNAPSHOT),
+        "retrieval_profile_id": stack.profile.profile_id,
+        "mode": "reranked",
+    }
+
+    async def search() -> httpx.Response:
+        transport = httpx.ASGITransport(app=app, raise_app_exceptions=False)
+        async with httpx.AsyncClient(
+            transport=transport, base_url="http://test"
+        ) as client:
+            return await client.post(path, json=body)
+
+    response = asyncio.run(search())
+
+    assert response.status_code == 200, response.text
+    payload = response.json()
+    assert payload["hits"]
+    assert payload["snapshot_id"] == str(LATER_SNAPSHOT)
+    assert payload["retrieval_profile_id"] == stack.profile.profile_id
+    assert payload["effective_configuration_id"] != stack.profile.profile_id
