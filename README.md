@@ -1,8 +1,8 @@
 # Scientific Research Platform
 
-A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and can look up newer work on OpenAlex), gathers evidence passages and tables, and writes an answer in which **every claim carries a quote copied from its source, which code checks against the cited passage**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
+A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and can look up newer work on OpenAlex), gathers evidence passages and tables, and writes an answer in which **every claim shows the exact source lines it cites, so you can check it**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
 
-It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and a small local language model (Qwen3.5-2B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. No hosted LLM API is involved.
+It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. No hosted LLM API is involved.
 
 > **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
 
@@ -14,13 +14,13 @@ https://github.com/user-attachments/assets/6bf3debb-862c-4f89-822d-042e13705d83
 
 ## The problem it addresses
 
-Retrieval-augmented generation (RAG) systems often cite sources that do not say what the answer claims. This project treats the citation as the product. It accepts a claim only if:
+Retrieval-augmented generation (RAG) systems often cite sources that do not say what the answer claims. This project treats the citation as the product:
 
-1. the claim cites a passage that retrieval actually returned during this run;
-2. the claim's quote appears in that passage: exactly for table rows, and with at most small differences such as hyphenation for prose; and
-3. the claim says nothing its quote does not. At least half of its content words, every number, and words like "both", "significantly" or "highest" must come from the quote.
+1. a claim can cite only source lines that this run retrieved and selected;
+2. at least half of the claim's content words, and every number, method name and word like "both", "significantly" or "highest", must come from those lines; and
+3. the exact lines are stored with the claim and shown under it.
 
-A claim that fails any of these checks is dropped, and the drop is recorded. The model does not grade its own citations; deterministic code does.
+Code drops a claim that fails a check and records the drop. The checks cannot catch every misreading: in development tests about 1 claim in 10 was still wrong ([ADR-0036](docs/adr/0036-answers-from-selected-source-lines.md)). That is why the lines are always shown.
 
 ## How it works
 
@@ -30,8 +30,8 @@ flowchart LR
     API --> AGENT["LangGraph agent<br/>quick or deep_research"]
     AGENT -->|typed tools| SEARCH["Hybrid search<br/>sparse BM25 + dense gte<br/>RRF fusion, Ettin reranker"]
     SEARCH --> QD[("Qdrant<br/>derived index")]
-    AGENT -->|cited evidence| LLM["Local LLM<br/>Qwen3.5-2B on Ollama"]
-    LLM -->|draft claims + quotes| VERIFY["Quote verification<br/>in code"]
+    AGENT -->|cited evidence| LLM["Local LLMs<br/>Qwen3.5-2B and 4B on Ollama"]
+    LLM -->|claims + cited lines| VERIFY["Claim checks<br/>in code"]
     VERIFY --> PG[("PostgreSQL<br/>authoritative records")]
     MCP["MCP clients<br/>/mcp"] --> CAP["Shared research<br/>capabilities"]
     API --> CAP
@@ -42,7 +42,7 @@ flowchart LR
 2. **Index.** Each finalized snapshot is published to Qdrant as a numbered *index generation*, which holds dense vectors, sparse lexical vectors and the evidence text. PostgreSQL stays authoritative, so the index can be verified against it and rebuilt from it.
 3. **Search.** A query runs lexical (BM25 over Qdrant sparse vectors) and dense (`gte-modernbert-base`) retrieval. Reciprocal Rank Fusion combines them, and the `Ettin-150M` cross-encoder reranks the top 16. Results keep every component rank and score.
 4. **Research run.** `POST /v1/research` queues a run. In `quick` mode the agent follows a fixed search → evidence → answer path. In `deep_research` mode the model plans batches of typed tool calls (search, citations, related papers, OpenAlex discovery, ingestion requests) and decides when evidence suffices. Code enforces budgets on rounds, tool calls, time and retries.
-5. **Answer.** The model sees evidence through short run-local handles (`E1`–`E40`) and must quote the passage it cites. Code verifies each claim, then assigns an outcome: `answered`, `partially_supported` or `insufficient_evidence`.
+5. **Answer.** The 2B model picks the lines of each passage that answer the question, the reranker orders them, and the 4B model writes claims that each name their lines. Code checks each claim, then assigns an outcome: `answered`, `partially_supported` or `insufficient_evidence`.
 6. **Record.** PostgreSQL stores the effective configuration, every tool call, model call and drafted claim with its verdict. `research-runs explain` names the stage where a run lost its answer, and `research-runs reproduce` re-derives its configuration hash.
 
 The same capabilities serve HTTP routes, the agent's tools and an MCP server. CI checks that the three surfaces return the same results and that the MCP adapter cannot import storage or ranking code directly.
@@ -115,8 +115,8 @@ Each choice has an Architecture Decision Record (ADR) in [`docs/adr/`](docs/adr/
 | Numbered index generations; each run pins one | Adding papers must not silently change a running or past run's corpus | [0023](docs/adr/0023-phase35-index-generations.md) |
 | Hybrid search with a reranker, chosen by held-out evaluation | Measured against lexical-only, dense-only and unreranked hybrid | [0017](docs/adr/0017-phase2-accepted-profile-v10.md) |
 | One bounded LangGraph agent, not a multi-agent cast | Fewer moving parts; budgets and stop conditions enforced in code | [0019](docs/adr/0019-phase3-research-run-execution.md) |
-| A 2B local model with thinking enabled, no output cap | Fits beside retrieval on a 4 GB GPU; the owner chose precision over latency | [0021](docs/adr/0021-phase3-qwen35-2b-gpu.md), [0025](docs/adr/0025-verified-quote-synthesis-with-thinking.md) |
-| Claims verified by quote matching in code, not by an LLM judge | Deterministic, explainable and testable | [0025](docs/adr/0025-verified-quote-synthesis-with-thinking.md), [0029](docs/adr/0029-claim-scope-words-and-prompt-trials.md) |
+| A 2B local model plans and selects; a 4B model writes | The 2B fits beside retrieval on a 4 GB GPU; the 4B writes better and borrows the GPU for one call | [0021](docs/adr/0021-phase3-qwen35-2b-gpu.md), [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
+| Claims checked in code and shown with their source lines, not graded by an LLM judge | Explainable and testable; no local judge separated wrong claims from good ones | [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
 | Hashed API keys with scopes, per-key rate limits, run ownership | Enough security for a self-hosted service | [0027](docs/adr/0027-phase4-authentication-and-rate-limits.md) |
 | OpenTelemetry traces with content levels, plus PostgreSQL run records | Traces explain timing; run records decide what happened | [0026](docs/adr/0026-phase4-observability-and-run-records.md) |
 | One MCP server inside the API process, over the same services | No duplicated logic; models load once on the small GPU | [0030](docs/adr/0030-phase5-mcp-adapter.md), [0031](docs/adr/0031-phase5-external-passage-exposure.md) |

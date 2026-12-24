@@ -140,6 +140,22 @@ def test_missing_tool_fails_only_mcp_check() -> None:
     assert [result.name for result in results if not result.passed] == ["mcp_tools"]
 
 
+def test_run_claim_with_cited_lines_passes_runs() -> None:
+    replies = _healthy_replies()
+    evidence = [{"paper_id": _PAPER_ID, "quote": "a source line"}]
+    replies[("GET", f"/v1/research/{_RUN_ID}")] = _reply(
+        {
+            "status": "completed",
+            "claims": [{"quote": None, "evidence": evidence}],
+            "papers": [{"paper_id": _PAPER_ID}],
+        }
+    )
+
+    results = demo_smoke.run_checks(FakeTransport(replies), _KEY, _manifest())
+
+    assert all(result.passed for result in results)
+
+
 def test_run_claim_without_quote_fails_runs() -> None:
     replies = _healthy_replies()
     replies[("GET", f"/v1/research/{_RUN_ID}")] = _reply(

@@ -270,7 +270,7 @@ def _stage(inputs: DiagnosisInputs) -> DiagnosisStage:
             if not failed:
                 return DiagnosisStage.GENERATION
             kind = failed[-1].record.kind.value
-            if kind == "synthesize":
+            if kind in ("select", "synthesize"):
                 return DiagnosisStage.GENERATION
             if kind in ("plan", "evaluate"):
                 return DiagnosisStage.PLANNING

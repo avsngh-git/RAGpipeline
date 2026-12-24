@@ -93,6 +93,8 @@ class RecordingLLMClient:
             "max_repair_attempts": call.max_repair_attempts,
             "seed_offset": call.seed_offset,
         }
+        if call.temperature is not None:
+            options["temperature"] = call.temperature
         started = time.perf_counter()
         with get_tracer().start_as_current_span(
             f"llm.{call.kind.value}",
@@ -275,11 +277,12 @@ class RecordingLLMClient:
         span: Span,
     ) -> int:
         if self._decoding is not None:
-            options = options | {
+            options = {
                 "num_ctx": self._decoding.context_tokens,
                 "seed": self._decoding.seed + _seed_offset(options),
                 "temperature": self._decoding.temperature,
                 **self._decoding.sampling_options(),
+                **options,
             }
         record = LLMCallRecord(
             kind=kind,

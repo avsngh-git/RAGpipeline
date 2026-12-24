@@ -174,8 +174,9 @@ A completed run view looks like this (abridged):
     {
       "claim_id": "claim-1",
       "text": "Reranking the fused candidates raised evidence nDCG@10 ...",
-      "quote": "the exact sentence copied from the cited passage",
-      "evidence": [{"handle": "E3", "chunk_id": "...", "paper_id": "W..."}],
+      "quote": null,
+      "evidence": [{"handle": "E3", "chunk_id": "...", "paper_id": "W...",
+                    "quote": "the exact source lines the claim cites"}],
       "support": "supported"
     }
   ],
@@ -184,17 +185,17 @@ A completed run view looks like this (abridged):
   "provenance": {
     "snapshot_id": "...", "generation": 1, "retrieval_profile_id": "sha256:...",
     "configuration_id": "sha256:...", "code_revision": "...",
-    "model": {"...": "..."}, "thinking": {"plan": true, "evaluate": true, "synthesize": true},
+    "model": {"...": "..."}, "thinking": {"plan": true, "evaluate": true, "synthesize": false},
     "prompt_versions": {"...": "..."}, "budgets": {"max_tool_calls": 12, "...": "..."},
     "trace_id": "...", "provenance_version": 2
   },
-  "usage": {"plan_rounds": 0, "tool_calls": 2, "model_calls": 1, "active_seconds": 214.7,
+  "usage": {"plan_rounds": 0, "tool_calls": 2, "model_calls": 21, "active_seconds": 214.7,
             "resumes": 0, "rejected_claims": 1, "unsupported_claims": 0},
   "created_at": "...", "completed_at": "..."
 }
 ```
 
-A failed run has `status: "failed"`, a `failure_category` and no `answer_outcome`. [Research runs](10-research-runs.md) explains every field.
+A claim's own `quote` is set only on runs from before ADR-0036. A failed run has `status: "failed"`, a `failure_category` and no `answer_outcome`. [Research runs](10-research-runs.md) explains every field.
 
 ## Ingestion
 

@@ -36,52 +36,52 @@ Budgets are enforced in code, recorded in the run's provenance, and part of its 
 | `max_tool_calls` | 12 | 1–50 | Tool calls in the whole run |
 | `max_citation_depth` | 2 | 0–3 | Hops of citation traversal |
 | `max_evidence_passages` | 40 | 1–100 | Evidence handles (`E1`–`E40`) |
-| `max_synthesis_tokens` | 8,000 | 500–32,000 | Evidence tokens packed into the synthesis prompt (half of it for evaluation prompts); the model's output is not capped |
+| `max_synthesis_tokens` | 8,000 | 500–32,000 | Source lines given to the writer, counted at two characters a token (evaluation prompts use half) |
 | `max_model_retries` | 2 | 0–5 | Retries after invalid model output |
 | `max_active_seconds` | 1,800 | up to 3,600 | Wall-clock time spent running |
 | `max_resumes` | 2 | 0–5 | Restarts survived |
 | `max_papers_per_wait` | 5 | 1–20 | Papers in one ingestion request |
 | `max_ingestion_wait_seconds` | 900 | up to 3,600 | Time waiting for the worker |
-| `max_synthesis_attempts` | 3 | 1–5 | Synthesis calls until one keeps a verified claim |
 
 ## Synthesis
 
-The evidence gathered by the run is packed into the synthesis prompt under run-local handles. The model never sees chunk IDs, so it cannot invent a plausible-looking one. Tables appear as labelled rows, with every value next to its column header, so the model does not have to count columns.
+The answer is made in three steps ([ADR-0036](../adr/0036-answers-from-selected-source-lines.md)):
 
-The prompt (`p3-synthesize-v2`) puts the instructions and question before the evidence and asks for one quoted, single-passage claim per fact. Thinking is enabled with no output cap, a decision the owner made for precision over latency ([ADR-0025](../adr/0025-verified-quote-synthesis-with-thinking.md)). On an RTX 3050, synthesis takes a median of about 215 s, and a whole run takes 2 to 7 minutes.
+1. **Select** (`select-lines-v1`, the 2B model). One short call per passage gives up to three numbers of lines that answer the question or a part of it. A line is a sentence, or a table row with every value next to its column header.
+2. **Rank.** The reranker scores the selected lines against the question and the best 24 are kept.
+3. **Write** (`write-claims-v1`, the 4B model). One call writes one to six claims, each with the numbers of the lines it rests on. A claim can combine lines from several papers.
 
-The model returns schema-constrained JSON: an answer, a list of claims (handle, quote, text), and a flag for whether it judged the evidence insufficient. Invalid JSON is retried within `max_model_retries`. If no claim survives verification, synthesis is retried with the next seed, up to `max_synthesis_attempts`.
+On a 4 GB GPU the 4B model runs alone. The embedder and reranker move to the CPU during the writing call, so a search made at that moment is slower.
 
-## Quote verification
+Invalid JSON is retried within `max_model_retries`.
+
+## Claim checks
 
 Every drafted claim gets a verdict ([`verification.py`](../../src/research_platform/agents/verification.py)):
 
 | Verdict | When |
 | --- | --- |
-| `unknown_handle` | The claim cites a handle that does not exist |
-| `not_shown` | The handle exists but was not in the evidence shown to the model |
+| `unknown_handle` | The claim cites no line that was shown to the model |
 | `failed_checks` | One of the checks below failed |
-| `kept_as_quote` | The claim text failed its checks but the quote passed, so the quote itself becomes the claim |
 | `kept` | All checks passed |
 
 The checks are:
 
-- **`quote_found`**: the quote occurs in the cited passage after normalization. Table quotes must match exactly; prose quotes may differ slightly (token similarity at least 0.9), for example in hyphenation.
-- **`words_from_quote`**: at least half of the claim's content words occur in the quote.
-- **`numbers_from_quote`**: every number in the claim occurs in the quote.
-- **`intensifiers_from_quote`**: words such as "significantly", "always", "only", "both", "all", "best" and "highest" appear in the claim only if they appear in the quote. This stops a single table row from becoming a claim about "both datasets" or "the highest score" ([ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md)).
-- **`no_handles_in_text`**: the claim text does not mention a handle such as `E7`.
-- **`quote_names_its_row`** and **`no_other_row_named`**: for a table row, the quote includes the row's label, and the claim does not name another row the quote lacks.
+- **`is_a_statement`**: the claim has at least three content words.
+- **`words_from_source`**: at least half of its content words occur in the cited lines, their caption, or the paper's title.
+- **`numbers_from_source`**: every number in the claim occurs there.
+- **`scope_words_from_source`**: words such as "significantly", "always", "only", "both", "all", "best" and "highest" are used only if the lines use them.
+- **`names_from_source`**: every method or dataset name occurs there.
 
-All drafted claims, with their verdicts and failed checks, are stored. A reviewed sample showed the trade-off: the checks rejected 7 of 15 partial or unsupported claims, and 2 of 60 supported claims whose quotes were not copied exactly.
+All drafted claims, with their verdicts and failed checks, are stored. The checks do not catch a claim that misreads its lines. In the development tests about 1 kept claim in 10 was wrong, so the run page shows the exact lines under each claim. Runs from before ADR-0036 have one quote per claim and can also show the verdicts `not_shown` and `kept_as_quote`.
 
 ## Outcomes
 
 | Outcome | Rule |
 | --- | --- |
-| `insufficient_evidence` | The model declared the evidence insufficient, or no claim was kept |
-| `answered` | At least one claim kept, and every drafted claim was kept **as written** |
-| `partially_supported` | Claims were kept, but at least one draft was rejected or kept only as its quote |
+| `insufficient_evidence` | No line was selected, or no claim was kept |
+| `answered` | At least one claim was kept, and none was dropped |
+| `partially_supported` | Claims were kept, but at least one was dropped |
 
 `answered` is deliberately strict. Its definition is still under review in [backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115).
 

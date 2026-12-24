@@ -57,11 +57,7 @@ from research_platform.tools.research_tools import ResearchTools
 _SNAPSHOT = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 _PROFILE = "sha256:" + "a" * 64
 _IDENTITY = ModelIdentity(name="scripted", runtime="scripted", context_tokens=8192)
-_SYNTHESIS = (
-    '{"relevant_handles":["E1"],"insufficient_evidence":false,'
-    '"claims":[{"handle":"E1","quote":"retrieval improves ranking",'
-    '"text":"Retrieval improves ranking"}],"answer":"Retrieval improves ranking [E1]"}'
-)
+_SYNTHESIS = '{"statements":[{"facts":[1],"text":"Retrieval improves ranking"}]}'
 _SUCCESS = (ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),)
 
 
@@ -272,9 +268,12 @@ async def test_runner_records_every_model_call() -> None:
     view = await store.get_run_view(run_id)
     calls = await store.list_llm_calls(run_id)
 
-    assert len(calls) == view.usage.model_calls == 1
-    assert calls[0].record.kind is CallKind.SYNTHESIZE
-    assert calls[0].record.status == "succeeded"
+    assert len(calls) == view.usage.model_calls == 2
+    assert [call.record.kind for call in calls] == [
+        CallKind.SELECT,
+        CallKind.SYNTHESIZE,
+    ]
+    assert {call.record.status for call in calls} == {"succeeded"}
 
 
 @pytest.mark.parametrize(
@@ -548,10 +547,7 @@ async def test_wait_time_not_counted_as_active() -> None:
 
     store = InMemoryRunStore()
     run_id = await store.create_run(_request(mode=ResearchMode.DEEP_RESEARCH))
-    synthesis = (
-        '{"relevant_handles":[],"insufficient_evidence":true,"claims":[],'
-        '"answer":"Insufficient evidence."}'
-    )
+    synthesis = '{"statements":[]}'
     llm = ScriptedLLM(
         (
             ScriptedReply(
@@ -597,7 +593,6 @@ async def test_wait_time_not_counted_as_active() -> None:
             budgets=RunBudgets.model_construct(
                 max_active_seconds=150.0,
                 max_ingestion_wait_seconds=1.0,
-                max_synthesis_attempts=1,
             ),
             clock=clock,
             ingestion=queue,

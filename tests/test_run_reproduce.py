@@ -37,7 +37,7 @@ from research_platform.tools.fakes import fake_services
 from research_platform.tools.research_tools import ResearchTools
 
 _ROOT = Path(__file__).parents[1]
-_CASES_PATH = _ROOT / "benchmarks" / "phase3" / "regression-cases-v2.json"
+_CASES_PATH = _ROOT / "benchmarks" / "phase3" / "regression-cases-v3.json"
 
 
 def _case_and_corpus(case_id: str = "route-01-search-path"):

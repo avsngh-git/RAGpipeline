@@ -11,6 +11,7 @@ from research_platform.config import (
     DEFAULT_LLM_MODEL,
     DEFAULT_LLM_SEED,
     DEFAULT_LLM_TIMEOUT_SECONDS,
+    DEFAULT_LLM_WRITER_MODEL,
     DEFAULT_MCP_TEXT_POLICY,
     DEFAULT_QDRANT_URL,
     Settings,
@@ -26,6 +27,7 @@ _SETTING_ENVIRONMENT_VARIABLES = (
     "RESEARCH_PLATFORM_MCP_TEXT_POLICY",
     "RESEARCH_PLATFORM_LLM_BASE_URL",
     "RESEARCH_PLATFORM_LLM_MODEL",
+    "RESEARCH_PLATFORM_LLM_WRITER_MODEL",
     "RESEARCH_PLATFORM_LLM_TIMEOUT_SECONDS",
     "RESEARCH_PLATFORM_LLM_CONTEXT_TOKENS",
     "RESEARCH_PLATFORM_LLM_THINKING",
@@ -50,11 +52,10 @@ def test_settings_use_safe_development_defaults(monkeypatch) -> None:
     assert settings.openalex_api_key is None
     assert settings.llm_base_url == DEFAULT_LLM_BASE_URL
     assert settings.llm_model == DEFAULT_LLM_MODEL
+    assert settings.llm_writer_model == DEFAULT_LLM_WRITER_MODEL
     assert settings.llm_timeout_seconds == DEFAULT_LLM_TIMEOUT_SECONDS
     assert settings.llm_context_tokens == DEFAULT_LLM_CONTEXT_TOKENS
-    assert settings.llm_thinking == frozenset(
-        {CallKind.PLAN, CallKind.EVALUATE, CallKind.SYNTHESIZE}
-    )
+    assert settings.llm_thinking == frozenset({CallKind.PLAN, CallKind.EVALUATE})
     assert settings.llm_seed == DEFAULT_LLM_SEED
     assert DEFAULT_DATABASE_URL not in repr(settings)
 
@@ -166,6 +167,7 @@ def test_trusted_private_client_is_rejected_in_production() -> None:
         ),
         ("RESEARCH_PLATFORM_LLM_BASE_URL", "ftp://ollama.example", "llm_base_url"),
         ("RESEARCH_PLATFORM_LLM_MODEL", "  ", "llm_model"),
+        ("RESEARCH_PLATFORM_LLM_WRITER_MODEL", "  ", "llm_writer_model"),
         ("RESEARCH_PLATFORM_LLM_TIMEOUT_SECONDS", "3600.1", "llm_timeout_seconds"),
         ("RESEARCH_PLATFORM_LLM_CONTEXT_TOKENS", "1024", "llm_context_tokens"),
         ("RESEARCH_PLATFORM_LLM_THINKING", "unknown", "CallKind"),

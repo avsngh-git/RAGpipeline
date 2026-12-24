@@ -30,6 +30,16 @@ DEFAULT_LLM_SAMPLING: Final = {
     "top_p": 0.95,
     "presence_penalty": 1.5,
 }
+# The model that writes answers from selected source lines (ADR-0036). It is larger than
+# the model for all other calls, so on a 4 GB GPU it runs alone and with a smaller context.
+DEFAULT_LLM_WRITER_MODEL: Final = "qwen3.5-4b-text:q4_k_m"
+WRITER_CONTEXT_TOKENS: Final = 8192
+WRITER_SAMPLING: Final = {
+    "temperature": 0.3,
+    "top_k": 20,
+    "top_p": 0.8,
+    "presence_penalty": 1.5,
+}
 _ALLOWED_EVIDENCE_ACCESS_PROFILES: Final = frozenset(
     {"disabled", "trusted_private_local"}
 )
@@ -208,6 +218,12 @@ def _llm_model_default() -> str:
     return os.environ.get("RESEARCH_PLATFORM_LLM_MODEL", DEFAULT_LLM_MODEL)
 
 
+def _llm_writer_model_default() -> str:
+    return os.environ.get(
+        "RESEARCH_PLATFORM_LLM_WRITER_MODEL", DEFAULT_LLM_WRITER_MODEL
+    )
+
+
 def _llm_timeout_default() -> float:
     return float(
         os.environ.get(
@@ -227,9 +243,7 @@ def _llm_context_tokens_default() -> int:
 
 
 def _llm_thinking_default() -> frozenset[CallKind]:
-    raw_values = os.environ.get(
-        "RESEARCH_PLATFORM_LLM_THINKING", "plan,evaluate,synthesize"
-    )
+    raw_values = os.environ.get("RESEARCH_PLATFORM_LLM_THINKING", "plan,evaluate")
     values = (value.strip() for value in raw_values.split(","))
     return frozenset(CallKind(value) for value in values if value)
 
@@ -283,6 +297,7 @@ class Settings:
     )
     llm_base_url: str = field(default_factory=_llm_base_url_default)
     llm_model: str = field(default_factory=_llm_model_default)
+    llm_writer_model: str = field(default_factory=_llm_writer_model_default)
     llm_timeout_seconds: float = field(default_factory=_llm_timeout_default)
     llm_context_tokens: int = field(default_factory=_llm_context_tokens_default)
     llm_thinking: frozenset[CallKind] = field(default_factory=_llm_thinking_default)
@@ -326,6 +341,10 @@ class Settings:
         if not llm_model:
             raise ValueError("llm_model must be a non-empty model name")
         object.__setattr__(self, "llm_model", llm_model)
+        llm_writer_model = self.llm_writer_model.strip()
+        if not llm_writer_model:
+            raise ValueError("llm_writer_model must be a non-empty model name")
+        object.__setattr__(self, "llm_writer_model", llm_writer_model)
 
         if (
             not isfinite(self.llm_timeout_seconds)

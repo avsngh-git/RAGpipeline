@@ -24,6 +24,7 @@ from langgraph.graph import StateGraph
 from opentelemetry import trace
 from opentelemetry.trace import Status, StatusCode
 
+from research_platform.agents.answering import RankLines, WriterSlot
 from research_platform.agents.graph_deep import PLAN_POLICY
 from research_platform.agents.nodes import (
     IngestionStatusSource,
@@ -82,6 +83,7 @@ from research_platform.runs.contracts import (
     RunProvenance,
     RunStatus,
     RunUsage,
+    WriterRecord,
     configuration_id,
 )
 from research_platform.runs.store import RunStore
@@ -192,6 +194,7 @@ def build_effective_configuration(
     decoding: DecodingSettings | None = None,
     trace_id: str | None = None,
     reranker_runtime: RerankerRuntimeRecord | None = None,
+    writer: WriterRecord | None = None,
 ) -> EffectiveConfiguration:
     """Build the effective run configuration payload and provenance."""
     snapshot_id = request.snapshot_id or serving.snapshot_id
@@ -226,6 +229,8 @@ def build_effective_configuration(
         effective_configuration["reranker_runtime"] = reranker_runtime.model_dump(
             mode="json"
         )
+    if writer is not None:
+        effective_configuration["writer"] = writer.model_dump(mode="json")
     diagnostic_threshold = (
         UNINGESTED_SIMILARITY_THRESHOLD if request.mode is ResearchMode.QUICK else None
     )
@@ -252,6 +257,7 @@ def build_effective_configuration(
         decoding=decoding,
         generation_configuration_id=serving.generation_configuration_id,
         reranker_runtime=reranker_runtime,
+        writer=writer,
     )
     return EffectiveConfiguration(
         payload=effective_configuration,
@@ -271,6 +277,7 @@ def build_provenance(
     decoding: DecodingSettings | None = None,
     trace_id: str | None = None,
     reranker_runtime: RerankerRuntimeRecord | None = None,
+    writer: WriterRecord | None = None,
 ) -> RunProvenance:
     """Build stable provenance for the effective run configuration."""
     return build_effective_configuration(
@@ -284,6 +291,7 @@ def build_provenance(
         decoding=decoding,
         trace_id=trace_id,
         reranker_runtime=reranker_runtime,
+        writer=writer,
     ).provenance
 
 
@@ -314,6 +322,15 @@ GraphBuilder = Callable[
 
 
 @dataclass(frozen=True)
+class AnswerWriter:
+    """The model that writes answers, and the GPU slot it holds while it runs."""
+
+    llm: LLMClient
+    decoding: DecodingSettings
+    slot: WriterSlot | None = None
+
+
+@dataclass(frozen=True)
 class RunnerDependencies:
     """Services and effective configuration required to execute research runs."""
 
@@ -332,6 +349,8 @@ class RunnerDependencies:
     decoding: DecodingSettings | None = None
     store_llm_payloads: bool = False
     reranker_runtime: RerankerRuntimeRecord | None = None
+    writer: AnswerWriter | None = None
+    rank_lines: RankLines | None = None
 
 
 class _ActivePauses:
@@ -437,6 +456,15 @@ class ResearchRunner:
             )
         try:
             model = await self._deps.llm.identity()
+            answer_writer = self._deps.writer
+            writer = (
+                WriterRecord(
+                    model=await answer_writer.llm.identity(),
+                    decoding=answer_writer.decoding,
+                )
+                if answer_writer is not None
+                else None
+            )
             span_context = trace.get_current_span().get_span_context()
             trace_id = (
                 format(span_context.trace_id, "032x") if span_context.is_valid else None
@@ -452,6 +480,7 @@ class ResearchRunner:
                 decoding=self._deps.decoding,
                 trace_id=trace_id,
                 reranker_runtime=self._deps.reranker_runtime,
+                writer=writer,
             )
             provenance = effective.provenance
             span = trace.get_current_span()
@@ -508,25 +537,39 @@ class ResearchRunner:
                 filters=stored.request.filters,
                 budgets=self._deps.budgets,
             )
-            llm = RecordingLLMClient(
-                self._deps.llm,
-                sink=self._deps.repository,
-                run_id=run_id,
-                model_name=model.name,
-                store_payloads=self._deps.store_llm_payloads,
-                prompt_versions=provenance.prompt_versions,
-                prompt_fingerprints=provenance.prompt_fingerprints,
-                decoding=self._deps.decoding,
-            )
+
+            def recorded(
+                client: LLMClient,
+                identity: ModelIdentity,
+                decoding: DecodingSettings | None,
+            ) -> RecordingLLMClient:
+                return RecordingLLMClient(
+                    client,
+                    sink=self._deps.repository,
+                    run_id=run_id,
+                    model_name=identity.name,
+                    store_payloads=self._deps.store_llm_payloads,
+                    prompt_versions=provenance.prompt_versions,
+                    prompt_fingerprints=provenance.prompt_fingerprints,
+                    decoding=decoding,
+                )
+
             node_deps = NodeDependencies(
                 run_id=run_id,
                 tools=self._deps.tools,
-                llm=llm,
+                llm=recorded(self._deps.llm, model, self._deps.decoding),
                 repository=self._deps.repository,
                 context=context,
                 thinking=self._deps.thinking,
                 ingestion=self._deps.ingestion,
                 pause_active=pauses.pause,
+                writer=(
+                    recorded(answer_writer.llm, writer.model, writer.decoding)
+                    if answer_writer is not None and writer is not None
+                    else None
+                ),
+                writer_slot=answer_writer.slot if answer_writer is not None else None,
+                rank_lines=self._deps.rank_lines,
             )
             graph_builder = self._deps.graphs[stored.mode]
             graph = graph_builder(node_deps).compile(

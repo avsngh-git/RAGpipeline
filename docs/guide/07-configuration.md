@@ -37,13 +37,14 @@ The served retrieval profile is chosen by [`benchmarks/phase2/active-profile.tom
 | Variable | Default | Meaning |
 | --- | --- | --- |
 | `RESEARCH_PLATFORM_LLM_BASE_URL` | `http://localhost:11434` | Ollama URL. Compose uses `http://ollama:11434`. |
-| `RESEARCH_PLATFORM_LLM_MODEL` | `qwen3.5-2b-text:q4_k_m` | Ollama model name |
+| `RESEARCH_PLATFORM_LLM_MODEL` | `qwen3.5-2b-text:q4_k_m` | Ollama model for planning, judging and selecting source lines |
+| `RESEARCH_PLATFORM_LLM_WRITER_MODEL` | `qwen3.5-4b-text:q4_k_m` | Ollama model that writes the answer. It uses an 8,192-token context and unloads after each call. |
 | `RESEARCH_PLATFORM_LLM_TIMEOUT_SECONDS` | `1200` | Per-call timeout, up to 3,600 |
 | `RESEARCH_PLATFORM_LLM_CONTEXT_TOKENS` | `32768` | Sent as `num_ctx` with every call; 2,048 to 262,144. Keep Ollama's `OLLAMA_CONTEXT_LENGTH` equal. |
-| `RESEARCH_PLATFORM_LLM_THINKING` | `plan,evaluate,synthesize` | Which call kinds use thinking |
-| `RESEARCH_PLATFORM_LLM_SEED` | `20261001` | Base sampling seed; synthesis retries use the next seeds |
+| `RESEARCH_PLATFORM_LLM_THINKING` | `plan,evaluate` | Which call kinds use thinking |
+| `RESEARCH_PLATFORM_LLM_SEED` | `20261001` | Sampling seed |
 
-Sampling (temperature 1.0, top_k 20, top_p 0.95, presence penalty 1.5) is sent explicitly with every call and recorded, so the request, not the Ollama model file, decides it.
+Sampling is temperature 1.0, top_k 20, top_p 0.95 and presence penalty 1.5. Line selection uses temperature 0, and the writer uses temperature 0.3 and top_p 0.8. The values are sent explicitly with every call and recorded, so the request, not the Ollama model file, decides them.
 
 ## Online discovery
 

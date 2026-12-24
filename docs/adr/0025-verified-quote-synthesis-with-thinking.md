@@ -5,6 +5,9 @@ date: 2026-10-04
 
 # Answer synthesis: thinking, quoted claims, labeled tables and code verification
 
+[ADR-0036](0036-answers-from-selected-source-lines.md) (proposed) replaces the synthesis and verification
+decisions here.
+
 Decision 4 (the words a claim may use only if its quote does) is amended by
 [ADR-0029](0029-claim-scope-words-and-prompt-trials.md).
 

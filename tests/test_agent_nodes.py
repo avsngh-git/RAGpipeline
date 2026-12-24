@@ -51,11 +51,7 @@ _PROFILE = "sha256:" + "a" * 64
 _SUCCESS_SCRIPT = (
     ScriptedReply(
         kind=CallKind.SYNTHESIZE,
-        content=(
-            '{"relevant_handles":["E1"],"insufficient_evidence":false,'
-            '"claims":[{"handle":"E1","quote":"retrieval improves ranking",'
-            '"text":"Retrieval improves ranking"}],"answer":"Retrieval improves ranking [E1]"}'
-        ),
+        content=('{"statements":[{"facts":[1],"text":"Retrieval improves ranking"}]}'),
     ),
 )
 
@@ -94,7 +90,7 @@ def _deps(
     )
     run_id = uuid4()
     # One scripted synthesis reply, so one attempt.
-    selected_budgets = budgets or RunBudgets(max_synthesis_attempts=1)
+    selected_budgets = budgets or RunBudgets()
     context = ToolContext(
         run_id=run_id,
         snapshot_id=_SNAPSHOT,
@@ -206,7 +202,7 @@ async def test_answer_node_ignores_mismatched_chunk_text() -> None:
         (
             ScriptedReply(
                 kind=CallKind.SYNTHESIZE,
-                content='{"relevant_handles":[],"insufficient_evidence":true,"claims":[],"answer":"insufficient"}',
+                content='{"statements":[]}',
             ),
         )
     )
@@ -256,7 +252,7 @@ async def test_answer_node_packs_only_evidence_with_matching_nonempty_text() -> 
         (
             ScriptedReply(
                 kind=CallKind.SYNTHESIZE,
-                content='{"relevant_handles":[],"insufficient_evidence":true,"claims":[],"answer":"insufficient"}',
+                content='{"statements":[]}',
             ),
         )
     )
@@ -267,7 +263,7 @@ async def test_answer_node_packs_only_evidence_with_matching_nonempty_text() -> 
             CollectedEvidence(
                 chunk_id="chunk-valid",
                 paper_id="W123",
-                text="valid passage",
+                text="a valid passage about retrieval",
                 title="Valid paper",
                 publication_year=2024,
                 kind="text",
@@ -294,7 +290,7 @@ async def test_answer_node_packs_only_evidence_with_matching_nonempty_text() -> 
                 handle="E1",
                 chunk_id="chunk-valid",
                 paper_id="W123",
-                text="valid passage",
+                text="a valid passage about retrieval",
                 metadata={},
             ),
             EvidenceRecord(
@@ -311,11 +307,11 @@ async def test_answer_node_packs_only_evidence_with_matching_nonempty_text() -> 
 
     await answer_node(deps, state)
 
-    assert len(llm.calls) == 1
-    prompt = "\n".join(message.content for message in llm.calls[0].messages)
-    assert 'handle="E1"' in prompt
-    assert 'handle="E2"' not in prompt
-    assert "valid passage" in prompt
+    assert len(llm.calls) == 2
+    prompt = "\n".join(
+        message.content for call in llm.calls for message in call.messages
+    )
+    assert "a valid passage about retrieval" in prompt
     assert "secret mismatched passage" not in prompt
 
 
@@ -338,7 +334,7 @@ async def test_quick_graph_runs_three_nodes_in_order() -> None:
         "search_papers",
         "search_evidence",
     ]
-    assert [call.kind for call in llm.calls] == [CallKind.SYNTHESIZE]
+    assert [call.kind for call in llm.calls] == [CallKind.SELECT, CallKind.SYNTHESIZE]
     assert result["candidate_paper_ids"] == ["W123"]
 
 
