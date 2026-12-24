@@ -25,6 +25,7 @@ from research_platform.discovery.online import (
     DiscoveredPaper,
     DiscoveryBudgetExceeded,
 )
+from research_platform.ingestion.evidence import EvidenceSourceSpan
 from research_platform.runs.contracts import ResearchFilters, ResearchMode, RunBudgets
 from research_platform.search.access import EvidenceAccessDenied
 from research_platform.search.application_errors import (
@@ -734,6 +735,43 @@ async def test_search_evidence_passes_paper_ids_and_years() -> None:
     assert {(hit.title, hit.publication_year) for hit in observation.evidence} == {
         (paper.title, paper.publication_year)
     }
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(
+    ("heading", "kept"),
+    [("7. References", False), ("Bibliography", False), ("Reference model", True)],
+)
+async def test_passages_from_a_reference_list_are_not_evidence(
+    heading: str, kept: bool
+) -> None:
+    tools, services = _tools()
+    original = services.execute
+
+    async def under_heading(request: SearchRequest, *, request_id: str):
+        response = await original(request, request_id=request_id)
+        span = EvidenceSourceSpan(
+            section_ordinal=0,
+            start_offset=0,
+            end_offset=1,
+            chunk_start_offset=0,
+            chunk_end_offset=1,
+            heading_path=("Paper", heading),
+        )
+        return replace(
+            response,
+            hits=tuple(replace(hit, source_spans=(span,)) for hit in response.hits),
+        )
+
+    services.execute = under_heading  # type: ignore[method-assign]
+    observation, _ = await tools.execute(
+        SearchEvidenceAction(tool="search_evidence", query="hybrid retrieval"),
+        context=_context(),
+        ledger=ToolLedger(),
+    )
+
+    assert observation.summary["chunks"]
+    assert bool(observation.evidence) is kept
 
 
 @pytest.mark.anyio

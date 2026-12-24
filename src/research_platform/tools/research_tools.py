@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+import re
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from time import perf_counter
@@ -214,6 +215,13 @@ class ToolObservation(BaseModel):
     error_category: str | None = None
     retryable: bool = False
     duration_ms: float = Field(default=0.0, ge=0)
+
+
+# "References", also numbered, such as "7. References" or "A Bibliography".
+_REFERENCES: Final = re.compile(
+    r"^\W*(\d+\W+|[A-Z]\W+)?(references?|bibliography|works cited|literature cited)\W*$",
+    re.IGNORECASE,
+)
 
 
 class ResearchTools:
@@ -596,6 +604,7 @@ class ResearchTools:
                     )
                     for paper in papers
                     for item in paper.supporting_evidence
+                    if not _in_reference_list(item)
                 )
                 for paper in papers:
                     depths.setdefault(paper.paper_id, 0)
@@ -633,6 +642,7 @@ class ResearchTools:
                         year=titles[hit.paper_id].publication_year,
                     )
                     for hit in hits
+                    if not _in_reference_list(hit)
                 )
                 for hit in hits:
                     depths.setdefault(hit.paper_id, 0)
@@ -801,6 +811,14 @@ def _intersect_years(
     if year_from is not None and year_to is not None and year_from > year_to:
         return None
     return year_from, year_to
+
+
+def _in_reference_list(hit: EvidenceHit) -> bool:
+    """Whether a passage only lists other papers, whose titles say nothing about it."""
+    return bool(hit.source_spans) and all(
+        any(_REFERENCES.match(heading) for heading in span.heading_path)
+        for span in hit.source_spans
+    )
 
 
 def _collected_evidence(

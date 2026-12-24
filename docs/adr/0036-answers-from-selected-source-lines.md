@@ -79,6 +79,9 @@ line. Labels are AI-reviewed.
 
 - The rule set before the test allowed one wrong flag among the 8 covered questions. The check made two,
   so it does not refuse an answer. It adds a warning.
+- In the app, the warning appeared on 5 of 7 quick runs on uncovered questions and on none of the deep
+  runs that imported papers. One quick run escaped it because an entry in a reference list matched the
+  question. Passages from reference lists are now left out of the evidence.
 - 8.5 lies in the gap between most uncovered questions (up to 8.17) and the lowest covered one whose paper
   was found (8.82). It was chosen after seeing these scores and has not been tested on new questions.
 - Two other versions of the writing prompt were tested in the same rounds, to reduce repeated and

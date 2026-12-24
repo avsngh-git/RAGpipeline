@@ -9,6 +9,8 @@ from uuid import UUID
 import pytest
 from playwright.async_api import Page, expect
 
+from research_platform.agents.answering import WEAK_EVIDENCE_NOTE
+from research_platform.runs.contracts import PaperSummary
 from research_platform.runs.repository import ToolCallRecord
 from tests.browser.conftest import UIServer
 from tests.browser.scripted_runs import seed_completed_run
@@ -109,6 +111,27 @@ async def test_verification_removed_section(page: Page, ui_server: UIServer) -> 
         page.get_by_text("Picked the lines that answer the question from 2 passages")
     ).to_be_visible()
     await expect(page.get_by_text("It failed its checks:")).to_be_visible()
+
+
+async def test_a_weak_answer_shows_its_warning_before_the_claims(
+    page: Page, ui_server: UIServer
+) -> None:
+    related = PaperSummary(paper_id="W950", title="Related 1", publication_year=2024)
+    run_id = asyncio.run_coroutine_threadsafe(
+        seed_completed_run(
+            ui_server.store, "alice", note=WEAK_EVIDENCE_NOTE, related=(related,)
+        ),
+        ui_server.server_loop,
+    ).result(timeout=5)
+    await _connect(page, ui_server)
+    await page.goto(f"{ui_server.base_url}/#/runs/{run_id}")
+
+    await expect(page.locator(".notice")).to_have_text(WEAK_EVIDENCE_NOTE)
+    await expect(page.locator("p.answer")).not_to_contain_text(WEAK_EVIDENCE_NOTE)
+    section = page.locator("section").filter(
+        has=page.get_by_role("heading", name="Possibly related papers")
+    )
+    await expect(section.last).to_contain_text("Related 1")
 
 
 async def test_papers_found_online_show_what_became_of_them(
