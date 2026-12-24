@@ -1,5 +1,6 @@
 """FastAPI application construction and core health/search routes."""
 
+import asyncio
 import functools
 import json
 import logging
@@ -56,6 +57,9 @@ from .research_routes import ResearchAPIServices, create_research_router
 from .routes import Phase2APIServices, create_phase2_router
 
 logger = logging.getLogger("research_platform.api")
+
+_SEARCH_START_ATTEMPTS: Final = 3
+_SEARCH_START_WAIT_SECONDS: Final = 20.0
 
 if TYPE_CHECKING:
     from research_platform.config import DiscoverySettings
@@ -153,6 +157,31 @@ async def _build_discovery_embedder(
     return _DiscoveryEmbedder(dense, sparse)
 
 
+async def _start_search_runtime(settings: Settings) -> Any:
+    """Start search, retrying while its models cannot load.
+
+    Another process can still hold the GPU for a while, for example after a restart.
+    """
+    from research_platform.ingestion.embeddings import EmbeddingModelError
+    from research_platform.search.application import create_phase2_runtime
+    from research_platform.search.reranker import RerankerAdapterError
+
+    for attempt in range(1, _SEARCH_START_ATTEMPTS):
+        try:
+            return await create_phase2_runtime(settings)
+        except (EmbeddingModelError, RerankerAdapterError) as error:
+            logger.warning(
+                "search_models_not_loaded",
+                extra={
+                    "error_type": type(error).__name__,
+                    "reason": type(error.__cause__ or error).__name__,
+                    "attempts": attempt,
+                },
+            )
+            await asyncio.sleep(_SEARCH_START_WAIT_SECONDS)
+    return await create_phase2_runtime(settings)
+
+
 class HealthResponse(BaseModel):
     """Response returned by the process liveness endpoint."""
 
@@ -208,11 +237,7 @@ def create_app(
 
             if api_services is None and settings.environment != "test":
                 try:
-                    from research_platform.search.application import (
-                        create_phase2_runtime,
-                    )
-
-                    runtime = await create_phase2_runtime(settings)
+                    runtime = await _start_search_runtime(settings)
                     stack.push_async_callback(runtime.close)
                     application.state.phase2_services = runtime.api_services
                     application.state.phase2_runtime_ready = True

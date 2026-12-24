@@ -233,12 +233,13 @@ async def _export(args: argparse.Namespace, settings: Settings) -> None:
 
 
 async def _load(args: argparse.Namespace, settings: Settings) -> None:
-    manifest = read_manifest(args.bundle / "manifest.json")
+    bundle = args.bundle.resolve()
+    manifest = read_manifest(bundle / "manifest.json")
     attribution = _mapping(manifest.get("attribution"), "attribution")
-    attribution_path = _bundle_file(args.bundle, attribution.get("path"))
+    attribution_path = _bundle_file(bundle, attribution.get("path"))
     _verify_file(attribution_path, attribution.get("sha256"), "attribution")
-    postgres = _manifest_tables(args.bundle, manifest.get("postgres"))
-    qdrant = _manifest_qdrant(args.bundle, manifest.get("qdrant"))
+    postgres = _manifest_tables(bundle, manifest.get("postgres"))
+    qdrant = _manifest_qdrant(bundle, manifest.get("qdrant"))
     runs = manifest.get("runs")
     if not isinstance(runs, list):
         raise DemoLoadRefused("manifest runs are invalid")
@@ -257,7 +258,7 @@ async def _load(args: argparse.Namespace, settings: Settings) -> None:
                     )
                 if response.status_code != 404:
                     raise DemoLoadRefused("could not inspect target Qdrant collection")
-            await load_tables(connection, bundle_dir=args.bundle, tables=postgres)
+            await load_tables(connection, bundle_dir=bundle, tables=postgres)
             for entry, path in qdrant:
                 await restore_collection(
                     http,
