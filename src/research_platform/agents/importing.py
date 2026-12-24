@@ -7,12 +7,15 @@ never depends on the model proposing those steps.
 
 from __future__ import annotations
 
+import re
 from collections.abc import Mapping, Sequence
-from typing import Any, Final, cast
+from typing import Annotated, Any, Final, cast
 
 from pydantic import BaseModel, ConfigDict, Field
 
 from research_platform.agents.actions import (
+    DiscoverByKeywordsAction,
+    DiscoverPapersAction,
     RequestIngestionAction,
     SearchEvidenceAction,
 )
@@ -22,7 +25,7 @@ from research_platform.agents.nodes import (
     record_observation,
     run_action_observed,
 )
-from research_platform.agents.prompts import choose_messages
+from research_platform.agents.prompts import choose_messages, keyword_messages
 from research_platform.agents.state import ResearchState
 from research_platform.llm.contracts import LLMInvalidOutput, StructuredCall
 from research_platform.llm.types import CallKind
@@ -32,6 +35,16 @@ from research_platform.tools.research_tools import CollectedEvidence, ToolObserv
 _MAX_IMPORTS: Final = 5
 _MAX_LISTED: Final = 10
 IMPORTED_PASSAGE_LIMIT: Final = 10
+
+
+class SearchTerms(BaseModel):
+    """Terms for a keyword search, the most important first."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+
+    keywords: tuple[Annotated[str, Field(max_length=40)], ...] = Field(
+        min_length=1, max_length=4
+    )
 
 
 class ChosenPapers(BaseModel):
@@ -52,6 +65,45 @@ def importable_abstracts(observation: ToolObservation) -> tuple[CollectedEvidenc
     return tuple(
         item for item in observation.evidence if item.paper_id in metadata_only
     )
+
+
+async def discover_by_keywords(
+    deps: NodeDependencies, state: ResearchState, failed: DiscoverPapersAction
+) -> tuple[dict[str, Any], ToolObservation | None]:
+    """Search again with keywords from the model, after semantic search failed.
+
+    The observation is ``None`` when the model gave no usable term.
+    """
+    try:
+        reply = await deps.llm.generate(
+            StructuredCall(
+                kind=CallKind.PLAN,
+                messages=keyword_messages(question=state["question"]),
+                output_model=SearchTerms,
+                think=False,
+                max_output_tokens=128,
+                max_repair_attempts=deps.context.budgets.max_model_retries,
+                temperature=0.0,
+            )
+        )
+    except LLMInvalidOutput:
+        return {}, None
+    update = {"model_calls": state["model_calls"] + 1}
+    # A bare number says nothing about the subject, but "ListT5" does.
+    terms = tuple(term for term in reply.value.keywords if re.search("[A-Za-z]", term))
+    if not terms:
+        return update, None
+    searched, observation = await run_action_observed(
+        deps,
+        cast(ResearchState, {**state, **update}),
+        DiscoverByKeywordsAction(
+            terms=terms,
+            year_from=failed.year_from,
+            year_to=failed.year_to,
+            limit=failed.limit,
+        ),
+    )
+    return {**update, **searched}, observation
 
 
 async def import_relevant_papers(

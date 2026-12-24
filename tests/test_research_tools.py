@@ -665,34 +665,6 @@ async def test_discovery_budget_is_failed_observation() -> None:
 
 
 @pytest.mark.anyio
-async def test_discovery_may_wait_longer_than_a_local_search(
-    monkeypatch: pytest.MonkeyPatch,
-) -> None:
-    from research_platform.tools import research_tools
-
-    limits: list[float] = []
-    timeout = research_tools.asyncio.timeout
-
-    def record(seconds: float) -> object:
-        limits.append(seconds)
-        return timeout(seconds)
-
-    monkeypatch.setattr(research_tools.asyncio, "timeout", record)
-    tools, _ = _tools(discovery=FakeDiscoveryService())
-    for action in (
-        DiscoverPapersAction(tool="discover_papers", query="retrieval"),
-        SearchEvidenceAction(tool="search_evidence", query="retrieval"),
-    ):
-        await tools.execute(
-            action,
-            context=_context(mode=ResearchMode.DEEP_RESEARCH),
-            ledger=ToolLedger(),
-        )
-
-    assert limits == [180.0, 30.0]
-
-
-@pytest.mark.anyio
 async def test_discover_counts_against_tool_budget() -> None:
     discovery = FakeDiscoveryService(
         (

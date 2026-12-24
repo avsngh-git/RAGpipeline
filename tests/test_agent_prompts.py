@@ -208,4 +208,5 @@ def test_prompt_versions_cover_every_prompt() -> None:
         "select": "select-lines-v1",
         "synthesize": "write-claims-v1",
         "judge": "choose-papers-v1",
+        "keywords": "search-terms-v1",
     }

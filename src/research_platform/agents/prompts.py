@@ -24,6 +24,7 @@ PROMPT_VERSIONS: Final[dict[str, str]] = {
     "select": "select-lines-v1",
     "synthesize": "write-claims-v1",
     "judge": "choose-papers-v1",
+    "keywords": "search-terms-v1",
 }
 SYSTEM_PROMPT: Final[str] = (
     "You are a research assistant that answers questions about scientific papers using only\n"
@@ -136,6 +137,20 @@ def evaluate_messages(
         'If it is, set "sufficient" to true and leave "next_actions" empty.\n'
         'If it is not, set "sufficient" to false, say what is missing in "missing", and propose up to\n'
         f'{max_actions} new tool calls in "next_actions". {rounds_left} planning rounds remain.'
+    )
+
+
+def keyword_messages(*, question: str) -> tuple[ChatMessage, ...]:
+    """Ask for terms for a keyword search in a catalogue of papers."""
+    # Measured without a system message (ADR-0035).
+    return (
+        ChatMessage(
+            "user",
+            f"Question: {question}\n"
+            "Give up to 4 search terms for finding papers on this question, the most "
+            "important first. Each term is one or two words that such a paper would use "
+            "in its title. No numbers, dataset names or question words.",
+        ),
     )
 
 
@@ -276,6 +291,7 @@ def prompt_fingerprints() -> dict[str, str]:
         "synthesize": _messages_digest(
             write_messages(question=question, facts=("{fact}",))
         ),
+        "keywords": _messages_digest(keyword_messages(question=question)),
         "judge": _messages_digest(
             choose_messages(question=question, papers=(("{title}", "{abstract}"),))
         ),

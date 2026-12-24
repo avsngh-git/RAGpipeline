@@ -1,8 +1,8 @@
 """Budgeted online discovery of recent, English OpenAlex works.
 
-Discovery uses OpenAlex semantic search, which matches a whole question by meaning;
-keyword ``search`` requires every word and finds nothing for most questions. Semantic
-search does not support the ``primary_topic.field.id`` filter, so the field is checked
+Discovery uses OpenAlex semantic search, which matches a whole question by meaning. While
+OpenAlex is busy it refuses that search, so a run can search again with a few keywords
+instead; keyword ``search`` requires every word (ADR-0035). Semantic search does not support the ``primary_topic.field.id`` filter, so the field is checked
 here on each work. See https://help.openalex.org/api/semantic-search/ and
 https://help.openalex.org/api/filtering/.
 """
@@ -13,7 +13,7 @@ from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
-from typing import Literal, Protocol, cast
+from typing import Final, Literal, Protocol, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
@@ -29,6 +29,7 @@ from research_platform.ingestion.generation_index import (
 from research_platform.ingestion.indexing import VectorEmbedder
 from research_platform.ingestion.openalex import (
     OpenAlexClient,
+    OpenAlexPage,
     OpenAlexWork,
     abstract_from_openalex_metadata,
 )
@@ -39,6 +40,9 @@ from research_platform.ingestion.paper_index import (
     paper_lexical_text,
     paper_payload,
 )
+
+# A keyword search with fewer papers than this is repeated with one term less.
+_ENOUGH_PAPERS: Final = 3
 
 SpendKind = Literal["search_request", "content_download"]
 BudgetReason = Literal["run_search_limit", "daily_spend_cap"]
@@ -72,6 +76,12 @@ class DiscoveredPaper:
 def openalex_search_query(query: str) -> str:
     """Remove OpenAlex wildcard characters, which its ``search`` parameter rejects."""
     return " ".join(query.translate({ord("?"): " ", ord("*"): " "}).split())
+
+
+class _PageSearch(Protocol):
+    async def __call__(
+        self, query: str, *, extra_filter: str | None = None
+    ) -> OpenAlexPage: ...
 
 
 class _SparseCapableEmbedder(VectorEmbedder, Protocol):
@@ -206,13 +216,19 @@ class OnlineDiscovery:
         *,
         run_id: UUID | None,
         question: str,
-        query: str,
+        query: str | tuple[str, ...],
         year_from: int | None = None,
         year_to: int | None = None,
         limit: int = 10,
     ) -> tuple[DiscoveredPaper, ...]:
+        """Find papers by meaning, or by keywords when ``query`` is a tuple of terms.
+
+        Terms come most important first. The last is dropped until enough papers match.
+        """
         _require_text(question, "question")
-        _require_text(query, "query")
+        terms = (query,) if isinstance(query, str) else query
+        for term in terms:
+            _require_text(term, "query")
         if isinstance(limit, bool) or not isinstance(limit, int) or limit <= 0:
             raise ValueError("limit must be a positive integer")
         for name, value in (("year_from", year_from), ("year_to", year_to)):
@@ -235,17 +251,22 @@ class OnlineDiscovery:
         if last_year < first_year:
             return ()
 
-        search_query = openalex_search_query(query)
-        if not search_query:
-            return ()
-        works = await self._semantic_works(
-            run_id=run_id,
-            query=search_query,
-            extra_filter=f"publication_year:{first_year}-{last_year},has_abstract:true",
-        )
-        works = tuple(work for work in works if self._in_configured_field(work))[
-            : self.settings.results_per_request
-        ]
+        filter_ = f"publication_year:{first_year}-{last_year},has_abstract:true"
+        works: tuple[OpenAlexWork, ...] = ()
+        while terms and len(works) < (1 if isinstance(query, str) else _ENOUGH_PAPERS):
+            search_query = openalex_search_query(" ".join(terms))
+            if search_query:
+                found = await self._search(
+                    self.openalex.semantic_search
+                    if isinstance(query, str)
+                    else self.openalex.keyword_search,
+                    search_query,
+                    run_id=run_id,
+                    extra_filter=filter_,
+                )
+                works = tuple(w for w in found if self._in_configured_field(w))
+            terms = terms[:-1]
+        works = works[: self.settings.results_per_request]
         if not works:
             return ()
 
@@ -378,14 +399,15 @@ class OnlineDiscovery:
             )
         return tuple(discovered)
 
-    async def _semantic_works(
+    async def _search(
         self,
+        search: _PageSearch,
+        query: str,
         *,
         run_id: UUID | None,
-        query: str,
         extra_filter: str,
     ) -> tuple[OpenAlexWork, ...]:
-        """Run one semantic search; the ledger charges each attempt, retries included."""
+        """Run one search; the ledger charges each attempt, retries included."""
 
         async def reserve_request() -> None:
             await self.ledger.reserve(
@@ -397,7 +419,7 @@ class OnlineDiscovery:
             )
 
         with self.openalex.request_reservation_scope(reserve_request):
-            page = await self.openalex.semantic_search(query, extra_filter=extra_filter)
+            page = await search(query, extra_filter=extra_filter)
         return page.results
 
     def _in_configured_field(self, work: OpenAlexWork) -> bool:
