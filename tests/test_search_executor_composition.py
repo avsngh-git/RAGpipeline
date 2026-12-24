@@ -180,7 +180,9 @@ def test_generation_configuration_needs_lexical_settings(tmp_path: Path) -> None
 @pytest.mark.parametrize("path", ["/v1/search", "/v1/evidence/search"])
 def test_api_search_works_on_the_snapshot_an_import_published(stack, path) -> None:
     app = create_app(
-        settings=Settings(environment="test"),
+        settings=Settings(
+            environment="test", evidence_access_profile="trusted_private_local"
+        ),
         api_services=Phase2APIServices(search=stack.executor),
     )
     body = {
