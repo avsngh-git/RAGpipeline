@@ -5,11 +5,14 @@ import functools
 import gc
 import json
 import logging
+import multiprocessing
+import os
 import re
+import sys
 from collections.abc import Sequence
 from contextlib import AsyncExitStack, asynccontextmanager
 from importlib import resources
-from typing import TYPE_CHECKING, Any, AsyncIterator, Final, Literal
+from typing import TYPE_CHECKING, Any, AsyncIterator, Final, Literal, NoReturn
 
 import httpx
 from fastapi import FastAPI, Request, Response
@@ -61,6 +64,7 @@ logger = logging.getLogger("research_platform.api")
 
 _SEARCH_START_ATTEMPTS: Final = 3
 _SEARCH_START_WAIT_SECONDS: Final = 20.0
+_SEARCH_START_VARIABLE: Final = "RESEARCH_PLATFORM_SEARCH_START_ATTEMPT"
 
 if TYPE_CHECKING:
     from research_platform.config import DiscoverySettings
@@ -159,28 +163,46 @@ async def _build_discovery_embedder(
 
 
 async def _start_search_runtime(settings: Settings) -> Any:
-    """Start search, retrying while its models cannot load.
+    """Start search; when its models cannot load, try again in a fresh process.
 
     Another process can still hold the GPU for a while, for example after a restart.
+    And when the graphics driver was reset, a process that was using the GPU cannot use
+    it again, so trying again in the same process would fail too.
     """
     from research_platform.ingestion.embeddings import EmbeddingModelError
+    from research_platform.ingestion.model_device import log_model_failure
     from research_platform.search.application import create_phase2_runtime
     from research_platform.search.reranker import RerankerAdapterError
 
-    for attempt in range(1, _SEARCH_START_ATTEMPTS):
-        try:
-            return await create_phase2_runtime(settings)
-        except (EmbeddingModelError, RerankerAdapterError) as error:
-            logger.warning(
-                "search_models_not_loaded",
-                extra={
-                    "error_type": type(error).__name__,
-                    "reason": type(error.__cause__ or error).__name__,
-                    "attempts": attempt,
-                },
-            )
-            await asyncio.sleep(_SEARCH_START_WAIT_SECONDS)
-    return await create_phase2_runtime(settings)
+    attempt = int(os.environ.pop(_SEARCH_START_VARIABLE, "1"))
+    try:
+        return await create_phase2_runtime(settings)
+    except (EmbeddingModelError, RerankerAdapterError) as error:
+        log_model_failure(f"search_start_attempt_{attempt}", error)
+        # A server that runs the app in worker processes starts those itself.
+        if (
+            attempt >= _SEARCH_START_ATTEMPTS
+            or multiprocessing.parent_process() is not None
+        ):
+            raise
+    await asyncio.sleep(_SEARCH_START_WAIT_SECONDS)
+    _restart_process(attempt + 1)
+
+
+def _restart_process(attempt: int) -> NoReturn:
+    """Replace this process with a new one: same process ID and command, no GPU state."""
+    logger.warning("process_restarting", extra={"attempts": attempt})
+    os.environ[_SEARCH_START_VARIABLE] = str(attempt)
+    # An open handle to the GPU would carry its state into the new program.
+    for name in os.listdir("/proc/self/fd"):
+        if int(name) > 2:
+            try:
+                os.set_inheritable(int(name), False)
+            except OSError:
+                pass  # The handle that listed the directory is closed already.
+    sys.stdout.flush()
+    sys.stderr.flush()
+    os.execv(sys.executable, [sys.executable, *sys.orig_argv[1:]])
 
 
 class HealthResponse(BaseModel):
