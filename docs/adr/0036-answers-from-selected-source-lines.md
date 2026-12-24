@@ -51,9 +51,8 @@ Replaces the synthesis and verification decisions of
 - A run makes one short model call per passage and one long one, instead of one to three long ones.
 - Searches made while an answer is being written run on the CPU, so they are slower and can time out.
 - Migration 030 must be applied, and the 4B model imported into Ollama, before this version runs.
-- "Answered" does not mean that the library covers the question. In the live test both unanswerable
-  questions were marked answered, with 10 of their 12 claims off topic or not useful. An
-  answer-quality gate has to address this.
+- An answer from weak evidence is marked `partially_supported` and starts with a note that the papers
+  may not cover the question (see below).
 
 ## Live test on the RTX 3050 (2026-12-24)
 
@@ -65,3 +64,22 @@ AI-reviewed labels. Search and deep research were not part of it.
 - The step took 41 seconds at the median and 55 at most, of which 21 were the 4B's writing call.
 - The 4B ran fully on the GPU, with a peak of 3,204 of 4,096 MiB in use. The search models were back on
   the GPU after every question, and their scores did not change.
+
+## Questions that the library does not cover
+
+The selection step never says no: it found lines for all 47 questions of a test on 2026-12-24, 23 of
+them not covered. The writer then answers from unrelated lines. For example, it reported savings of
+"31 million dollars" from an example table. So code looks at the reranker's score of the best selected
+line. Labels are AI-reviewed.
+
+| Highest score below which evidence counts as weak | Covered questions flagged | Uncovered questions flagged |
+|---|---|---|
+| 9.09, set on 31 questions and tested on 16 new ones | 2 of 8 | 8 of 8 |
+| 8.5, all 47 questions | 1 of 24 | 22 of 23 |
+
+- The rule set before the test allowed one wrong flag among the 8 covered questions. The check made two,
+  so it does not refuse an answer. It adds a warning.
+- 8.5 lies in the gap between most uncovered questions (up to 8.17) and the lowest covered one whose paper
+  was found (8.82). It was chosen after seeing these scores and has not been tested on new questions.
+- Two other versions of the writing prompt were tested in the same rounds, to reduce repeated and
+  unhelpful claims. Neither passed the rule set for it, so the prompt is unchanged.

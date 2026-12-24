@@ -51,6 +51,12 @@ NO_EVIDENCE_ANSWER = "No evidence was found for this question."
 INSUFFICIENT_ANSWER = (
     "No supported claims could be written from the available evidence."
 )
+WEAK_EVIDENCE_NOTE = (
+    "The best lines found match this question only weakly, so the papers searched may "
+    "not cover it."
+)
+# Measured with the Ettin reranker (ADR-0036); another reranker needs its own value.
+_WEAK_LINE_SCORE = 8.5
 _MAX_FACTS = 24
 _MIN_SENTENCE_CHARS = 25
 _SELECT_OUTPUT_TOKENS = 200
@@ -153,13 +159,15 @@ async def answer_question(
         if not refs:
             return _insufficient(NO_EVIDENCE_ANSWER, model_calls=0)
         facts, calls = await _select_facts(llm, question, refs, texts, budgets)
-        shown = await _best_facts(question, facts, rank_lines, budgets)
+        shown, best_score = await _best_facts(question, facts, rank_lines, budgets)
         summary = SynthesisSummary(
             model_declared_insufficient=not facts,
             relevant_handles=_handles(facts),
             packed_handles=tuple(ref.handle for ref in refs),
             drafted=0,
             attempts=1,
+            best_line_score=best_score,
+            weak_evidence=best_score is not None and best_score < _WEAK_LINE_SCORE,
         )
         if not shown:
             return _insufficient(
@@ -232,8 +240,9 @@ async def _best_facts(
     facts: list[Fact],
     rank_lines: RankLines | None,
     budgets: RunBudgets,
-) -> list[Fact]:
-    """The best-ranked facts, up to the writer's limits on count and length."""
+) -> tuple[list[Fact], float | None]:
+    """The best-ranked facts within the writer's limits, and the highest score."""
+    best_score = None
     if facts and rank_lines is not None:
         scores = await rank_lines(
             question,
@@ -244,6 +253,7 @@ async def _best_facts(
         )
         order = sorted(range(len(facts)), key=lambda index: -scores[index])
         facts = [facts[index] for index in order]
+        best_score = max(scores)
     room = budgets.max_synthesis_tokens * _FACT_CHARS_PER_TOKEN
     shown: list[Fact] = []
     for fact in facts[:_MAX_FACTS]:
@@ -251,7 +261,7 @@ async def _best_facts(
         if room < 0:
             break
         shown.append(fact)
-    return shown
+    return shown, best_score
 
 
 def _verify(
@@ -318,12 +328,15 @@ def _verify(
         )
     if not claims:
         outcome = AnswerOutcome.INSUFFICIENT_EVIDENCE
-    elif rejected or unsupported:
+    elif rejected or unsupported or synthesis.weak_evidence:
         outcome = AnswerOutcome.PARTIALLY_SUPPORTED
     else:
         outcome = AnswerOutcome.ANSWERED
+    answer = _render(claims)
+    if claims and synthesis.weak_evidence:
+        answer = f"{WEAK_EVIDENCE_NOTE} {answer}"
     return VerifiedAnswer(
-        answer=_render(claims),
+        answer=answer,
         outcome=outcome,
         claims=tuple(claims),
         rejected_claims=rejected,

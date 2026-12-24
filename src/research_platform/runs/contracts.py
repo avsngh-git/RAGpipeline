@@ -198,6 +198,10 @@ class SynthesisSummary(_ContractModel):
     packed_handles: tuple[str, ...] = ()
     omitted_handles: tuple[str, ...] = ()
     drafted: int = Field(0, ge=0)
+    # The reranker's score of the best selected line, and whether it is too low to
+    # assume that the papers cover the question.
+    best_line_score: float | None = None
+    weak_evidence: bool = False
     # Synthesis calls made; the summary describes the last one.
     attempts: int = Field(1, ge=1)
 

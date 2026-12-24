@@ -75,6 +75,7 @@ research-runs explain RUN_ID --json --spans local-reference/traces/research-api.
 It also lists findings, which carry identifiers and counts but never text:
 
 - `no_evidence_collected`, `model_declared_insufficient` and `drafts_rejected`;
+- `weak_evidence` (the best selected line scored too low, so the papers may not cover the question);
 - `planner_never_discovered` (a `deep_research` run, short of `answered`, that never called `discover_papers`);
 - `ingestion_wait_cap`;
 - `online_search_failed` (every `discover_papers` and `discover_by_keywords` call failed, so the run used only the library);

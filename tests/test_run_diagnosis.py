@@ -158,6 +158,19 @@ def test_planner_never_discovered_finding() -> None:
     assert finding.detail == "search_evidence, search_papers"
 
 
+def test_weak_evidence_is_reported_as_an_evidence_problem() -> None:
+    summary = SynthesisSummary(
+        model_declared_insufficient=False, best_line_score=7.14, weak_evidence=True
+    )
+    view = _view(outcome=AnswerOutcome.PARTIALLY_SUPPORTED)
+    result = diagnose(_inputs(view=view, synthesis=summary))
+
+    assert result.stage is DiagnosisStage.EVIDENCE
+    assert ("weak_evidence", "best line score 7.1") in [
+        (item.code, item.detail) for item in result.findings
+    ]
+
+
 def test_online_search_failed_only_when_every_discovery_call_failed() -> None:
     def findings(*statuses: str) -> list[tuple[str, str]]:
         tools = tuple(

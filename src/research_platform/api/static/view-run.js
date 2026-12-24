@@ -28,6 +28,7 @@ const DIAGNOSIS_LABELS = {
   tool_rejections: "Rejected tool calls",
   llm_repairs: "Model output repairs",
   model_declared_insufficient: "No source line answered the question",
+  weak_evidence: "The evidence matches the question only weakly",
   no_evidence_collected: "No evidence was collected",
   omitted_evidence: "Evidence left out of synthesis",
   ingestion_wait_cap: "Ingestion wait limit reached",
