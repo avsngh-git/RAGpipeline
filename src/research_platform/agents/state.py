@@ -31,7 +31,7 @@ class ResearchState(TypedDict):
     generation: int | None
     snapshot_id: str | None
     ingestion_waits: int
-    judged_paper_ids: list[str]
+    listed_paper_ids: list[str]
 
 
 def initial_state(question: str) -> ResearchState:
@@ -52,5 +52,5 @@ def initial_state(question: str) -> ResearchState:
         "generation": None,
         "snapshot_id": None,
         "ingestion_waits": 0,
-        "judged_paper_ids": [],
+        "listed_paper_ids": [],
     }

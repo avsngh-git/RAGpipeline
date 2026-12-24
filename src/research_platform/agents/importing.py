@@ -1,8 +1,8 @@
 """Code-driven import of relevant papers found online by a deep research run.
 
-The model judges one abstract at a time. Code chooses which papers are judged, asks
-for the import and searches the imported papers, so a run never depends on the model
-proposing those steps.
+The writer model sees the closest papers in one list and picks those worth importing.
+Code makes that list, asks for the import and searches the imported papers, so a run
+never depends on the model proposing those steps.
 """
 
 from __future__ import annotations
@@ -16,12 +16,13 @@ from research_platform.agents.actions import (
     RequestIngestionAction,
     SearchEvidenceAction,
 )
+from research_platform.agents.answering import generate_with_writer
 from research_platform.agents.nodes import (
     NodeDependencies,
     record_observation,
     run_action_observed,
 )
-from research_platform.agents.prompts import judge_messages
+from research_platform.agents.prompts import choose_messages
 from research_platform.agents.state import ResearchState
 from research_platform.llm.contracts import LLMInvalidOutput, StructuredCall
 from research_platform.llm.types import CallKind
@@ -29,16 +30,16 @@ from research_platform.tools.research_tools import CollectedEvidence, ToolObserv
 
 # RequestIngestionAction accepts at most five papers.
 _MAX_IMPORTS: Final = 5
+_MAX_LISTED: Final = 10
 IMPORTED_PASSAGE_LIMIT: Final = 10
 
 
-class AbstractJudgment(BaseModel):
-    """Whether one paper's full text is likely to help answer the question."""
+class ChosenPapers(BaseModel):
+    """The numbers of the listed papers whose subject matches the question."""
 
-    model_config = ConfigDict(frozen=True, extra="forbid", str_strip_whitespace=True)
+    model_config = ConfigDict(frozen=True, extra="forbid")
 
-    reason: str = Field(max_length=400)
-    relevant: bool
+    papers: tuple[int, ...] = Field(max_length=_MAX_IMPORTS)
 
 
 def importable_abstracts(observation: ToolObservation) -> tuple[CollectedEvidence, ...]:
@@ -56,36 +57,25 @@ def importable_abstracts(observation: ToolObservation) -> tuple[CollectedEvidenc
 async def import_relevant_papers(
     deps: NodeDependencies, state: ResearchState, discovered: ToolObservation
 ) -> tuple[dict[str, Any], str | None]:
-    """Judge discovered papers not judged before and request the import of the relevant ones.
+    """Let the writer model choose among papers not listed before, and request the import.
 
     Returns the state update and the ingestion request's ID, or ``None`` when no paper
-    was relevant or the membership policy accepted none.
+    was chosen or the membership policy accepted none.
     """
-    limit = min(_MAX_IMPORTS, deps.context.budgets.max_papers_per_wait)
-    relevant: list[str] = []
-    judgments: list[dict[str, str]] = []
-    judged = state.get("judged_paper_ids", [])
-    for abstract in importable_abstracts(discovered):
-        if abstract.paper_id in judged:
-            continue
-        if len(relevant) == limit:
-            break
-        judgment = await _judge(deps, state["question"], abstract)
-        if judgment.relevant:
-            relevant.append(abstract.paper_id)
-        judgments.append(
-            {
-                "paper_id": abstract.paper_id,
-                "decision": "relevant" if judgment.relevant else "not_relevant",
-                "reason": judgment.reason,
-            }
-        )
-    if not judgments:
+    seen = state.get("listed_paper_ids", [])
+    listed = [
+        abstract
+        for abstract in importable_abstracts(discovered)
+        if abstract.paper_id not in seen
+    ][:_MAX_LISTED]
+    if not listed:
         return {}, None
+    limit = min(_MAX_IMPORTS, deps.context.budgets.max_papers_per_wait)
+    chosen = (await _choose(deps, state["question"], listed))[:limit]
 
     update: dict[str, Any] = {
-        "model_calls": state["model_calls"] + len(judgments),
-        "judged_paper_ids": [*judged, *(row["paper_id"] for row in judgments)],
+        "model_calls": state["model_calls"] + 1,
+        "listed_paper_ids": [*seen, *(abstract.paper_id for abstract in listed)],
     }
     update.update(
         await record_observation(
@@ -93,14 +83,14 @@ async def import_relevant_papers(
             state,
             ToolObservation(
                 ordinal=state["ledger"].records,
-                tool="judge_abstracts",
-                arguments={"paper_ids": [row["paper_id"] for row in judgments]},
+                tool="choose_papers",
+                arguments={"paper_ids": [abstract.paper_id for abstract in listed]},
                 status="succeeded",
-                summary={"decisions": judgments},
+                summary={"chosen_paper_ids": chosen},
             ),
         )
     )
-    if not relevant:
+    if not chosen:
         return update, None
 
     requested, observation = await run_action_observed(
@@ -108,8 +98,8 @@ async def import_relevant_papers(
         cast(ResearchState, {**state, **update}),
         RequestIngestionAction(
             tool="request_ingestion",
-            paper_ids=tuple(relevant),
-            reason="abstract judged relevant to the question",
+            paper_ids=tuple(chosen),
+            reason="chosen from its title and abstract",
         ),
     )
     request_id = observation.summary.get("request_id")
@@ -141,24 +131,30 @@ async def search_imported_papers(
     return update
 
 
-async def _judge(
-    deps: NodeDependencies, question: str, abstract: CollectedEvidence
-) -> AbstractJudgment:
+async def _choose(
+    deps: NodeDependencies, question: str, listed: Sequence[CollectedEvidence]
+) -> list[str]:
+    """The chosen papers' IDs in the model's order; an invalid reply chooses none."""
+    call = StructuredCall(
+        kind=CallKind.JUDGE,
+        messages=choose_messages(
+            question=question,
+            papers=[(abstract.title, abstract.text) for abstract in listed],
+        ),
+        output_model=ChosenPapers,
+        think=False,
+        max_output_tokens=64,
+        max_repair_attempts=deps.context.budgets.max_model_retries,
+        temperature=0.0,
+    )
     try:
-        result = await deps.llm.generate(
-            StructuredCall(
-                kind=CallKind.JUDGE,
-                messages=judge_messages(
-                    question=question, title=abstract.title, abstract=abstract.text
-                ),
-                output_model=AbstractJudgment,
-                think=False,
-                max_output_tokens=256,
-                max_repair_attempts=deps.context.budgets.max_model_retries,
-            )
+        reply = await generate_with_writer(
+            call, deps.writer or deps.llm, deps.writer_slot
         )
     except LLMInvalidOutput:
-        return AbstractJudgment(
-            reason="the model gave no valid judgment", relevant=False
-        )
-    return result.value
+        return []
+    return [
+        listed[number - 1].paper_id
+        for number in dict.fromkeys(reply.value.papers)
+        if 1 <= number <= len(listed)
+    ]

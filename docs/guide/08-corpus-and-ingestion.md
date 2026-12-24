@@ -67,7 +67,7 @@ See [ADR-0023](../adr/0023-phase35-index-generations.md).
 
 Since Phase 3.5, papers can also be added while the system runs ([ADR-0024](../adr/0024-phase35-online-discovery-and-ingestion.md)):
 
-- A `deep_research` run calls `discover_papers` (OpenAlex search; abstracts become labelled *abstract evidence*). The model judges each new abstract, and code requests the import of the relevant papers ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
+- A `deep_research` run calls `discover_papers` (OpenAlex search; abstracts become labelled *abstract evidence*). The 4B writer model chooses from a list of the 10 closest new papers, and code requests the import of those ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
 - `POST /v1/collections/{collection_id}/ingest` uses the same path.
 
 Code, not the model, decides each proposed paper against the `online-membership-v1` policy and records every decision. Accepted papers become one ingestion request in a PostgreSQL outbox. `research-worker`, with `RESEARCH_PLATFORM_INGESTION_HANDLER=online`:

@@ -1,18 +1,21 @@
-"""Deep research finds, judges, imports and searches papers without the model asking."""
+"""Deep research finds, chooses, imports and searches papers without the model asking."""
 
 from __future__ import annotations
 
 import json
+from collections.abc import AsyncIterator
+from contextlib import asynccontextmanager
 from typing import Any
 from uuid import UUID
 
 import pytest
 from langgraph.checkpoint.memory import InMemorySaver
 
+from research_platform.agents.answering import WriterSlot
 from research_platform.agents.graph_deep import build_deep_graph
 from research_platform.discovery.online import DiscoveredPaper
 from research_platform.llm.scripted import ScriptedLLM, ScriptedReply
-from research_platform.llm.types import CallKind, ModelIdentity
+from research_platform.llm.types import CallKind, DecodingSettings, ModelIdentity
 from research_platform.runs.checkpointing import checkpoint_serializer
 from research_platform.runs.contracts import (
     ResearchFilters,
@@ -24,6 +27,7 @@ from research_platform.runs.contracts import (
 from research_platform.runs.memory import InMemoryRunStore
 from research_platform.runs.repository import ToolCallRecord
 from research_platform.runs.runner import (
+    AnswerWriter,
     ResearchRunner,
     RunnerDependencies,
     ServingIdentity,
@@ -59,10 +63,9 @@ def _paper(paper_id: str, status: Any = "metadata_only") -> DiscoveredPaper:
     )
 
 
-def _judge(relevant: bool) -> ScriptedReply:
+def _choose(*numbers: int) -> ScriptedReply:
     return ScriptedReply(
-        kind=CallKind.JUDGE,
-        content=json.dumps({"reason": "synthetic", "relevant": relevant}),
+        kind=CallKind.JUDGE, content=json.dumps({"papers": list(numbers)})
     )
 
 
@@ -126,8 +129,9 @@ class _Queue:
 
 async def _run(
     discovered: tuple[DiscoveredPaper, ...],
-    judgments: tuple[ScriptedReply, ...],
+    choice: ScriptedReply | None,
     planned: tuple[str, str] = ("search_papers", "retrieval"),
+    writer: tuple[ScriptedLLM, WriterSlot] | None = None,
     **budgets: int,
 ) -> tuple[list[ToolCallRecord], ScriptedLLM, FakeIngestionPolicy]:
     store = InMemoryRunStore()
@@ -152,7 +156,7 @@ async def _run(
                     },
                 ),
             ),
-            *judgments,
+            *((choice,) if choice else ()),
             ScriptedReply(
                 kind=CallKind.EVALUATE,
                 content=json.dumps(
@@ -192,6 +196,15 @@ async def _run(
             graphs={ResearchMode.DEEP_RESEARCH: build_deep_graph},
             budgets=RunBudgets.model_validate(budgets),
             ingestion=_Queue(),
+            writer=(
+                AnswerWriter(
+                    writer[0],
+                    DecodingSettings(seed=1, context_tokens=8192, timeout_seconds=60),
+                    writer[1],
+                )
+                if writer
+                else None
+            ),
         )
     )
     assert await runner.run(run_id) is RunStatus.COMPLETED
@@ -207,22 +220,21 @@ def _summary(calls: list[ToolCallRecord], tool: str) -> dict[str, Any]:
 async def test_relevant_papers_are_imported_and_searched() -> None:
     calls, llm, policy = await _run(
         (_paper("W500", "ingested"), _paper("W501"), _paper("W502"), _paper("W503")),
-        (_judge(True), _judge(True), _judge(False)),
+        _choose(1, 2),
     )
 
-    # W500 is already in the library, so it is not judged.
-    decisions = _summary(calls, "judge_abstracts")["decisions"]
-    assert [(row["paper_id"], row["decision"]) for row in decisions] == [
-        ("W501", "relevant"),
-        ("W502", "relevant"),
-        ("W503", "not_relevant"),
-    ]
+    # W500 is already in the library, so it is not listed.
+    (choice,) = (call for call in calls if call.tool_name == "choose_papers")
+    assert choice.arguments["paper_ids"] == ["W501", "W502", "W503"]
+    assert choice.result_summary["chosen_paper_ids"] == ["W501", "W502"]
+    prompt = next(c for c in llm.calls if c.kind is CallKind.JUDGE).messages[-1].content
+    assert "[1] Title W501\nAbstract of W501\n\n[2] Title W502" in prompt
     assert [call["paper_ids"] for call in policy.calls] == [("W501", "W502")]
     assert [call.tool_name for call in calls] == [
         "search_papers",
         "search_evidence",
         "discover_papers",
-        "judge_abstracts",
+        "choose_papers",
         "request_ingestion",
         "ingestion_wait",
         "search_evidence",
@@ -233,7 +245,7 @@ async def test_relevant_papers_are_imported_and_searched() -> None:
 
 @pytest.mark.anyio
 async def test_imported_passages_lead_the_prompt_even_when_evidence_is_full() -> None:
-    _, llm, _ = await _run((_paper("W501"),), (_judge(True),), max_evidence_passages=1)
+    _, llm, _ = await _run((_paper("W501"),), _choose(1), max_evidence_passages=1)
 
     prompt = (
         next(call for call in llm.calls if call.kind is CallKind.SYNTHESIZE)
@@ -247,34 +259,55 @@ async def test_imported_passages_lead_the_prompt_even_when_evidence_is_full() ->
 
 
 @pytest.mark.anyio
-async def test_nothing_is_requested_when_no_abstract_is_relevant() -> None:
-    calls, _, policy = await _run(
-        (_paper("W501"), _paper("W502")), (_judge(False), _judge(False))
-    )
+async def test_nothing_is_requested_when_no_paper_is_chosen() -> None:
+    calls, _, policy = await _run((_paper("W501"), _paper("W502")), _choose())
 
     assert policy.calls == []
-    assert [call.tool_name for call in calls][-1] == "judge_abstracts"
+    assert [call.tool_name for call in calls][-1] == "choose_papers"
 
 
 @pytest.mark.anyio
-async def test_judging_stops_at_the_import_limit() -> None:
-    calls, _, policy = await _run(
+async def test_choice_ignores_unknown_and_repeated_numbers_and_keeps_the_limit() -> (
+    None
+):
+    _, _, policy = await _run(
         tuple(_paper(f"W50{index}") for index in range(1, 6)),
-        (_judge(True), _judge(True)),
+        _choose(9, 3, 3, 1, 2),
         max_papers_per_wait=2,
     )
 
-    assert len(_summary(calls, "judge_abstracts")["decisions"]) == 2
-    assert [call["paper_ids"] for call in policy.calls] == [("W501", "W502")]
+    assert [call["paper_ids"] for call in policy.calls] == [("W503", "W501")]
 
 
 @pytest.mark.anyio
-async def test_a_paper_found_twice_is_judged_once() -> None:
+async def test_a_paper_found_twice_is_listed_once() -> None:
     calls, llm, _ = await _run(
-        (_paper("W501"),),
-        (_judge(False),),
-        planned=("discover_papers", "another query"),
+        (_paper("W501"),), _choose(), planned=("discover_papers", "another query")
     )
 
     assert [c.tool_name for c in calls].count("discover_papers") == 2
     assert [c.kind for c in llm.calls].count(CallKind.JUDGE) == 1
+
+
+@pytest.mark.anyio
+async def test_the_writer_chooses_in_its_gpu_slot() -> None:
+    held: list[str] = []
+
+    @asynccontextmanager
+    async def slot() -> AsyncIterator[None]:
+        held.append("enter")
+        yield
+        held.append("leave")
+
+    writer = ScriptedLLM(
+        (_choose(), ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS)),
+        identity=ModelIdentity(name="writer", runtime="scripted", context_tokens=8192),
+    )
+    _, llm, _ = await _run((_paper("W501"),), None, writer=(writer, slot))
+
+    assert [call.kind for call in writer.calls] == [
+        CallKind.JUDGE,
+        CallKind.SYNTHESIZE,
+    ]
+    assert CallKind.JUDGE not in [call.kind for call in llm.calls]
+    assert held == ["enter", "leave"] * 2

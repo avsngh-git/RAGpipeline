@@ -207,5 +207,5 @@ def test_prompt_versions_cover_every_prompt() -> None:
         "evaluate": "p3-evaluate-v1",
         "select": "select-lines-v1",
         "synthesize": "write-claims-v1",
-        "judge": "judge-abstract-v1",
+        "judge": "choose-papers-v1",
     }
