@@ -37,16 +37,25 @@ class _Gpu:
         self.loads: list[tuple[str, str]] = []
         self.models: list[_Model] = []
         self.dead = False
+        self.refuses_loads = False
         self.torch = SimpleNamespace(
             float16="fp16",
             float32="fp32",
+            empty=lambda size, dtype: (size, dtype),
             cuda=SimpleNamespace(is_available=lambda: True, empty_cache=lambda: None),
         )
 
     def load(self, *_: object, device: str, **options: Any) -> _Model:
         self.loads.append((device, options["model_kwargs"]["dtype"]))
+        if device == "cuda" and self.refuses_loads:
+            raise RuntimeError("CUDA error: device not ready")
         self.models.append(_Model(self, device))
         return self.models[-1]
+
+
+class _Weights:
+    def to(self, _: str) -> _Weights:
+        return self
 
 
 class _Model:
@@ -55,6 +64,8 @@ class _Model:
         self.device = device
         self.broken = False
         self.tokenizer = _Tokenizer()
+        self.weight = SimpleNamespace(data=_Weights(), dtype="fp16")
+        self.positions = SimpleNamespace(data="positions", dtype="fp32")
 
     def _check(self) -> None:
         if self.device == "cuda" and (self.broken or self.gpu.dead):
@@ -72,8 +83,11 @@ class _Model:
         self._check()
         self.device = device
 
-    def parameters(self) -> list[object]:
-        return []
+    def parameters(self) -> list[Any]:
+        return [self.weight]
+
+    def buffers(self) -> list[Any]:
+        return [self.positions]
 
 
 @pytest.fixture
@@ -145,6 +159,8 @@ def test_a_broken_model_is_reloaded_on_the_gpu(
     search.run()
 
     assert gpu.loads[1:] == [("cuda", "fp16")]
+    assert gpu.models[0].weight.data == (0, "fp16")
+    assert gpu.models[0].positions.data == (0, "fp32")
     assert [record.reason for record in caplog.records] == ["CUDA error: unknown error"]
 
 
@@ -157,6 +173,20 @@ def test_a_dead_gpu_leaves_search_working_on_the_cpu(
     search.run()
 
     assert gpu.loads[1:] == [("cuda", "fp16"), ("cpu", "fp32")]
+
+
+def test_the_log_says_why_a_reload_failed(
+    gpu: _Gpu, search: _Search, caplog: pytest.LogCaptureFixture
+) -> None:
+    gpu.dead = gpu.refuses_loads = True
+
+    with caplog.at_level(logging.WARNING):
+        search.run()
+
+    assert [record.reason for record in caplog.records] == [
+        "CUDA error: unknown error",
+        "CUDA error: device not ready",
+    ]
 
 
 def test_leaving_a_dead_gpu_loads_a_cpu_copy(gpu: _Gpu, search: _Search) -> None:

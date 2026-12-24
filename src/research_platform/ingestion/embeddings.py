@@ -15,9 +15,9 @@ from research_platform.ingestion.evidence import TokenSpan
 from research_platform.ingestion.indexing import IndexConfiguration
 from research_platform.ingestion.model_device import (
     Device,
-    free_cuda_cache,
     log_model_failure,
     move_model,
+    release_model,
     run_with_reload,
 )
 
@@ -325,11 +325,9 @@ class _SentenceTransformerEmbedder:
     def _reload(self, device: Device) -> None:
         """Replace the loaded model with a fresh copy from disk."""
         with self._model_lock:
-            self._model = None
-            try:
-                free_cuda_cache()
-            except Exception as error:
-                log_model_failure("free_gpu_memory", error)
+            model, self._model = self._model, None
+            if model is not None:
+                release_model(model)
             self._load_model(device)
 
     def close(self) -> None:

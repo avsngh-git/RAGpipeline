@@ -11,9 +11,9 @@ from typing import Any, Literal, cast
 
 from research_platform.ingestion.model_device import (
     Device,
-    free_cuda_cache,
     log_model_failure,
     move_model,
+    release_model,
     run_with_reload,
 )
 from research_platform.search.profiles import RerankerIdentity
@@ -177,11 +177,9 @@ class PinnedSentenceTransformersReranker:
 
     def _reload(self, device: Device) -> None:
         """Replace the loaded model with a fresh copy from disk."""
-        self._model = None
-        try:
-            free_cuda_cache()
-        except Exception as error:
-            log_model_failure("free_gpu_memory", error)
+        model, self._model = self._model, None
+        if model is not None:
+            release_model(model)
         self._ensure_loaded(device)
 
     def _ensure_loaded(self, device: str | None = None) -> None:
@@ -278,11 +276,11 @@ def _raise_model_error(error: Exception, torch: Any, *, during_load: bool) -> No
     if _is_device_exhaustion(error, torch):
         raise RerankerDeviceExhausted(
             "reranker device could not allocate model or inference memory"
-        ) from None
+        ) from error
     if during_load:
         raise RerankerModelLoadFailure(
             "pinned reranker weights are missing or could not be loaded locally"
-        ) from None
+        ) from error
     raise RerankerInferenceFailure("pinned reranker inference failed") from None
 
 

@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import gc
 import importlib
 import logging
 from collections.abc import Callable
@@ -70,7 +69,17 @@ def log_model_failure(operation: str, error: Exception) -> None:
     )
 
 
-def free_cuda_cache() -> None:
-    """Return the memory of dropped models to the GPU."""
-    gc.collect()
-    importlib.import_module("torch").cuda.empty_cache()
+def release_model(model: Any) -> None:
+    """Give a dropped model's memory back at once, on a broken GPU too.
+
+    Emptying the weights needs no garbage collection, which can take seconds when part
+    of the process is in swap and stops every other thread meanwhile.
+    """
+    try:
+        torch = importlib.import_module("torch")
+        for tensors in (model.parameters(), model.buffers()):
+            for tensor in tensors:
+                tensor.data = torch.empty(0, dtype=tensor.dtype)
+        torch.cuda.empty_cache()
+    except Exception as error:
+        log_model_failure("release_model", error)
