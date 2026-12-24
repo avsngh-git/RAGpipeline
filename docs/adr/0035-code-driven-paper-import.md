@@ -1,5 +1,5 @@
 ---
-status: proposed
+status: accepted
 date: 2026-12-24
 ---
 
@@ -104,7 +104,21 @@ with either model. The 4B can still choose none of the papers found.
 
 - A run that finds new papers takes longer: one model call to choose, then the import.
 - An imported paper can lack a table that holds the answer.
-- Two live runs on the RTX 3050 (2026-12-24) each imported papers and answered in about 5 minutes. In one,
-  4 of the 5 useful claims cite imported text; in the other, none of the 2 useful claims does.
-- This ADR stays proposed until deep research is compared with quick mode on questions that the library
-  does not cover.
+
+## Live test against quick mode (RTX 3050, 2026-12-24)
+
+Seven questions that the library does not cover, each asked in both modes in the real app, one run each.
+The review was by AI. It was meant to be blind, but paper titles often gave the mode away.
+
+| | Quick | Deep research |
+|---|---|---|
+| Distinct useful, supported points | 4 | 32 |
+| Kept claims | 22 | 38 |
+| Claims that do not help | 17 | 6 |
+| Time per run | 19 to 55 s | 279 to 473 s |
+
+- All 7 deep runs imported papers and cited at least one in a useful claim (the rule asked for 4). Deep had
+  more useful points on all 6 questions that counted (the rule asked for 4).
+- Of 34 chosen papers 21 were imported. The other 13 had no copy that may be stored.
+- 9 of the 28 useful deep claims rest on abstracts only. One claim was unsupported and one partly supported.
+- More than half of each run is the import. The seven runs cost $0.22 in OpenAlex requests.

@@ -28,6 +28,7 @@ const DIAGNOSIS_LABELS = {
   tool_rejections: "Rejected tool calls",
   llm_repairs: "Model output repairs",
   model_declared_insufficient: "No source line answered the question",
+  weak_evidence: "The evidence matches the question only weakly",
   no_evidence_collected: "No evidence was collected",
   omitted_evidence: "Evidence left out of synthesis",
   ingestion_wait_cap: "Ingestion wait limit reached",
@@ -74,7 +75,15 @@ function claimForHandle(claims) {
   return result;
 }
 
+// The answer starts with this sentence when the evidence is weak (WEAK_EVIDENCE_NOTE).
+const WEAK_EVIDENCE_NOTE = "The best lines found match this question only weakly, so the papers searched may not cover it.";
+
 function renderAnswer(answer, claims, state) {
+  if (answer?.startsWith(WEAK_EVIDENCE_NOTE)) {
+    return h("div", { class: "stack" },
+      h("p", { class: "notice", text: WEAK_EVIDENCE_NOTE }),
+      renderAnswer(answer.slice(WEAK_EVIDENCE_NOTE.length).trim(), claims, state));
+  }
   if (!answer) return h("p", { class: "muted", text: "The agent is still gathering evidence. The answer appears here when synthesis and verification finish." });
   const sourceClaims = claimForHandle(claims);
   const output = h("p", { class: "answer" });
@@ -210,12 +219,14 @@ function renderIngestion(run, record) {
     parts.push(h("p", { class: "notice", text: "The online paper search did not work in this run, so it used only papers already in the library. You can run the question again later." }));
   }
   if (run.status === "waiting_for_ingestion") parts.push(h("p", { class: "notice", text: "Waiting for proposed papers to be ingested." }));
-  if (run.uningested_candidates?.length) {
-    parts.push(h("div", { class: "notice stack" },
-      h("p", { text: "Papers the agent proposed but could not ingest:" }),
-      h("ul", null, run.uningested_candidates.map((paper) => h("li", { text: paperLabel([paper], paper.paper_id) })))));
-  }
   return parts;
+}
+
+function renderRelatedPapers(run) {
+  if (!run.uningested_candidates?.length) return null;
+  return h("section", null, h("h2", { text: "Possibly related papers" }),
+    h("p", { class: "muted", text: "These papers are not in the library, so this answer does not use them. A deep research run can search online for papers and add them." }),
+    h("ul", null, run.uningested_candidates.map((paper) => h("li", { text: paperLabel([paper], paper.paper_id) }))));
 }
 
 const IMPORT_RESULTS = {
@@ -365,6 +376,7 @@ export function renderRun(match, main) {
           : renderAnswer(null, run.claims, state)),
       renderClaims(run.claims, run.papers),
       renderOnlinePapers(record),
+      renderRelatedPapers(run),
       h("section", null, h("h2", { text: "How this answer was made" }), renderStory(run, record, state.textCache, state.openSet, (ordinal) => fetchModelText(runId, ordinal))),
       renderDrafts(record.drafted_claims),
       h("section", null, h("h2", { text: "Diagnosis" }),

@@ -9,6 +9,7 @@ from pathlib import Path
 import httpx
 from fastapi import FastAPI
 
+from research_platform.agents.answering import WEAK_EVIDENCE_NOTE
 from research_platform.api import create_app
 from research_platform.api.app import _UI_CONTENT_SECURITY_POLICY
 from research_platform.config import Settings
@@ -158,3 +159,9 @@ def test_assets_are_package_data() -> None:
         'research_platform = ["api/static/*.html", "api/static/*.js", "api/static/*.css"]'
         in pyproject
     )
+
+
+def test_page_knows_the_weak_evidence_note() -> None:
+    script = (_STATIC / "view-run.js").read_text(encoding="utf-8")
+
+    assert f'"{WEAK_EVIDENCE_NOTE}"' in script

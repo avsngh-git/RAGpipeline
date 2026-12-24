@@ -90,7 +90,7 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .meter .fill.hot { background: var(--warn); }
 .meter meter { width: 100%; height: .65rem; accent-color: var(--accent); }
 .meter meter.hot { accent-color: var(--warn); }
-.textblock { font-family: var(--mono); font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: var(--r); padding: var(--s3); max-height: 18rem; overflow: auto; margin: 0; }
+.textblock { display: block; font-family: var(--mono); font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: var(--r); padding: var(--s3); max-height: 18rem; overflow: auto; margin: 0; }
 .role { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
 .notice { border: 1px solid var(--warn); background: var(--warn-soft); color: var(--fg); border-radius: var(--r); padding: var(--s3); font-size: .88rem; }
 .card { background: var(--surface); border: 1px solid var(--line); border-radius: var(--r); padding: var(--s4); }

@@ -147,6 +147,15 @@ def diagnose(inputs: DiagnosisInputs) -> RunDiagnosis:
                 ),
             )
         )
+    if synthesis is not None and synthesis.weak_evidence:
+        findings.append(
+            Finding(
+                code="weak_evidence",
+                detail=f"best line score {synthesis.best_line_score:.1f}"
+                if synthesis.best_line_score is not None
+                else "",
+            )
+        )
     if any(draft.verdict is not ClaimVerdict.KEPT for draft in inputs.drafts):
         findings.append(
             Finding(
@@ -302,9 +311,9 @@ def _stage(inputs: DiagnosisInputs) -> DiagnosisStage:
             return DiagnosisStage.NONE
         if not inputs.evidence_handles:
             return DiagnosisStage.RETRIEVAL
-        if (
-            inputs.synthesis is not None
-            and inputs.synthesis.model_declared_insufficient
+        if inputs.synthesis is not None and (
+            inputs.synthesis.model_declared_insufficient
+            or inputs.synthesis.weak_evidence
         ):
             return DiagnosisStage.EVIDENCE
         if any(draft.verdict is not ClaimVerdict.KEPT for draft in inputs.drafts):

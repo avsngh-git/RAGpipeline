@@ -11,6 +11,7 @@ import pytest
 from research_platform.agents.answering import (
     INSUFFICIENT_ANSWER,
     NO_EVIDENCE_ANSWER,
+    WEAK_EVIDENCE_NOTE,
     VerifiedAnswer,
     answer_question,
     clean_claim,
@@ -207,6 +208,29 @@ async def test_best_ranked_lines_reach_the_writer_within_its_limit() -> None:
         budgets=RunBudgets(max_synthesis_tokens=500),
     )
     assert 0 < llm.calls[-1].messages[1].content.count("Study number") < 24
+
+
+@pytest.mark.anyio
+@pytest.mark.parametrize(("best", "weak"), [(8.4, True), (8.5, False)])
+async def test_an_answer_from_weak_lines_carries_a_warning(
+    best: float, weak: bool
+) -> None:
+    async def rank(question: str, texts: Sequence[str]) -> list[float]:
+        return [best - index for index in range(len(texts))]
+
+    result, _ = await _answer(
+        [_write(([1], "The first study reports a retrieval gain of 4.5 points."))],
+        rank_lines=rank,
+    )
+
+    assert len(result.claims) == 1
+    assert result.answer.startswith(WEAK_EVIDENCE_NOTE) is weak
+    assert result.outcome is (
+        AnswerOutcome.PARTIALLY_SUPPORTED if weak else AnswerOutcome.ANSWERED
+    )
+    assert result.synthesis is not None
+    assert result.synthesis.best_line_score == best
+    assert result.synthesis.weak_evidence is weak
 
 
 @pytest.mark.anyio

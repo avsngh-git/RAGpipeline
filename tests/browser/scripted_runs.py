@@ -13,6 +13,7 @@ from research_platform.runs.contracts import (
     ClaimVerdict,
     DraftClaimOutcome,
     EvidenceCitation,
+    PaperSummary,
     ResearchMode,
     ResearchRequest,
     RunBudgets,
@@ -87,10 +88,16 @@ class ScriptedExecutor:
         await asyncio.sleep(self.step_seconds)
         await _append_model_call(self.store, run_id, CallKind.SYNTHESIZE, payload=True)
         await asyncio.sleep(self.step_seconds)
-        await _finish_run(self.store, run_id)
+        await _finish_run(self.store, run_id, "", ())
 
 
-async def seed_completed_run(store: InMemoryRunStore, principal: str) -> UUID:
+async def seed_completed_run(
+    store: InMemoryRunStore,
+    principal: str,
+    *,
+    note: str = "",
+    related: tuple[PaperSummary, ...] = (),
+) -> UUID:
     """Write a completed synthetic run, including one call with no text payload."""
     run_id = await store.create_run(
         ResearchRequest(
@@ -126,7 +133,7 @@ async def seed_completed_run(store: InMemoryRunStore, principal: str) -> UUID:
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SYNTHESIZE, payload=True)
-    await _finish_run(store, run_id)
+    await _finish_run(store, run_id, note, related)
     return run_id
 
 
@@ -184,7 +191,9 @@ async def _append_model_call(
     await store.append_llm_call(run_id, record, call_payload)
 
 
-async def _finish_run(store: InMemoryRunStore, run_id: UUID) -> None:
+async def _finish_run(
+    store: InMemoryRunStore, run_id: UUID, note: str, related: tuple[PaperSummary, ...]
+) -> None:
     await store.save_evidence(
         run_id,
         (
@@ -204,9 +213,10 @@ async def _finish_run(store: InMemoryRunStore, run_id: UUID) -> None:
             ),
         ),
     )
+    await store.save_uningested_candidates(run_id, related, minimum_similarity=0.5)
     await store.complete_run(
         run_id,
-        answer=f"{_CLAIM} [E1]",
+        answer=f"{note} {_CLAIM} [E1]".strip(),
         outcome=AnswerOutcome.PARTIALLY_SUPPORTED,
         claims=(
             ClaimResult(

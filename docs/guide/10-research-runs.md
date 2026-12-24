@@ -48,7 +48,7 @@ Budgets are enforced in code, recorded in the run's provenance, and part of its 
 The answer is made in three steps ([ADR-0036](../adr/0036-answers-from-selected-source-lines.md)):
 
 1. **Select** (`select-lines-v1`, the 2B model). One short call per passage gives up to three numbers of lines that answer the question or a part of it. A line is a sentence, or a table row with every value next to its column header.
-2. **Rank.** The reranker scores the selected lines against the question and the best 24 are kept.
+2. **Rank.** The reranker scores the selected lines against the question and the best 24 are kept. If the best score is below 8.5, the evidence counts as weak.
 3. **Write** (`write-claims-v1`, the 4B model). One call writes one to six claims, each with the numbers of the lines it rests on. A claim can combine lines from several papers.
 
 On a 4 GB GPU the 4B model runs alone. The embedder and reranker move to the CPU during the writing call, so a search made at that moment is slower.
@@ -80,8 +80,10 @@ All drafted claims, with their verdicts and failed checks, are stored. The check
 | Outcome | Rule |
 | --- | --- |
 | `insufficient_evidence` | No line was selected, or no claim was kept |
-| `answered` | At least one claim was kept, and none was dropped |
-| `partially_supported` | Claims were kept, but at least one was dropped |
+| `answered` | At least one claim was kept, none was dropped and the evidence is not weak |
+| `partially_supported` | Claims were kept, but at least one was dropped or the evidence is weak |
+
+With weak evidence the answer starts with a note that the papers searched may not cover the question.
 
 `answered` is deliberately strict. Its definition is still under review in [backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115).
 
