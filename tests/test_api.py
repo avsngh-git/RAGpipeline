@@ -3,6 +3,9 @@
 import asyncio
 import json
 import logging
+import os
+import subprocess
+import sys
 
 import httpx
 import pytest
@@ -217,35 +220,78 @@ def test_ready_reports_phase2_runtime_unavailable(monkeypatch) -> None:
     }
 
 
-def test_search_start_is_retried_only_while_models_cannot_load(monkeypatch) -> None:
+def test_search_start_is_repeated_in_a_new_process_while_models_cannot_load(
+    monkeypatch, caplog
+) -> None:
     from research_platform.api import app as app_module
     from research_platform.config import Settings
     from research_platform.ingestion.embeddings import EmbeddingModelError
     from research_platform.search.application import SearchDependencyUnavailable
 
-    outcomes: list[object] = []
+    outcome: list[object] = []
 
     async def create(_settings: Settings) -> object:
-        outcome = outcomes.pop(0)
-        if isinstance(outcome, Exception):
-            raise outcome
-        return outcome
+        if isinstance(outcome[0], Exception):
+            raise outcome[0]
+        return outcome[0]
+
+    def restart(attempt: int) -> None:
+        raise SystemExit(attempt)
+
+    def start(attempt: int | None = None) -> object:
+        if attempt is not None:
+            monkeypatch.setenv(app_module._SEARCH_START_VARIABLE, str(attempt))
+        return asyncio.run(app_module._start_search_runtime(settings))
 
     monkeypatch.setattr(
         "research_platform.search.application.create_phase2_runtime", create
     )
     monkeypatch.setattr(app_module, "_SEARCH_START_WAIT_SECONDS", 0)
+    monkeypatch.setattr(app_module, "_restart_process", restart)
     settings = Settings(environment="development")
 
-    outcomes[:] = [EmbeddingModelError("busy"), EmbeddingModelError("busy"), "runtime"]
-    assert asyncio.run(app_module._start_search_runtime(settings)) == "runtime"
-
-    outcomes[:] = [EmbeddingModelError("busy")] * 3 + ["never reached"]
+    lost = EmbeddingModelError("could not be loaded")
+    lost.__cause__ = RuntimeError("CUDA error: device lost")
+    outcome[:] = [lost]
+    with pytest.raises(SystemExit) as restarted:
+        start()
+    assert restarted.value.code == 2
+    assert caplog.records[-1].reason == "CUDA error: device lost"
+    with pytest.raises(SystemExit) as restarted:
+        start(2)
+    assert restarted.value.code == 3
     with pytest.raises(EmbeddingModelError):
-        asyncio.run(app_module._start_search_runtime(settings))
-    assert outcomes == ["never reached"]
+        start(3)
 
-    outcomes[:] = [SearchDependencyUnavailable("wrong snapshot"), "never reached"]
+    outcome[:] = ["runtime"]
+    assert start(2) == "runtime"
+    assert app_module._SEARCH_START_VARIABLE not in os.environ
+
+    outcome[:] = [SearchDependencyUnavailable("wrong snapshot")]
     with pytest.raises(SearchDependencyUnavailable):
-        asyncio.run(app_module._start_search_runtime(settings))
-    assert outcomes == ["never reached"]
+        start()
+
+
+def test_restart_replaces_the_process_and_closes_its_handles(tmp_path) -> None:
+    program = tmp_path / "program.py"
+    program.write_text(
+        "import os, sys\n"
+        "from research_platform.api import app\n"
+        "attempt = os.environ.get(app._SEARCH_START_VARIABLE)\n"
+        "print(os.getpid(), attempt, sys.argv[1:], os.path.exists('/proc/self/fd/50'))\n"
+        "if attempt is None:\n"
+        "    os.dup2(0, 50, inheritable=True)\n"
+        "    app._restart_process(2)\n"
+    )
+    output = subprocess.run(
+        [sys.executable, str(program), "--port", "8000"],
+        capture_output=True,
+        text=True,
+        check=True,
+        timeout=60,
+    ).stdout.splitlines()
+
+    first, second = (line.split(" ", maxsplit=1) for line in output)
+    assert first[0] == second[0]
+    assert first[1] == "None ['--port', '8000'] False"
+    assert second[1] == "2 ['--port', '8000'] False"

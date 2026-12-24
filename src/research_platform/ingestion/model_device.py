@@ -61,6 +61,7 @@ def log_model_failure(operation: str, error: Exception) -> None:
     cause = error.__cause__ or error
     logger.warning(
         "local_model_failed",
+        exc_info=cause,
         extra={
             "operation": operation,
             "error_type": type(cause).__name__,
