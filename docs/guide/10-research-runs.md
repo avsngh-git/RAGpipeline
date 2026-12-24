@@ -7,9 +7,9 @@ A research run is one persisted execution of a question. This chapter explains w
 | | `quick` | `deep_research` |
 | --- | --- | --- |
 | Who decides the steps | Fixed code path | The model plans, code executes |
-| Steps | `search_papers` (10 hits) → `search_evidence` within up to 5 candidates (20 results) → record relevant un-ingested papers → answer | `plan` → `execute` → (`wait_ingestion`) → `evaluate` → repeat or answer |
+| Steps | `search_papers` (10 hits) → `search_evidence` within up to 5 candidates (20 results) → record relevant un-ingested papers → answer | `plan` → `execute` (search, find papers online, judge them, request the import) → (`wait_ingestion`, search the imported papers) → `evaluate` → repeat or answer |
 | Tools available | Search only | `search_papers`, `search_evidence`, `get_paper`, `get_citations`, `get_references`, `find_related_papers`, `discover_papers`, `request_ingestion` |
-| Model calls | One synthesis (plus retries) | Plan and evaluate calls each round, then synthesis |
+| Model calls | One synthesis (plus retries) | Plan and evaluate calls each round, one short call per new abstract, then synthesis |
 | Can add papers | No | Yes, if the caller's key has `ingest` |
 
 Both graphs are LangGraph state machines ([`graph_quick.py`](../../src/research_platform/agents/graph_quick.py), [`graph_deep.py`](../../src/research_platform/agents/graph_deep.py)) with a PostgreSQL checkpointer, so a run survives a process restart.
@@ -18,7 +18,8 @@ Both graphs are LangGraph state machines ([`graph_quick.py`](../../src/research_
 
 1. **Plan.** The model receives the question, filters, the tool definitions and observations so far, and proposes an *action batch*: a list of native tool calls. The first plan always includes searches.
 2. **Execute.** Code validates every action against its typed schema and budget, then runs it. Identical repeated actions are served from a ledger rather than re-executed. Observations are compact and structured; large results are stored by reference.
-3. **Wait for ingestion** (only if `request_ingestion` was accepted). The run enters `waiting_for_ingestion` and polls its request for up to 900 s, outside its active-time budget. When the worker publishes the next generation, the run switches to it once.
+   After `discover_papers`, the model judges the abstract of each paper that is not in the library, and code requests the import of the relevant ones, at most five ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
+3. **Wait for ingestion** (only if `request_ingestion` was accepted). The run enters `waiting_for_ingestion` and polls its request for up to 900 s, outside its active-time budget. When the worker publishes the next generation, the run switches to it once, searches the imported papers with the question, and puts their passages before the earlier evidence.
 4. **Evaluate.** The model decides whether the evidence is sufficient and, if not, proposes the next actions.
 5. Repeat until the evidence is sufficient, no actions remain, or a budget is exhausted; then **answer**.
 

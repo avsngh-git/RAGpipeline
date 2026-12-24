@@ -205,8 +205,8 @@ Code decides every proposed paper (`online-membership-v1`) and records it in
   (exact-file permission, reusing a stored copy), extracts with Docling, chunks with the
   published snapshot's chunking configuration, then finalizes a child snapshot
   (`policy:online-ingestion-v1`) and builds, verifies and publishes the next generation.
-  Papers without a permitted route stay metadata-only; a paper whose extraction needs a
-  manual flagged-table review is refused (`validation:flagged_table_review_pending`).
+  Papers without a permitted route stay metadata-only; a table flagged for manual review is
+  left out and the rest of the paper is imported (ADR-0035).
 - **Figure text (changed 2026-10-08, owner decision):** text inside a picture (axis ticks,
   legend entries, panel labels, figure OCR) is kept as evidence and labelled with the
   heading `Figure text` under its section. It does not change the document's heading

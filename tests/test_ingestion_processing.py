@@ -6,7 +6,10 @@ import json
 import threading
 import time
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID
+
+import pytest
 
 from research_platform.ingestion.evidence import (
     ChunkingConfig,
@@ -21,7 +24,7 @@ from research_platform.ingestion.processing import (
     PdfEvidenceProcessor,
     PreparedPdfPipeline,
 )
-from research_platform.ingestion.runner import DocumentStageFailure
+from research_platform.ingestion.runner import DocumentStageFailure, StageOutcome
 
 DOCUMENT_ID = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 EXTRACTION_ID = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
@@ -284,3 +287,108 @@ def test_unfittable_table_context_becomes_document_stage_failure() -> None:
         assert error.retryable is False
     else:
         raise AssertionError("an unbounded table caption must fail this document")
+
+
+def _table(ordinal: int, *, sparse_header: bool) -> ExtractedTable:
+    texts = ("", "Model", "", "x") if sparse_header else ("Model", "A", "B", "x")
+    return ExtractedTable(
+        ordinal=ordinal,
+        caption=None,
+        units=None,
+        footnotes=(),
+        header_rows=2 if sparse_header else 1,
+        cells=tuple(
+            TableCell(row=row, column=0, text=text) for row, text in enumerate(texts)
+        ),
+    )
+
+
+@pytest.mark.parametrize("omit", [False, True])
+def test_flagged_tables_are_marked_or_left_out(
+    monkeypatch: pytest.MonkeyPatch, omit: bool
+) -> None:
+    """A flagged table blocks a reviewed import; an online import leaves it out."""
+    parser_id = "sha256:" + "1" * 64
+    persisted: list[ExtractionResult] = []
+
+    class Parser:
+        def prepare(self) -> tuple[dict[str, object], str]:
+            return {"parser": "stable-fixture"}, parser_id
+
+        def extract(self, _path: Path, **identity: UUID) -> ExtractionResult:
+            return ExtractionResult(
+                document_id=identity["document_id"],
+                extraction_id=identity["extraction_id"],
+                source_artifact_id=identity["source_artifact_id"],
+                extractor_name="docling",
+                extractor_revision="test",
+                configuration_id=parser_id,
+                status="completed",
+                sections=(ExtractedSection(ordinal=0, heading_path=(), text="value"),),
+                tables=(
+                    _table(0, sparse_header=True),
+                    _table(1, sparse_header=False),
+                ),
+            )
+
+    class Artifacts:
+        def __init__(self, _pool: object) -> None: ...
+
+        async def permitted_source_pdf(self, *_args: object, **_kwargs: object):
+            return SimpleNamespace(
+                sha256="b" * 64,
+                association_id=UUID("dddddddd-dddd-4ddd-8ddd-dddddddddddd"),
+                storage_path="source.pdf",
+                byte_size=1,
+            )
+
+    class Evidence:
+        def __init__(self, _pool: object) -> None: ...
+
+        async def load_for_correction(self, _extraction_id: UUID) -> None:
+            raise ValueError("not stored")
+
+        async def persist(self, result: ExtractionResult, _chunks: object):
+            persisted.append(result)
+            return SimpleNamespace(
+                section_count=len(result.sections),
+                table_count=len(result.tables),
+                output_fingerprint="sha256:" + "c" * 64,
+                reused_existing=False,
+            )
+
+    module = "research_platform.ingestion.processing"
+    monkeypatch.setattr(f"{module}.ArtifactRepository", Artifacts)
+    monkeypatch.setattr(f"{module}.EvidenceRepository", Evidence)
+    monkeypatch.setattr(f"{module}.resolve_registered_pdf", lambda *_a, **_k: Path("x"))
+
+    async def extract() -> StageOutcome:
+        processor = PdfEvidenceProcessor(
+            None,  # type: ignore[arg-type]
+            snapshot_id=None,
+            artifact_root=Path("."),
+            parser_config=DoclingPdfConfig(device="cpu"),
+            chunking_config=ChunkingConfig(8, 0, 2),
+            tokenizer=CharacterTokenizer(),  # type: ignore[arg-type]
+            omit_flagged_tables=omit,
+        )
+        processor._parser = Parser()  # type: ignore[assignment]
+        prepared = await processor.prepare()
+        assert ("flagged_tables" in prepared.extraction_configuration) is omit
+        return await processor.process(
+            SimpleNamespace(  # type: ignore[arg-type]
+                stage="extraction",
+                document_id=DOCUMENT_ID,
+                configuration_id=prepared.extraction_configuration_id,
+                input_fingerprint="sha256:" + "b" * 64,
+            )
+        )
+
+    outcome = asyncio.run(extract())
+
+    (result,) = persisted
+    assert outcome.output_references["vision_review_table_ordinals"] == [0]
+    assert [
+        (table.ordinal, table.header_rows, table.requires_vision_review)
+        for table in result.tables
+    ] == ([(0, 1, False)] if omit else [(0, 2, True), (1, 1, False)])

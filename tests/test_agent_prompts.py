@@ -226,4 +226,5 @@ def test_prompt_versions_cover_every_prompt() -> None:
         "plan": "p3-plan-v1",
         "evaluate": "p3-evaluate-v1",
         "synthesize": "p3-synthesize-v2",
+        "judge": "judge-abstract-v1",
     }

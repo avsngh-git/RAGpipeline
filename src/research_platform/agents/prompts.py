@@ -7,7 +7,11 @@ import json
 from collections.abc import Mapping, Sequence
 from typing import Final
 
-from research_platform.agents.evidence import EvidenceRef, PackedEvidence
+from research_platform.agents.evidence import (
+    EvidenceRef,
+    PackedEvidence,
+    neutralize,
+)
 from research_platform.agents.tool_schemas import TOOL_DESCRIPTIONS
 from research_platform.llm.contracts import ChatMessage
 from research_platform.runs.contracts import ResearchFilters
@@ -18,6 +22,7 @@ PROMPT_VERSIONS: Final[dict[str, str]] = {
     "plan": "p3-plan-v1",
     "evaluate": "p3-evaluate-v1",
     "synthesize": "p3-synthesize-v2",
+    "judge": "judge-abstract-v1",
 }
 SYSTEM_PROMPT: Final[str] = (
     "You are a research assistant that answers questions about scientific papers using only\n"
@@ -133,6 +138,22 @@ def evaluate_messages(
     )
 
 
+def judge_messages(
+    *, question: str, title: str | None, abstract: str
+) -> tuple[ChatMessage, ...]:
+    """Ask whether one paper found online is worth importing for the question."""
+    return _messages(
+        f"Question: {question}\n"
+        f"<evidence>\nTitle: {neutralize(title or 'unknown')}\n"
+        f"Abstract: {neutralize(abstract)}\n</evidence>\n"
+        "This paper was found online. You see only its abstract. Decide whether its full text\n"
+        "is likely to contain a method, result or comparison that helps answer the question.\n"
+        "The abstract does not need to contain the answer. A paper that only shares the broad\n"
+        "topic, and studies something the question does not ask about, is not relevant.\n"
+        'Write one short sentence in "reason", then set "relevant" to true or false.'
+    )
+
+
 SYNTHESIZE_INSTRUCTIONS: Final[str] = """\
 TASK
 Answer the research question below using only the evidence passages that follow these
@@ -225,5 +246,8 @@ def prompt_fingerprints() -> dict[str, str]:
         ),
         "synthesize": _messages_digest(
             synthesize_messages(question=question, packed=packed)
+        ),
+        "judge": _messages_digest(
+            judge_messages(question=question, title="{title}", abstract="{abstract}")
         ),
     }
