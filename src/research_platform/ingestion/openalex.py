@@ -330,14 +330,36 @@ class OpenAlexClient:
     ) -> OpenAlexPage:
         """Fetch the Works whose title and abstract are closest in meaning to a query.
 
-        Unlike ``search``, which requires every word to match, ``search.semantic``
-        compares embeddings, so a whole question can be the query. It returns one page
-        of at most 50 results, has no cursor paging, allows one request per second,
-        and does not support the ``primary_topic.field.id`` filter; the caller checks
-        the field. See https://help.openalex.org/api/semantic-search/.
+        ``search.semantic`` compares embeddings, so a whole question can be the query.
+        OpenAlex refuses it while it is busy, so one refusal raises at once and the
+        caller can use ``keyword_search``. It has no cursor paging and does not support
+        the ``primary_topic.field.id`` filter; the caller checks the field. See
+        https://help.openalex.org/api/semantic-search/.
         """
-        if not query.strip():
-            raise ValueError("semantic search needs a non-empty query")
+        return await self._discovery_page(
+            {"search.semantic": query[:SEMANTIC_MAX_QUERY_CHARS]},
+            extra_filter,
+            max_retries=0,
+        )
+
+    async def keyword_search(
+        self, query: str, *, extra_filter: str | None = None
+    ) -> OpenAlexPage:
+        """Fetch the best matching Works that contain every word of a query.
+
+        See https://help.openalex.org/api/searching/.
+        """
+        return await self._discovery_page({"search": query}, extra_filter)
+
+    async def _discovery_page(
+        self,
+        search: Mapping[str, str],
+        extra_filter: str | None,
+        *,
+        max_retries: int | None = None,
+    ) -> OpenAlexPage:
+        if not all(query.strip() for query in search.values()):
+            raise ValueError("an OpenAlex search needs a non-empty query")
         year_range = self._config.year_range
         filters = [
             (
@@ -350,12 +372,14 @@ class OpenAlexClient:
                 raise ValueError("extra_filter must be non-empty text when provided")
             filters.append(extra_filter.strip())
         params = {
-            "search.semantic": query[:SEMANTIC_MAX_QUERY_CHARS],
+            **search,
             "filter": ",".join(filters),
             "per_page": str(min(self._config.limits.per_page, SEMANTIC_MAX_RESULTS)),
             "select": f"{_SELECT_FIELDS},primary_topic",
         }
-        payload, response = await self._get_json("/works", params)
+        payload, response = await self._get_json(
+            "/works", params, max_retries=max_retries
+        )
         return self._parse_page(payload, response)
 
     async def get_older_exception(
@@ -436,10 +460,12 @@ class OpenAlexClient:
                 yield page
 
     async def _get_json(
-        self, path: str, params: Mapping[str, str]
+        self, path: str, params: Mapping[str, str], *, max_retries: int | None = None
     ) -> tuple[Mapping[str, object], httpx.Response]:
+        if max_retries is None:
+            max_retries = self._config.limits.max_retries
         headers = {"Authorization": f"Bearer {self._api_key}"}
-        for retry_number in range(self._config.limits.max_retries + 1):
+        for retry_number in range(max_retries + 1):
             await self._wait_for_rate_limit()
             if self._requests_used >= self._config.limits.max_total_requests:
                 raise OpenAlexRequestError("OpenAlex total request limit reached")
@@ -461,7 +487,7 @@ class OpenAlexClient:
                     timeout=self._config.limits.timeout_seconds,
                 )
             except (httpx.TimeoutException, httpx.TransportError) as error:
-                if retry_number >= self._config.limits.max_retries:
+                if retry_number >= max_retries:
                     raise OpenAlexRequestError(
                         f"OpenAlex request failed after {self._requests_used} attempts"
                     ) from error
@@ -469,7 +495,7 @@ class OpenAlexClient:
                 continue
 
             if response.status_code == 429 or response.status_code >= 500:
-                if retry_number >= self._config.limits.max_retries:
+                if retry_number >= max_retries:
                     raise OpenAlexRequestError(
                         f"OpenAlex returned HTTP {response.status_code} after retries"
                     )

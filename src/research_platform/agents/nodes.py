@@ -13,7 +13,7 @@ from uuid import UUID
 
 from opentelemetry.trace import Status, StatusCode
 
-from research_platform.agents.actions import Action
+from research_platform.agents.actions import Action, RunnableAction
 from research_platform.agents.answering import (
     RankLines,
     WriterSlot,
@@ -178,7 +178,7 @@ def to_tool_call_record(observation: ToolObservation) -> ToolCallRecord:
 async def _run_action(
     deps: NodeDependencies,
     state: ResearchState,
-    action: Action,
+    action: RunnableAction,
     *,
     evidence_first: bool = False,
 ) -> tuple[dict[str, Any], ToolObservation]:
@@ -243,7 +243,7 @@ async def run_action(
 async def run_action_observed(
     deps: NodeDependencies,
     state: ResearchState,
-    action: Action,
+    action: RunnableAction,
     *,
     evidence_first: bool = False,
 ) -> tuple[dict[str, Any], ToolObservation]:

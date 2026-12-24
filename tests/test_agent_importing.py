@@ -14,6 +14,7 @@ from langgraph.checkpoint.memory import InMemorySaver
 from research_platform.agents.answering import WriterSlot
 from research_platform.agents.graph_deep import build_deep_graph
 from research_platform.discovery.online import DiscoveredPaper
+from research_platform.ingestion.openalex import OpenAlexRequestError
 from research_platform.llm.scripted import ScriptedLLM, ScriptedReply
 from research_platform.llm.types import CallKind, DecodingSettings, ModelIdentity
 from research_platform.runs.checkpointing import checkpoint_serializer
@@ -129,9 +130,10 @@ class _Queue:
 
 async def _run(
     discovered: tuple[DiscoveredPaper, ...],
-    choice: ScriptedReply | None,
+    choice: ScriptedReply | tuple[ScriptedReply, ...] | None,
     planned: tuple[str, str] = ("search_papers", "retrieval"),
     writer: tuple[ScriptedLLM, WriterSlot] | None = None,
+    semantic_error: Exception | None = None,
     **budgets: int,
 ) -> tuple[list[ToolCallRecord], ScriptedLLM, FakeIngestionPolicy]:
     store = InMemoryRunStore()
@@ -156,7 +158,7 @@ async def _run(
                     },
                 ),
             ),
-            *((choice,) if choice else ()),
+            *(choice if isinstance(choice, tuple) else (choice,) if choice else ()),
             ScriptedReply(
                 kind=CallKind.EVALUATE,
                 content=json.dumps(
@@ -185,7 +187,9 @@ async def _run(
                 papers=papers,
                 citations=citations,
                 related=related,
-                discovery=FakeDiscoveryService(discovered),
+                discovery=FakeDiscoveryService(
+                    discovered, semantic_error=semantic_error
+                ),
                 ingestion=policy,
             ),
             llm=llm,
@@ -311,3 +315,24 @@ async def test_the_writer_chooses_in_its_gpu_slot() -> None:
     ]
     assert CallKind.JUDGE not in [call.kind for call in llm.calls]
     assert held == ["enter", "leave"] * 2
+
+
+@pytest.mark.anyio
+async def test_a_refused_semantic_search_falls_back_to_keywords() -> None:
+    terms = {"keywords": ["ListT5 reranking", "2024", "zero-shot"]}
+    calls, llm, policy = await _run(
+        (_paper("W501"),),
+        (ScriptedReply(kind=CallKind.PLAN, content=json.dumps(terms)), _choose(1)),
+        semantic_error=OpenAlexRequestError("OpenAlex returned HTTP 429"),
+    )
+
+    searches = [
+        (call.tool_name, call.status) for call in calls if "discover" in call.tool_name
+    ]
+    assert searches == [
+        ("discover_papers", "failed"),
+        ("discover_by_keywords", "succeeded"),
+    ]
+    (retry,) = (call for call in calls if call.tool_name == "discover_by_keywords")
+    assert list(retry.arguments["terms"]) == ["ListT5 reranking", "zero-shot"]
+    assert [call["paper_ids"] for call in policy.calls] == [("W501",)]

@@ -98,6 +98,13 @@ class _FakeOpenAlex:
         self.requests.append((query, "semantic", extra_filter))
         return self.pages[len(self.requests) - 1]
 
+    async def keyword_search(
+        self, query: str, *, extra_filter: str | None = None
+    ) -> OpenAlexPage:
+        await self._reserve_request()
+        self.requests.append((query, "keyword", extra_filter))
+        return self.pages[len(self.requests) - 1]
+
 
 class _FakeLedger:
     def __init__(self, *, deny: str | None = None) -> None:
@@ -269,7 +276,7 @@ def test_scoped_reservation_runs_for_each_retry() -> None:
             result = await service.discover(
                 run_id=uuid4(),
                 question="Research question",
-                query="hybrid retrieval",
+                query=("hybrid retrieval",),
             )
             return result, ledger
 
@@ -317,6 +324,28 @@ def test_one_semantic_request_per_discovery() -> None:
 
     assert [request[1] for request in openalex.requests] == ["semantic"]
     assert len(ledger.reservations) == 1
+
+
+def test_keyword_search_drops_the_last_term_until_three_papers_match() -> None:
+    three = [_work("W1"), _work("W2"), _work("W3")]
+    service, openalex, _catalog, _papers, ledger = _service(
+        [_page([_work("W1"), _work("W9", field="27")], None), _page(three, None)]
+    )
+
+    results = asyncio.run(
+        service.discover(
+            run_id=uuid4(),
+            question="Research question",
+            query=("ListT5 reranking", "listwise", "zero-shot"),
+        )
+    )
+
+    assert [request[:2] for request in openalex.requests] == [
+        ("ListT5 reranking listwise zero-shot", "keyword"),
+        ("ListT5 reranking listwise", "keyword"),
+    ]
+    assert len(ledger.reservations) == 2
+    assert len(results) == 3
 
 
 def test_daily_cap_refuses() -> None:

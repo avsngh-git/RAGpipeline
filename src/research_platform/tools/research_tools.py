@@ -14,13 +14,14 @@ import httpx
 from pydantic import BaseModel, ConfigDict, Field
 
 from research_platform.agents.actions import (
-    Action,
+    DiscoverByKeywordsAction,
     DiscoverPapersAction,
     FindRelatedPapersAction,
     GetCitationsAction,
     GetPaperAction,
     GetReferencesAction,
     RequestIngestionAction,
+    RunnableAction,
     SearchEvidenceAction,
     SearchPapersAction,
     action_key,
@@ -127,16 +128,14 @@ class DiscoveryService(Protocol):
         *,
         run_id: UUID | None,
         question: str,
-        query: str,
+        query: str | tuple[str, ...],
         year_from: int | None,
         year_to: int | None,
         limit: int,
     ) -> tuple[DiscoveredPaper, ...]: ...
 
 
-# Under load OpenAlex asks clients to wait, so discovery has time for two retries that
-# each wait up to the client's 60-second limit.
-DISCOVERY_TIMEOUT_SECONDS: Final = 180.0
+_DISCOVERY: Final = (DiscoverPapersAction, DiscoverByKeywordsAction)
 
 
 class DiscoveryServiceUnavailable(RuntimeError):
@@ -265,7 +264,7 @@ class ResearchTools:
 
     async def execute(
         self,
-        action: Action,
+        action: RunnableAction,
         *,
         context: ToolContext,
         ledger: ToolLedger,
@@ -275,7 +274,7 @@ class ResearchTools:
         arguments = action.model_dump(mode="json")
         key = action_key(action)
 
-        if isinstance(action, (DiscoverPapersAction, RequestIngestionAction)) and (
+        if isinstance(action, (*_DISCOVERY, RequestIngestionAction)) and (
             context.mode is not ResearchMode.DEEP_RESEARCH
         ):
             return self._record(
@@ -335,12 +334,12 @@ class ResearchTools:
             context.filters.year_to,
             action.year_from
             if isinstance(
-                action, (SearchPapersAction, SearchEvidenceAction, DiscoverPapersAction)
+                action, (SearchPapersAction, SearchEvidenceAction, *_DISCOVERY)
             )
             else None,
             action.year_to
             if isinstance(
-                action, (SearchPapersAction, SearchEvidenceAction, DiscoverPapersAction)
+                action, (SearchPapersAction, SearchEvidenceAction, *_DISCOVERY)
             )
             else None,
         )
@@ -366,7 +365,7 @@ class ResearchTools:
             }
         )
         try:
-            async with asyncio.timeout(_timeout_seconds(action)):
+            async with asyncio.timeout(DEFAULT_SEARCH_LIMITS.request_timeout_seconds):
                 summary, evidence, paper_depths = await self._dispatch(
                     action,
                     context=context,
@@ -483,7 +482,7 @@ class ResearchTools:
 
     async def _dispatch(
         self,
-        action: Action,
+        action: RunnableAction,
         *,
         context: ToolContext,
         request_id: str,
@@ -516,13 +515,17 @@ class ResearchTools:
                 (),
                 {},
             )
-        if isinstance(action, DiscoverPapersAction):
+        if isinstance(action, _DISCOVERY):
             if self._discovery is None:
                 raise DiscoveryServiceUnavailable("online discovery is not configured")
             discovered_papers = await self._discovery.discover(
                 run_id=context.run_id,
                 question=context.question,
-                query=action.query,
+                query=(
+                    action.query
+                    if isinstance(action, DiscoverPapersAction)
+                    else action.terms
+                ),
                 year_from=effective_years[0],
                 year_to=effective_years[1],
                 limit=action.limit,
@@ -806,14 +809,8 @@ def _collected_evidence(
     )
 
 
-def _timeout_seconds(action: Action) -> float:
-    if isinstance(action, DiscoverPapersAction):
-        return DISCOVERY_TIMEOUT_SECONDS
-    return DEFAULT_SEARCH_LIMITS.request_timeout_seconds
-
-
-def _service_error_category(action: Action) -> str:
-    if isinstance(action, DiscoverPapersAction):
+def _service_error_category(action: RunnableAction) -> str:
+    if isinstance(action, _DISCOVERY):
         return "discovery_error"
     if isinstance(action, RequestIngestionAction):
         return "ingestion_error"

@@ -36,10 +36,12 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 5. **Tables.** Online ingestion leaves out a table flagged for manual review and imports the rest of
    the paper. The extraction configuration records `flagged_tables: omitted`. The reviewed manifest
    route still keeps flagged tables and requires their review.
-6. **OpenAlex under load.** OpenAlex can refuse semantic searches while it is busy and say how long to
-   wait. Discovery has 180 seconds instead of 30, enough for two retries that wait up to 60 seconds
-   each. If every discovery call of a run fails, the run page says that only the library was used
-   (finding `online_search_failed`).
+6. **Keyword fallback.** OpenAlex refuses semantic searches while it is busy, sometimes for hours. The
+   run then does not wait. The 2B model writes up to four search terms, and code searches for papers
+   that contain all of them (`discover_by_keywords`). While fewer than three papers match, code drops
+   the last term and searches again. The model cannot call this tool itself.
+7. **Telling the reader.** If every online search of a run fails, the run page says that only the
+   library was used (finding `online_search_failed`).
 
 The plan policy is `import-chosen-papers-v7`.
 
@@ -62,6 +64,21 @@ questions, of which 6 were labelled useful, 16 maybe and 38 not.
 The rule was set before the test: find as many known papers as the 5 most similar, with at most half of
 the online picks not useful. Only the 4B list passed. For the two questions that the library cannot
 answer it picked no papers for one and five for the other.
+
+## How the keyword search was tested
+
+Same kind of data and labels (2026-12-24). A question counts when the 4B list picked a useful paper.
+
+| Questions | Semantic search | The question's words, joined with OR | Terms from the 2B |
+|---|---|---|---|
+| 12 new questions on subjects outside the library | refused | 7 | 10 |
+| 6 development questions about details in library papers | 3 | not run | 1 |
+
+The terms were worse than semantic search on the 6 questions, by more than the limit set before the
+test, so they are the fallback and not the replacement. That test dropped every term with a digit, which
+removed names such as ListT5. The app drops only terms without letters. This change is not tested.
+
+About half of the useful papers had no licence that allows import.
 
 ## Consequences
 

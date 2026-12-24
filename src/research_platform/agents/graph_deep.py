@@ -22,6 +22,7 @@ from research_platform.agents.actions import (
 )
 from research_platform.agents.evidence import pack_evidence
 from research_platform.agents.importing import (
+    discover_by_keywords,
     import_relevant_papers,
     search_imported_papers,
 )
@@ -258,6 +259,15 @@ def build_deep_graph(
                 request_id, str
             ):
                 pending_request = request_id
+            if (
+                isinstance(action, DiscoverPapersAction)
+                and observation.error_category == "discovery_error"
+            ):
+                update, retried = await discover_by_keywords(
+                    deps, cast(ResearchState, {**state, **current}), action
+                )
+                current.update(update)
+                observation = retried or observation
             if (
                 isinstance(action, DiscoverPapersAction)
                 and observation.status == "succeeded"

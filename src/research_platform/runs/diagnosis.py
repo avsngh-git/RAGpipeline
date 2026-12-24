@@ -184,7 +184,11 @@ def diagnose(inputs: DiagnosisInputs) -> RunDiagnosis:
                 detail=", ".join(sorted(names)),
             )
         )
-    searches = [c for c in inputs.tool_calls if c.tool_name == "discover_papers"]
+    searches = [
+        call
+        for call in inputs.tool_calls
+        if call.tool_name in {"discover_papers", "discover_by_keywords"}
+    ]
     if searches and not any(call.status == "succeeded" for call in searches):
         findings.append(
             Finding(

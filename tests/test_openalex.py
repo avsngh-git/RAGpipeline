@@ -160,6 +160,29 @@ def test_semantic_search_sends_one_uncursored_page() -> None:
     assert "test-secret" not in str(captured[0].url)
 
 
+def test_a_refused_semantic_search_is_not_repeated_but_a_keyword_search_is() -> None:
+    searches: list[str] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        (search,) = (key for key in request.url.params if key.startswith("search"))
+        searches.append(search)
+        return httpx.Response(429, headers={"Retry-After": "31"})
+
+    async def exercise() -> None:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            client = OpenAlexClient(
+                _config(), "test-secret", http, sleep=_no_sleep, clock=lambda: 0.0
+            )
+            with pytest.raises(OpenAlexRequestError, match="HTTP 429"):
+                await client.semantic_search("Does reranking help")
+            assert searches == ["search.semantic"]
+            with pytest.raises(OpenAlexRequestError, match="HTTP 429"):
+                await client.keyword_search("reranking")
+
+    asyncio.run(exercise())
+    assert searches.count("search") > 1
+
+
 def test_semantic_search_rejects_an_empty_query() -> None:
     async def exercise() -> None:
         async with httpx.AsyncClient() as http:
