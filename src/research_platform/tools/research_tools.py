@@ -617,8 +617,22 @@ class ResearchTools:
                 hits = tuple(
                     hit for hit in response.hits if isinstance(hit, EvidenceHit)
                 )
+                # Passages carry no title, and the writer names papers in its claims.
+                paper_ids = tuple(dict.fromkeys(hit.paper_id for hit in hits))
+                reads = await asyncio.gather(
+                    *(
+                        self._papers.read_paper(context.snapshot_id, paper_id)
+                        for paper_id in paper_ids
+                    )
+                )
+                titles = dict(zip(paper_ids, reads, strict=True))
                 evidence = tuple(
-                    _collected_evidence(hit, title=None, year=None) for hit in hits
+                    _collected_evidence(
+                        hit,
+                        title=titles[hit.paper_id].title,
+                        year=titles[hit.paper_id].publication_year,
+                    )
+                    for hit in hits
                 )
                 for hit in hits:
                     depths.setdefault(hit.paper_id, 0)

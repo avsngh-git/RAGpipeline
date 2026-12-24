@@ -729,6 +729,11 @@ async def test_search_evidence_passes_paper_ids_and_years() -> None:
     assert (requests[0].filters.year_from, requests[0].filters.year_to) == (2022, 2025)
     assert observation.summary["chunks"][0]["paper_id"] == PAPER_B
     assert all(hit.paper_id == PAPER_B for hit in observation.evidence)
+    paper = await services.read_paper(SNAPSHOT_ID, PAPER_B)
+    assert paper.title
+    assert {(hit.title, hit.publication_year) for hit in observation.evidence} == {
+        (paper.title, paper.publication_year)
+    }
 
 
 @pytest.mark.anyio
