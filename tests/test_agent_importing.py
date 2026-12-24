@@ -70,6 +70,14 @@ def _choose(*numbers: int) -> ScriptedReply:
     )
 
 
+def _evaluation(*actions: dict[str, str], sufficient: bool) -> ScriptedReply:
+    # In live runs the 2B model often left next_actions out.
+    decision = {"sufficient": sufficient} | (
+        {"next_actions": list(actions)} if actions else {}
+    )
+    return ScriptedReply(kind=CallKind.EVALUATE, content=json.dumps(decision))
+
+
 class _Search:
     """The old snapshot holds W123; the new one also holds the imported W501."""
 
@@ -131,7 +139,6 @@ class _Queue:
 async def _run(
     discovered: tuple[DiscoveredPaper, ...],
     choice: ScriptedReply | tuple[ScriptedReply, ...] | None,
-    planned: tuple[str, str] = ("search_papers", "retrieval"),
     writer: tuple[ScriptedLLM, WriterSlot] | None = None,
     semantic_error: Exception | None = None,
     **budgets: int,
@@ -152,19 +159,15 @@ async def _run(
                 tool_calls=(
                     {
                         "function": {
-                            "name": planned[0],
-                            "arguments": {"query": planned[1]},
+                            "name": "search_papers",
+                            "arguments": {"query": "retrieval"},
                         }
                     },
                 ),
             ),
+            _evaluation(sufficient=False),
             *(choice if isinstance(choice, tuple) else (choice,) if choice else ()),
-            ScriptedReply(
-                kind=CallKind.EVALUATE,
-                content=json.dumps(
-                    {"sufficient": True, "missing": "", "next_actions": []}
-                ),
-            ),
+            _evaluation(sufficient=True),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
@@ -285,8 +288,11 @@ async def test_choice_ignores_unknown_and_repeated_numbers_and_keeps_the_limit()
 
 @pytest.mark.anyio
 async def test_a_paper_found_twice_is_listed_once() -> None:
+    again = {"tool": "discover_papers", "query": "another query"}
     calls, llm, _ = await _run(
-        (_paper("W501"),), _choose(), planned=("discover_papers", "another query")
+        (_paper("W501"),),
+        (_choose(), _evaluation(again, sufficient=False)),
+        max_plan_rounds=4,
     )
 
     assert [c.tool_name for c in calls].count("discover_papers") == 2

@@ -18,7 +18,7 @@ Both graphs are LangGraph state machines ([`graph_quick.py`](../../src/research_
 
 1. **Plan.** The model receives the question, filters, the tool definitions and observations so far, and proposes an *action batch*: a list of native tool calls. The first plan always includes searches.
 2. **Execute.** Code validates every action against its typed schema and budget, then runs it. Identical repeated actions are served from a ledger rather than re-executed. Observations are compact and structured; large results are stored by reference.
-   After `discover_papers`, the 4B writer model sees the 10 closest papers that are not in the library, and code requests the import of those it chooses, at most five ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
+   OpenAlex is searched only when the model finds the library's evidence insufficient (step 4), or asks for it in its plan. After `discover_papers`, the 4B writer model sees the 10 closest papers that are not in the library, and code requests the import of those it chooses, at most five ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
 3. **Wait for ingestion** (only if `request_ingestion` was accepted). The run enters `waiting_for_ingestion` and polls its request for up to 900 s, outside its active-time budget. When the worker publishes the next generation, the run switches to it once, searches the imported papers with the question, and puts their passages before the earlier evidence.
 4. **Evaluate.** The model decides whether the evidence is sufficient and, if not, proposes the next actions.
 5. Repeat until the evidence is sufficient, no actions remain, or a budget is exhausted; then **answer**.

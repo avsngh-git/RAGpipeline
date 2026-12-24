@@ -218,6 +218,52 @@ function renderIngestion(run, record) {
   return parts;
 }
 
+const IMPORT_RESULTS = {
+  ingested: "added to the library",
+  already_indexed: "already in the library",
+  already_member: "already in the library",
+  no_permitted_source: "not added: its licence does not allow it, or no open copy was found",
+  ingest_scope_required: "not added: your API key does not have the ingest scope",
+  ingestion_wait_cap: "still being added when the answer was written",
+};
+
+// The papers the model chose from an online search, and what became of each.
+function renderOnlinePapers(record) {
+  const calls = record.tool_calls || [];
+  const titles = new Map();
+  const results = new Map();
+  const chosen = [];
+  for (const call of calls) {
+    const summary = call.result_summary || {};
+    if (call.tool_name === "discover_papers" || call.tool_name === "discover_by_keywords") {
+      for (const paper of summary.papers || []) titles.set(paper.paper_id, paper);
+    } else if (call.tool_name === "choose_papers") {
+      chosen.push(...(summary.chosen_paper_ids || []));
+    } else if (call.tool_name === "request_ingestion") {
+      for (const row of summary.decisions || []) if (row.decision === "refused") results.set(row.paper_id, row.reason);
+    } else if (call.tool_name === "ingestion_wait") {
+      for (const row of summary.outcomes || []) results.set(row.paper_id, row.reason);
+      for (const paperId of summary.pending_paper_ids || []) results.set(paperId, "ingestion_wait_cap");
+    }
+  }
+  if (!titles.size) return null;
+  const waiting = calls.every((call) => call.tool_name !== "ingestion_wait");
+  const items = chosen.map((paperId) => {
+    const label = paperLabel([titles.get(paperId)].filter(Boolean), paperId);
+    const reason = results.get(paperId);
+    const result = reason ? IMPORT_RESULTS[reason] || `not added: ${reason.replaceAll("_", " ").replaceAll(":", ": ")}`
+      : waiting ? "import requested" : "not added: the import failed";
+    return h("li", null, /^W\d+$/.test(paperId)
+      ? h("a", { href: `https://openalex.org/${paperId}`, rel: "noreferrer", target: "_blank", text: label }) : label,
+    h("p", { class: "crumbs", text: result }));
+  });
+  return h("section", null, h("h2", { text: "Papers found online" }),
+    h("p", { class: "muted", text: chosen.length
+      ? `The search found ${titles.size} papers. The model chose these to read in full:`
+      : `The search found ${titles.size} papers. The model chose none of them to read in full.` }),
+    items.length ? h("ul", { class: "notes" }, items) : null);
+}
+
 export function renderRun(match, main) {
   const runId = match[1];
   let state = viewState.get(runId);
@@ -318,6 +364,7 @@ export function renderRun(match, main) {
           ? h("p", { class: "muted" }, "This run stopped before it wrote an answer. ", failureLine(run.failure_category))
           : renderAnswer(null, run.claims, state)),
       renderClaims(run.claims, run.papers),
+      renderOnlinePapers(record),
       h("section", null, h("h2", { text: "How this answer was made" }), renderStory(run, record, state.textCache, state.openSet, (ordinal) => fetchModelText(runId, ordinal))),
       renderDrafts(record.drafted_claims),
       h("section", null, h("h2", { text: "Diagnosis" }),

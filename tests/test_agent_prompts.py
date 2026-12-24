@@ -106,7 +106,9 @@ def test_evaluate_prompt_includes_observations_evidence_and_rounds_left() -> Non
         "Decide whether this evidence is sufficient to answer the question with cited claims.\n"
         'If it is, set "sufficient" to true and leave "next_actions" empty.\n'
         'If it is not, set "sufficient" to false, say what is missing in "missing", and propose up to\n'
-        '3 new tool calls in "next_actions". 2 planning rounds remain.'
+        '3 new tool calls in "next_actions". 2 planning rounds remain.\n'
+        "When the collected papers do not cover the question, call discover_papers to search\n"
+        "OpenAlex for papers that do."
     )
 
 
@@ -204,7 +206,7 @@ def test_prompt_versions_cover_every_prompt() -> None:
     assert prompts.PROMPT_VERSIONS == {
         "system": "p3-system-v1",
         "plan": "p3-plan-v1",
-        "evaluate": "p3-evaluate-v1",
+        "evaluate": "evaluate-v2",
         "select": "select-lines-v1",
         "synthesize": "write-claims-v1",
         "judge": "choose-papers-v1",

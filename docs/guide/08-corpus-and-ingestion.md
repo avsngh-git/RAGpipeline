@@ -67,7 +67,7 @@ See [ADR-0023](../adr/0023-phase35-index-generations.md).
 
 Since Phase 3.5, papers can also be added while the system runs ([ADR-0024](../adr/0024-phase35-online-discovery-and-ingestion.md)):
 
-- A `deep_research` run calls `discover_papers` (OpenAlex search; abstracts become labelled *abstract evidence*). The 4B writer model chooses from a list of the 10 closest new papers, and code requests the import of those ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
+- A `deep_research` run whose evidence the model finds insufficient calls `discover_papers` (OpenAlex search; abstracts become labelled *abstract evidence*). The 4B writer model chooses from a list of the 10 closest new papers, and code requests the import of those ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
 - `POST /v1/collections/{collection_id}/ingest` uses the same path.
 
 Code, not the model, decides each proposed paper against the `online-membership-v1` policy and records every decision. Accepted papers become one ingestion request in a PostgreSQL outbox. `research-worker`, with `RESEARCH_PLATFORM_INGESTION_HANDLER=online`:
@@ -79,6 +79,8 @@ Code, not the model, decides each proposed paper against the `online-membership-
 5. finalizes a child snapshot and builds, verifies and publishes the next generation.
 
 Papers without a permitted source stay metadata-only. A table that would need manual review is left out, and the rest of the paper is imported. Budgets are enforced in code: 10 searches and 5 downloads per run, 5 papers per wait, and a $0.50 daily spend cap. There is no recursive acquisition of referenced papers.
+
+Importing needs three things that the Docker demo does not set up: an API key with the `ingest` scope (`research-keys create --principal NAME --scope research --scope ingest`), a running `research-worker` in an environment with the `pdf` extra, and an OpenAlex key. The run page lists the papers a run chose online and says why one was not added.
 
 **Not yet tested live.** Earlier, the planner never chose to import, and table-heavy papers stopped at the table-review rule ([Failure analysis](../reference/failure-analysis.md)). The steps above replace that behaviour but have only offline tests so far.
 

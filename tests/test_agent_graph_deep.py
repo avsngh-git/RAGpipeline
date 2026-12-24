@@ -680,23 +680,30 @@ async def test_later_searches_use_new_generation() -> None:
 
 
 @pytest.mark.anyio
-async def test_first_plan_adds_discovery_when_configured() -> None:
+@pytest.mark.parametrize("sufficient", [True, False])
+async def test_online_search_runs_once_and_only_when_evidence_is_insufficient(
+    sufficient: bool,
+) -> None:
     from research_platform.tools.fakes import FakeDiscoveryService
 
     store = RecordingStore()
     run_id = await _create_run(store)
+    evaluations = (
+        (_evaluation(sufficient=True),)
+        if sufficient
+        # The model declares the gap but names no action, twice.
+        else (_evaluation(sufficient=False), _evaluation(sufficient=False))
+    )
     llm = ScriptedLLM(
-        (_plan(*_first_batch()), _evaluation(sufficient=True), *_answer_replies()),
+        (_plan(*_first_batch()), *evaluations, *_answer_replies()),
         identity=_IDENTITY,
     )
 
     runner = _runner(store, llm, discovery=FakeDiscoveryService())
     assert await runner.run(run_id) is RunStatus.COMPLETED
-    assert [name for _, _, name in store.appended] == [
-        "search_papers",
-        "search_evidence",
-        "discover_papers",
-    ]
+    names = [name for _, _, name in store.appended]
+    assert names[:2] == ["search_papers", "search_evidence"]
+    assert names.count("discover_papers") == (0 if sufficient else 1)
 
 
 @pytest.mark.anyio
