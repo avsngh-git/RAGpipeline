@@ -33,15 +33,27 @@ Both versions ran in the real app on the same library, with pass rules fixed bef
 | Useful points, 24 covered questions | 57 | 75 |
 | Repeated or not useful claims | 55 | 41 |
 | Partly supported or unsupported claims | 6 | 7 |
-| Median run time | 38 s | 47 s |
+| Median run time | 37 s | 47 s |
 
 The wider search was better on 14 questions, the same on 6 and worse on 4. On 11 questions outside the
 library nothing changed: the warning appeared on all of them with both versions.
 
+Deep research is about level. This test already had room for 50 passages:
+
+| Measure, 4 questions outside the library | Before | Wider |
+| --- | --- | --- |
+| Useful points | 24 | 26 |
+| Repeated or not useful claims | 3 | 2 |
+| Partly supported or unsupported claims | 0 | 1 |
+| Papers imported | 11 | 11 |
+| Median active time, without import waiting | 183 s | 197 s |
+
+The wider search was better on 2 questions and worse on 2. All 4 wider runs made useful points from
+papers they had just imported.
+
 ## Consequences
 
-- Quick runs take longer: 1.3 to 1.6 times, depending on which half of the questions is compared.
+- Quick runs take about 10 seconds longer.
 - The labels come from one AI reviewer and one run per question.
-- The room for 50 passages was added after this test.
 - The Phase 2 held-out acceptance was measured with the old limits. The new profile names that acceptance
   file for its models and indexes, and has no held-out result of its own.
