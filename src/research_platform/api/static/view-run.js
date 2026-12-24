@@ -124,7 +124,7 @@ function renderClaims(claims, papers) {
     claim.support && claim.support !== "supported" ? pill(claim.support.replaceAll("_", " "), "warn") : null));
   const showsLines = claims.some((claim) => (claim.evidence || []).some((evidence) => evidence.quote));
   return h("section", null, h("h2", { text: "Claims and their sources" }),
-    showsLines ? h("p", { class: "muted", text: "A small model wrote these claims and can misread a source. Under each claim are the exact lines it cites, so you can check it." }) : null,
+    showsLines ? h("p", { class: "muted", text: "A small model wrote these claims. It can misread a source, and it can write claims beside the point when the library does not cover the question. Under each claim are the exact lines it cites, so you can check it." }) : null,
     h("ol", { class: "notes" }, items));
 }
 

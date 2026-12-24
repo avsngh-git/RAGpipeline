@@ -51,4 +51,17 @@ Replaces the synthesis and verification decisions of
 - A run makes one short model call per passage and one long one, instead of one to three long ones.
 - Searches made while an answer is being written run on the CPU, so they are slower and can time out.
 - Migration 030 must be applied, and the 4B model imported into Ollama, before this version runs.
-- Not measured yet: the step inside the app, its time per run and the GPU handoff on the RTX 3050.
+- "Answered" does not mean that the library covers the question. In the live test both unanswerable
+  questions were marked answered, with 10 of their 12 claims off topic or not useful. An
+  answer-quality gate has to address this.
+
+## Live test on the RTX 3050 (2026-12-24)
+
+The app's answer step ran on the stored evidence of the 21 development questions, one run, with
+AI-reviewed labels. Search and deep research were not part of it.
+
+- 17 of 21 questions had a useful claim. 5 of 82 kept claims (6%) were unsupported and 12 partly
+  supported.
+- The step took 41 seconds at the median and 55 at most, of which 21 were the 4B's writing call.
+- The 4B ran fully on the GPU, with a peak of 3,204 of 4,096 MiB in use. The search models were back on
+  the GPU after every question, and their scores did not change.
