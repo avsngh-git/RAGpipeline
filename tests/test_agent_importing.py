@@ -165,9 +165,9 @@ async def _run(
                     },
                 ),
             ),
-            _evaluation(sufficient=False),
+            *(() if writer else (_evaluation(sufficient=False),)),
             *(choice if isinstance(choice, tuple) else (choice,) if choice else ()),
-            _evaluation(sufficient=True),
+            *(() if writer else (_evaluation(sufficient=True),)),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
             ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
@@ -300,7 +300,7 @@ async def test_a_paper_found_twice_is_listed_once() -> None:
 
 
 @pytest.mark.anyio
-async def test_the_writer_chooses_in_its_gpu_slot() -> None:
+async def test_the_writer_judges_and_chooses_in_its_gpu_slot() -> None:
     held: list[str] = []
 
     @asynccontextmanager
@@ -310,17 +310,24 @@ async def test_the_writer_chooses_in_its_gpu_slot() -> None:
         held.append("leave")
 
     writer = ScriptedLLM(
-        (_choose(), ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS)),
+        (
+            _evaluation(sufficient=False),
+            _choose(),
+            _evaluation(sufficient=True),
+            ScriptedReply(kind=CallKind.SYNTHESIZE, content=_SYNTHESIS),
+        ),
         identity=ModelIdentity(name="writer", runtime="scripted", context_tokens=8192),
     )
     _, llm, _ = await _run((_paper("W501"),), None, writer=(writer, slot))
 
     assert [call.kind for call in writer.calls] == [
+        CallKind.EVALUATE,
         CallKind.JUDGE,
+        CallKind.EVALUATE,
         CallKind.SYNTHESIZE,
     ]
-    assert CallKind.JUDGE not in [call.kind for call in llm.calls]
-    assert held == ["enter", "leave"] * 2
+    assert not {CallKind.EVALUATE, CallKind.JUDGE} & {call.kind for call in llm.calls}
+    assert held == ["enter", "leave"] * 4
 
 
 @pytest.mark.anyio
