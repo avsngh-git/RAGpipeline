@@ -92,18 +92,19 @@ set before the test: flag at least 80% of the insufficient sets and at most 40% 
 
 | Judge | Insufficient sets flagged | Partly sufficient sets flagged | Sufficient sets flagged | Median time |
 |---|---|---|---|---|
-| 2B with thinking (used before; first 26 sets) | 5 of 7 | 5 of 7 | 6 of 12 | 151 s |
+| 2B with thinking (used before) | 10 of 12 | 6 of 9 | 6 of 12 | 144 s |
 | 2B without thinking | 4 of 12 | 1 of 9 | 6 of 12 | 2 s |
 | **4B without thinking** | **11 of 12** | **8 of 9** | **7 of 12** | **14 s** |
 
-No judge passed: each flags too many sufficient sets. The 4B replaces the 2B because it misses far fewer
-gaps, which is what the online search is for, and takes a tenth of the time. The price is that more than
-half of the runs with sufficient evidence also search OpenAlex. The 4B can still choose none of the
-papers found.
+No judge passed: each flags too many sufficient sets. The 4B replaces the 2B because it judges about as
+well in a tenth of the time. Half or more of the runs with sufficient evidence also search OpenAlex,
+with either model. The 4B can still choose none of the papers found.
 
 ## Consequences
 
 - A run that finds new papers takes longer: one model call to choose, then the import.
 - An imported paper can lack a table that holds the answer.
-- Acceptance needs a live test with papers that are known to answer a question and are hidden from
-  the library. Until then this ADR stays proposed.
+- Two live runs on the RTX 3050 (2026-12-24) each imported papers and answered in about 5 minutes. In one,
+  4 of the 5 useful claims cite imported text; in the other, none of the 2 useful claims does.
+- This ADR stays proposed until deep research is compared with quick mode on questions that the library
+  does not cover.
