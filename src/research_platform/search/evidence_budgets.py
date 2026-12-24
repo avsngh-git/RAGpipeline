@@ -110,7 +110,7 @@ class EvidenceBudgetSelection:
             * DEFAULT_SEARCH_LIMITS.max_per_paper_evidence_limit
         ):
             raise ValueError("item_limit exceeds the maximum returned evidence items")
-        if self.per_paper_limit > DEFAULT_SEARCH_LIMITS.max_per_paper_evidence_limit:
+        if self.per_paper_limit > DEFAULT_SEARCH_LIMITS.max_page_evidence_per_paper:
             raise ValueError("per_paper_limit exceeds the configured maximum")
         if (
             self.character_budget
@@ -266,7 +266,7 @@ def _select_evidence_candidates(
         or not isinstance(effective_per_paper_limit, int)
         or not 1
         <= effective_per_paper_limit
-        <= DEFAULT_SEARCH_LIMITS.max_per_paper_evidence_limit
+        <= DEFAULT_SEARCH_LIMITS.max_page_evidence_per_paper
     ):
         raise ValueError("per_paper_limit is outside the configured bounds")
 
