@@ -20,7 +20,7 @@ from research_platform.evaluation.phase3_regression import (
 from research_platform.runs.checkpointing import _CHECKPOINT_TYPES
 
 _CASES = (
-    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v2.json"
+    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v3.json"
 )
 
 

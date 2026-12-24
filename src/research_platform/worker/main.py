@@ -212,12 +212,12 @@ def _online_handler(
     from research_platform.ingestion.online_ingestion import OnlineIngestionService
     from research_platform.ingestion.snapshots import SnapshotRepository
     from research_platform.ingestion.sparse_build import SparseEncoder
+    from research_platform.llm.ollama import unload_ollama_model
     from research_platform.search.sparse_lexical import VocabularyRepository
     from research_platform.worker.handlers import (
         OnlineIngestionHandler,
         closing_appender,
         published_chunking_configuration,
-        unload_ollama_model,
     )
 
     configuration = load_generation_configuration(settings.generation_configuration)

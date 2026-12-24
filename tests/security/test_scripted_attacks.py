@@ -14,7 +14,7 @@ from research_platform.evaluation.phase3_regression import (
 )
 
 _CASE_PATH = (
-    Path(__file__).parents[2] / "benchmarks" / "phase4" / "security-cases-v1.json"
+    Path(__file__).parents[2] / "benchmarks" / "phase4" / "security-cases-v2.json"
 )
 _CASES = load_cases(_CASE_PATH)
 _CORPUS = load_corpus(_CASE_PATH)

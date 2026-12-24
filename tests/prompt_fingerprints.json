@@ -1,6 +1,10 @@
 {
+  "choose-papers-v1": "49e0dc0d578e26ce97297103940e7bac7d051af3599bdc8cb0755c58e6e30379",
   "p3-evaluate-v1": "ee5a2593029ce9c451af876e2ad91883cc0a06f8882885fee0251b13868e51c0",
   "p3-plan-v1": "be66b396a94bcb9b274e757ee4f7ad4a87b01741463b801cbb9c2f78cceb3c0d",
   "p3-synthesize-v2": "e1b20ad40cdd652ecab7171f1aa7d4405a36a6feb3fbf87f713e1f5cc60edddb",
-  "p3-system-v1": "d390420ba0dfecfb1b27c22ea1ba1669a1b7ca87c10d3ff8145582539b6dfdb0"
+  "p3-system-v1": "d390420ba0dfecfb1b27c22ea1ba1669a1b7ca87c10d3ff8145582539b6dfdb0",
+  "search-terms-v1": "a58e62883571a6b67fd7333f74488b76376e80b48d5c4d0b8047c4ed0018b2e9",
+  "select-lines-v1": "47495351cd47a960a43ab209ebe6dda09f021bc1df47a983fc6c8f705e30b8bc",
+  "write-claims-v1": "acbd95462611d796de06fc0d7416c6ff123b9482c6ed5701112812762e5effd9"
 }

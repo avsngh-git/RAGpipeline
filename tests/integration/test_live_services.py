@@ -230,6 +230,7 @@ def test_migration_is_repeatable_and_database_constraints_are_enforced(
                 "027_draft_claim_quote_fallback",
                 "028_run_ingestion_permission",
                 "029_cancelled_by_principal",
+                "030_cited_source_lines",
             ]
 
             collection_name = f"integration-{uuid4().hex}"

@@ -11,7 +11,7 @@ The package lives in `src/research_platform/`. Dependencies point downwards: int
 | `api/` | FastAPI app, routes, authentication, rate limits, body limits, error envelope, static web page | `app.py`, `routes.py`, `research_routes.py`, `ingestion_routes.py`, `auth.py` |
 | `mcp/` | MCP adapter mounted at `/mcp`; tools and resources over `ResearchCapabilities` | `server.py`, `mount.py`, `search_tools.py`, `paper_tools.py`, `run_tools.py` |
 | `services/` | Shared use cases for HTTP and MCP: deadlines, error mapping, snapshot checks, text exposure, readiness | `capabilities.py`, `text_exposure.py`, `readiness.py` |
-| `agents/` | LangGraph graphs, nodes, prompts, typed actions, evidence packing, synthesis and quote verification | `graph_quick.py`, `graph_deep.py`, `answering.py`, `verification.py`, `prompts.py` |
+| `agents/` | LangGraph graphs, nodes, prompts, typed actions, evidence packing, synthesis and claim checks | `graph_quick.py`, `graph_deep.py`, `answering.py`, `verification.py`, `prompts.py` |
 | `tools/` | `ResearchTools`: validated, budgeted tool execution for the agent | `research_tools.py` |
 | `runs/` | Run contracts, executor, runner, repository, checkpointing, diagnosis, reproduction, CLI | `contracts.py`, `executor.py`, `runner.py`, `diagnosis.py`, `reproduce.py` |
 | `search/` | Retrieval: profiles, lexical analyzer, sparse and dense search, fusion, reranker, selection and budgets, paper reads, citation graph | `application.py`, `hybrid_search.py`, `fusion.py`, `reranker.py`, `generation_search.py` |

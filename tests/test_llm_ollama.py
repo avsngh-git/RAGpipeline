@@ -480,3 +480,31 @@ def test_default_sampling_matches_the_model_file() -> None:
         "top_p": 0.95,
         "presence_penalty": 1.5,
     }
+
+
+def test_writer_uses_its_own_model_and_frees_the_gpu_after_the_call() -> None:
+    from research_platform.config import Settings
+    from research_platform.llm.ollama import OllamaClient
+
+    bodies: list[dict[str, object]] = []
+
+    def respond(request: httpx.Request) -> httpx.Response:
+        bodies.append(json.loads(request.read()))
+        return httpx.Response(200, json={"message": {"content": '{"answer":"ok"}'}})
+
+    async def exercise() -> None:
+        settings = Settings(llm_writer_model="writer:q4", llm_seed=5)
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            await OllamaClient.writer_from_settings(http, settings).generate(_call())
+            await OllamaClient.from_settings(http, settings).generate(
+                dataclasses.replace(_call(), temperature=0.0)
+            )
+
+    asyncio.run(exercise())
+
+    writer, selector = bodies
+    assert (writer["model"], writer["keep_alive"]) == ("writer:q4", 0)
+    assert writer["options"]["num_ctx"] == 8192  # type: ignore[index]
+    assert writer["options"]["temperature"] == 0.3  # type: ignore[index]
+    assert "keep_alive" not in selector
+    assert selector["options"]["temperature"] == 0.0  # type: ignore[index]

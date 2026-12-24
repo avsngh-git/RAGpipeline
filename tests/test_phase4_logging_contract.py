@@ -19,7 +19,7 @@ from research_platform.observability.logging_config import JsonFormatter
 def test_run_logs_have_run_fields_and_no_text() -> None:
     async def exercise() -> None:
         cases_path = (
-            Path(__file__).parents[1] / "benchmarks/phase3/regression-cases-v2.json"
+            Path(__file__).parents[1] / "benchmarks/phase3/regression-cases-v3.json"
         )
         cases = load_cases(cases_path)
         corpus = load_corpus(cases_path)

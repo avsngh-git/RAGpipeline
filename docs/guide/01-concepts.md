@@ -6,8 +6,8 @@ The platform answers research questions from a fixed, versioned collection of sc
 
 1. searches the collection for relevant papers and passages (prose or tables);
 2. optionally follows citation links and, in `deep_research` mode, can discover and ingest new papers from OpenAlex;
-3. asks a local language model to write claims, each of which must quote a passage it was shown;
-4. checks every quote against its passage in code, and drops claims that fail;
+3. asks one local model to pick the source lines that answer the question, and a larger one to write claims that each cite some of them;
+4. checks every claim against its lines in code, drops claims that fail, and shows the lines under the rest;
 5. stores the answer with its full provenance, so the run can later be explained and its configuration rebuilt.
 
 It is a backend system first. It exposes a versioned HTTP API, an MCP server for external AI clients, a set of command-line tools and a research web UI (search, paper pages, a run form, run history and a run page showing the run record). There is no chat interface.
@@ -57,9 +57,9 @@ The canonical definitions are in the [glossary](../../CONTEXT.md). These are the
 | --- | --- |
 | **Research run** | One persisted execution of a question. It has a status (`queued`, `running`, `waiting_for_ingestion`, `completed`, `failed`), an answer, claims, tool calls, budgets and provenance. |
 | **Research mode** | `quick` follows a fixed search sequence; `deep_research` lets the model plan tool calls and decide when evidence is sufficient. |
-| **Evidence handle** | A short run-local label (`E1` to `E40`) that the model sees instead of a chunk ID. Code maps it back. A claim citing an unknown handle is rejected. |
-| **Claim quote** | The sentence, or part of a labelled table row, that a claim copies word for word from its cited passage. |
-| **Quote verification** | The code check that a quote occurs in its cited passage and that the claim says nothing the quote does not. |
+| **Evidence handle** | A short run-local label (`E1` to `E40`) for a passage, used in answers instead of a chunk ID. |
+| **Source lines** | The sentences or labelled table rows a claim cites, stored word for word with the claim. |
+| **Claim check** | The code check that a claim takes its words, numbers and names from its source lines. It cannot catch every misreading. |
 | **Answer outcome** | `answered`, `partially_supported` or `insufficient_evidence`. |
 | **Failure category** | Why a run failed: `model_unavailable`, `invalid_model_output`, `budget_exhausted`, `timeout`, `retrieval_error`, `resume_exhausted`, `configuration_changed` or `internal`. |
 | **Run record** | The authoritative PostgreSQL record of what a run did. Traces add timing; run records decide. |

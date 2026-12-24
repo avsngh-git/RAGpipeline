@@ -96,16 +96,12 @@ async def _verified_answer() -> tuple[InMemoryRunStore, UUID, VerifiedAnswer]:
         kind=CallKind.SYNTHESIZE,
         content=json.dumps(
             {
-                "relevant_handles": ["E1"],
-                "insufficient_evidence": False,
-                "claims": [
+                "statements": [
                     {
-                        "handle": "E1",
-                        "quote": passage,
+                        "facts": [1],
                         "text": "The synthetic retrieval gain was 4.5 points.",
                     }
-                ],
-                "answer": "Synthetic answer.",
+                ]
             }
         ),
     )

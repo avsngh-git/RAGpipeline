@@ -34,9 +34,17 @@ class EvidenceRegistry(BaseModel):
     dropped: int = Field(default=0, ge=0)
 
     def register(
-        self, items: Sequence[CollectedEvidence], *, max_passages: int
+        self,
+        items: Sequence[CollectedEvidence],
+        *,
+        max_passages: int,
+        first: bool = False,
     ) -> tuple[EvidenceRegistry, tuple[EvidenceRef, ...]]:
-        """Return a registry extended with unseen passages up to the configured cap."""
+        """Return a registry extended with unseen passages up to the configured cap.
+
+        Prompts are packed in registry order until they are full. ``first`` puts the
+        new passages ahead of the earlier ones; handles never change.
+        """
         if max_passages < 0:
             raise ValueError("max_passages must be non-negative")
 
@@ -63,6 +71,8 @@ class EvidenceRegistry(BaseModel):
             refs.append(ref)
             added.append(ref)
 
+        if first:
+            refs = [*added, *self.refs]
         return EvidenceRegistry(refs=tuple(refs), dropped=dropped), tuple(added)
 
     def resolve(self, handle: str) -> EvidenceRef | None:

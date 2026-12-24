@@ -103,7 +103,10 @@ async def test_verification_removed_section(page: Page, ui_server: UIServer) -> 
     section = page.get_by_role("heading", name="What verification removed")
     await expect(section).to_be_visible()
     await expect(page.get_by_text("zq7731 unsupported drafted claim.")).to_be_visible()
-    await expect(page.get_by_text("It failed quote verification:")).to_be_visible()
+    await expect(
+        page.get_by_text("Picked the lines that answer the question from 2 passages")
+    ).to_be_visible()
+    await expect(page.get_by_text("It failed its checks:")).to_be_visible()
 
 
 async def test_model_text_not_recorded_message(page: Page, ui_server: UIServer) -> None:

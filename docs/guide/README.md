@@ -15,7 +15,7 @@ Read the chapters in order the first time; afterwards use them as reference.
 | [7. Configuration](07-configuration.md) | Every environment variable and its default |
 | [8. Corpus and ingestion](08-corpus-and-ingestion.md) | Discovery, permissions, extraction, snapshots, index generations, online ingestion |
 | [9. Search](09-search.md) | The retrieval pipeline, modes, filters and result semantics |
-| [10. Research runs](10-research-runs.md) | Modes, budgets, quote verification, outcomes, failures, provenance |
+| [10. Research runs](10-research-runs.md) | Modes, budgets, claim checks, outcomes, failures, provenance |
 | [11. Evaluation](11-evaluation.md) | Evaluation suites, measured results, run diagnosis and reproduction |
 | [12. Observability and security](12-observability-and-security.md) | Logs, metrics, traces, keys, scopes, text exposure, threat model |
 | [13. Operations](13-operations.md) | Releases, migrations, backup, rollback, recovery, retention |

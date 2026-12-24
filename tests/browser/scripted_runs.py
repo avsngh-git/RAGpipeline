@@ -123,6 +123,8 @@ async def seed_completed_run(store: InMemoryRunStore, principal: str) -> UUID:
         ),
     )
     await _append_model_call(store, run_id, CallKind.EVALUATE, payload=False)
+    await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
+    await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SYNTHESIZE, payload=True)
     await _finish_run(store, run_id)
     return run_id
@@ -210,10 +212,12 @@ async def _finish_run(store: InMemoryRunStore, run_id: UUID) -> None:
             ClaimResult(
                 claim_id="claim-1",
                 text=_CLAIM,
-                quote=_QUOTE,
                 evidence=(
                     EvidenceCitation(
-                        handle="E1", chunk_id="zq7731-chunk-1", paper_id=_PAPER_ID
+                        handle="E1",
+                        chunk_id="zq7731-chunk-1",
+                        paper_id=_PAPER_ID,
+                        quote=_QUOTE,
                     ),
                 ),
                 support=SupportLabel.SUPPORTED,
@@ -236,7 +240,7 @@ async def _finish_run(store: InMemoryRunStore, run_id: UUID) -> None:
                 quote="zq7731 unverified quote.",
                 text="zq7731 unsupported drafted claim.",
                 verdict=ClaimVerdict.FAILED_CHECKS,
-                failed_checks=("quote_found",),
+                failed_checks=("numbers_from_source",),
                 chunk_id="zq7731-chunk-2",
                 paper_id="W200",
             ),

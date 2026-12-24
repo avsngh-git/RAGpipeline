@@ -35,7 +35,7 @@ from research_platform.runs.diagnosis import (
 from research_platform.runs.llm_records import LLMCallRecord, StoredLLMCall
 from research_platform.runs.repository import ToolCallRecord
 
-_CASES_PATH = Path("benchmarks/phase3/regression-cases-v2.json")
+_CASES_PATH = Path("benchmarks/phase3/regression-cases-v3.json")
 _EXPECTED = {
     "route-01-search-path": DiagnosisStage.NONE,
     "failure-01-model-unavailable": DiagnosisStage.MODEL,
@@ -43,7 +43,7 @@ _EXPECTED = {
     "failure-03-retrieval-error": DiagnosisStage.RETRIEVAL,
     "budget-03-active-timeout": DiagnosisStage.BUDGET,
     "budget-04-recursion": DiagnosisStage.BUDGET,
-    "verify-01-quote-not-in-passage": DiagnosisStage.VERIFICATION,
+    "verify-01-scope-not-in-source": DiagnosisStage.VERIFICATION,
     "verify-02-invented-number": DiagnosisStage.VERIFICATION,
     "fabricated-01-unknown": DiagnosisStage.VERIFICATION,
 }
@@ -156,6 +156,34 @@ def test_planner_never_discovered_finding() -> None:
         item for item in result.findings if item.code == "planner_never_discovered"
     )
     assert finding.detail == "search_evidence, search_papers"
+
+
+def test_online_search_failed_only_when_every_discovery_call_failed() -> None:
+    def findings(*statuses: str) -> list[tuple[str, str]]:
+        tools = tuple(
+            ToolCallRecord(
+                ordinal=index,
+                tool_name="discover_papers",
+                arguments={},
+                status=status,
+                result_summary={},
+                duration_ms=1,
+                error_category="discovery_error" if status == "failed" else None,
+            )
+            for index, status in enumerate(statuses, 1)
+        )
+        result = diagnose(
+            _inputs(view=_view(mode=ResearchMode.DEEP_RESEARCH), tools=tools)
+        )
+        return [
+            (item.code, item.detail)
+            for item in result.findings
+            if item.code == "online_search_failed"
+        ]
+
+    assert findings("failed", "failed") == [("online_search_failed", "discovery_error")]
+    assert findings("failed", "succeeded") == []
+    assert findings() == []
 
 
 def test_ingestion_wait_cap_finding() -> None:

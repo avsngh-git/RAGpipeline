@@ -38,7 +38,7 @@ from research_platform.observability.tracing import (
 from research_platform.runs.contracts import ResearchMode
 from research_platform.tools.fakes import FakeCorpus
 
-_CASES_PATH = Path(__file__).parents[1] / "benchmarks/phase3/regression-cases-v2.json"
+_CASES_PATH = Path(__file__).parents[1] / "benchmarks/phase3/regression-cases-v3.json"
 
 
 def _case(case_id: str) -> tuple[RegressionCase, FakeCorpus]:

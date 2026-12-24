@@ -43,12 +43,7 @@ _IDENTITY = ModelIdentity(name="scripted", runtime="scripted", context_tokens=81
 _SUCCESS_SCRIPT = (
     ScriptedReply(
         kind=CallKind.SYNTHESIZE,
-        content=(
-            '{"relevant_handles":["E1"],"insufficient_evidence":false,'
-            '"claims":[{"handle":"E1","quote":"retrieval improves ranking",'
-            '"text":"Retrieval improves ranking"}],'
-            '"answer":"Retrieval improves ranking [E1]"}'
-        ),
+        content=('{"statements":[{"facts":[1],"text":"Retrieval improves ranking"}]}'),
     ),
 )
 _CANDIDATE = SimilarPaper(
@@ -200,7 +195,7 @@ async def test_quick_run_records_uningested_candidates() -> None:
         "search_papers",
         "search_evidence",
     ]
-    assert len(llm.calls) == 1
+    assert len(llm.calls) == 2
 
 
 @pytest.mark.anyio
@@ -243,7 +238,7 @@ async def test_uningested_failure_does_not_fail_run(
         "search_papers",
         "search_evidence",
     ]
-    assert len(llm.calls) == 1
+    assert len(llm.calls) == 2
     assert len(caplog.records) == 1
     assert caplog.records[0].message == "quick_uningested_candidates_failed"
     assert getattr(caplog.records[0], "run_id") == str(deps.run_id)

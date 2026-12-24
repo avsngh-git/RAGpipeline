@@ -33,7 +33,7 @@ Answer quality was measured and reported, but never gated, because no independen
 
 | Suite | Needs | Measures |
 | --- | --- | --- |
-| `scripted-regression` | Nothing live | 33 scripted cases (`benchmarks/phase3/regression-cases-v2.json`) for routing, budgets, unknown handles, injection and resume. CI runs the same cases. |
+| `scripted-regression` | Nothing live | 33 scripted cases (`benchmarks/phase3/regression-cases-v3.json`) for routing, budgets, unknown handles, injection and resume. CI runs the same cases. |
 | `retrieval-dev` | Search services and private development sets | nDCG@10, MRR@10, judged recall and judgment coverage |
 | `agent-dev` | The running API, worker and model | The 21 development tasks in both modes: outcomes, kept claims, durations. A 42-run sweep takes several hours on an RTX 3050. |
 | `security-live` | The model, with fake retrieval | Eight live injection and tool-abuse cases |
@@ -77,6 +77,7 @@ It also lists findings, which carry identifiers and counts but never text:
 - `no_evidence_collected`, `model_declared_insufficient` and `drafts_rejected`;
 - `planner_never_discovered` (a `deep_research` run, short of `answered`, that never called `discover_papers`);
 - `ingestion_wait_cap`;
+- `online_search_failed` (every `discover_papers` and `discover_by_keywords` call failed, so the run used only the library);
 - `tool_rejections`, `llm_repairs` and `omitted_evidence`.
 
 `--spans` adds timings from the JSONL traces.

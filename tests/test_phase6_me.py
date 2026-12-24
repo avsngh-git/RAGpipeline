@@ -177,7 +177,7 @@ def test_ollama_probe_matches_model_and_caches() -> None:
             transport=httpx.MockTransport(handler), base_url="http://ollama"
         ) as client:
             probe = OllamaProbe(
-                client, model="qwen3.5:2b", ttl_seconds=15, clock=lambda: now[0]
+                client, models=("qwen3.5:2b",), ttl_seconds=15, clock=lambda: now[0]
             )
             first = await probe()
             second = await probe()
@@ -191,6 +191,22 @@ def test_ollama_probe_matches_model_and_caches() -> None:
     assert first_calls == 1 and calls == 2
 
 
+def test_ollama_probe_needs_every_model() -> None:
+    async def exercise() -> bool:
+        async def handler(request: httpx.Request) -> httpx.Response:
+            return httpx.Response(
+                200, json={"models": [{"name": "small:latest"}]}, request=request
+            )
+
+        async with httpx.AsyncClient(
+            transport=httpx.MockTransport(handler), base_url="http://ollama"
+        ) as client:
+            assert await OllamaProbe(client, models=("small",))()
+            return await OllamaProbe(client, models=("small", "writer:q4"))()
+
+    assert asyncio.run(exercise()) is False
+
+
 def test_ollama_probe_false_on_missing_model_and_http_error() -> None:
     async def exercise():
         async def missing(request: httpx.Request) -> httpx.Response:
@@ -199,7 +215,7 @@ def test_ollama_probe_false_on_missing_model_and_http_error() -> None:
         async with httpx.AsyncClient(
             transport=httpx.MockTransport(missing), base_url="http://ollama"
         ) as client:
-            missing_result = await OllamaProbe(client, model="qwen3.5:2b")()
+            missing_result = await OllamaProbe(client, models=("qwen3.5:2b",))()
 
         async def failure(_request: httpx.Request) -> httpx.Response:
             raise httpx.ConnectError("synthetic connection failure")
@@ -207,7 +223,7 @@ def test_ollama_probe_false_on_missing_model_and_http_error() -> None:
         async with httpx.AsyncClient(
             transport=httpx.MockTransport(failure), base_url="http://ollama"
         ) as client:
-            error_result = await OllamaProbe(client, model="qwen3.5:2b")()
+            error_result = await OllamaProbe(client, models=("qwen3.5:2b",))()
         return missing_result, error_result
 
     assert asyncio.run(exercise()) == (False, False)

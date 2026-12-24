@@ -34,6 +34,8 @@ class StructuredCall(Generic[T]):
     # Added to the client's configured seed, so a retried call samples differently
     # while staying reproducible.
     seed_offset: int = 0
+    # Replaces the client's configured temperature for this call.
+    temperature: float | None = None
 
     def __post_init__(self) -> None:
         if not self.messages:

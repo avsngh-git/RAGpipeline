@@ -16,7 +16,7 @@ from research_platform.evaluation.phase3_regression import (
 from research_platform.runs.contracts import FailureCategory, RunStatus
 
 _CASE_PATH = (
-    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v2.json"
+    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v3.json"
 )
 _CASES = load_cases(_CASE_PATH)
 _CORPUS = load_corpus(_CASE_PATH)

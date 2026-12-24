@@ -21,7 +21,7 @@ from research_platform.evaluation.phase3_regression import (
 from research_platform.evaluation.suites.base import SuiteContext
 
 CASE_PATH = (
-    Path(__file__).resolve().parents[4] / "benchmarks/phase3/regression-cases-v2.json"
+    Path(__file__).resolve().parents[4] / "benchmarks/phase3/regression-cases-v3.json"
 )
 
 
@@ -29,7 +29,7 @@ class ScriptedRegressionSuite:
     name = "scripted-regression"
 
     def dataset(self, options: Mapping[str, str]) -> DatasetIdentity:
-        return DatasetIdentity("phase3-regression", "v2", file_sha256(CASE_PATH))
+        return DatasetIdentity("phase3-regression", "v3", file_sha256(CASE_PATH))
 
     async def run(self, context: SuiteContext) -> ExperimentOutcome:
         cases = load_cases(CASE_PATH)
@@ -53,7 +53,7 @@ class ScriptedRegressionSuite:
         count = len(cases)
         return ExperimentOutcome(
             configuration_id=None,
-            configuration={"case_file": "benchmarks/phase3/regression-cases-v2.json"},
+            configuration={"case_file": "benchmarks/phase3/regression-cases-v3.json"},
             versions={f"prompt.{key}": value for key, value in PROMPT_VERSIONS.items()}
             | {"tool_schema": tool_schema_digest()},
             random_seed=None,
