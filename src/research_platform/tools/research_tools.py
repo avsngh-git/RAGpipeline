@@ -253,6 +253,11 @@ class ResearchTools:
         """Whether online discovery is configured for these tools."""
         return self._discovery is not None
 
+    @property
+    def ingestion_available(self) -> bool:
+        """Whether these tools can request the import of papers."""
+        return self._ingestion is not None
+
     async def execute(
         self,
         action: Action,
