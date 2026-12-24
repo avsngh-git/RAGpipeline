@@ -13,7 +13,13 @@ from typing import Any, ClassVar, Literal
 
 from research_platform.ingestion.evidence import TokenSpan
 from research_platform.ingestion.indexing import IndexConfiguration
-from research_platform.ingestion.model_device import move_model
+from research_platform.ingestion.model_device import (
+    Device,
+    log_model_failure,
+    move_model,
+    release_model,
+    run_with_reload,
+)
 
 E5_SMALL_V2_MODEL = "intfloat/e5-small-v2"
 E5_SMALL_V2_REVISION = "e8b23a92af33fd81c865283d505f8f058a570cc8"
@@ -168,6 +174,9 @@ class _SentenceTransformerEmbedder:
         self.device = device
         self.precision = precision
         self._model = model
+        # A model given by the caller cannot be loaded again from the pinned files.
+        self._reloadable = model is None
+        self._on_gpu = False
         self._tokenizer = getattr(model, "tokenizer", None)
         if (
             isinstance(query_timeout_seconds, bool)
@@ -303,7 +312,23 @@ class _SentenceTransformerEmbedder:
         torch = importlib.import_module("torch")
         half = device == "cuda" and self.precision == "fp16"
         dtype = torch.float16 if half else torch.float32
-        move_model(self._ensure_model(), device, dtype)
+        try:
+            move_model(self._ensure_model(), device, dtype)
+        except Exception as error:
+            if device != "cpu" or not self._reloadable:
+                raise
+            log_model_failure("query_embedding_move", error)
+        else:
+            return
+        self._reload(device)
+
+    def _reload(self, device: Device) -> None:
+        """Replace the loaded model with a fresh copy from disk."""
+        with self._model_lock:
+            model, self._model = self._model, None
+            if model is not None:
+                release_model(model)
+            self._load_model(device)
 
     def close(self) -> None:
         """Reject new query work and cancel queued work while the active call finishes."""
@@ -345,7 +370,7 @@ class _SentenceTransformerEmbedder:
         prefix: str,
         configuration: IndexConfiguration,
     ) -> tuple[tuple[float, ...], ...]:
-        model = self._ensure_model()
+        self._ensure_model()
         tokenizer = self._ensure_tokenizer()
         formatted_texts = [prefix + text for text in texts]
         for formatted_text in formatted_texts:
@@ -362,9 +387,19 @@ class _SentenceTransformerEmbedder:
                 raise EmbeddingModelError(
                     "embedding input exceeds the configured model token limit"
                 )
-        encoded_vectors = model.encode(
-            formatted_texts,
-            batch_size=min(configuration.batch_size, len(texts)),
+        return run_with_reload(
+            lambda: self._infer(formatted_texts, configuration.batch_size),
+            self._reload,
+            operation="embedding",
+            devices=("cuda", "cpu") if self._on_gpu else (),
+        )
+
+    def _infer(
+        self, texts: list[str], batch_size: int
+    ) -> tuple[tuple[float, ...], ...]:
+        encoded_vectors = self._ensure_model().encode(
+            texts,
+            batch_size=min(batch_size, len(texts)),
             convert_to_numpy=True,
             normalize_embeddings=True,
             show_progress_bar=False,
@@ -425,45 +460,47 @@ class _SentenceTransformerEmbedder:
         with self._model_lock:
             if self._model is not None:
                 return self._model
-            try:
-                torch = importlib.import_module("torch")
-                sentence_transformers = importlib.import_module("sentence_transformers")
-                sentence_transformer = sentence_transformers.SentenceTransformer
-            except (ImportError, AttributeError):
-                raise EmbeddingModelError(
-                    "install the optional embeddings dependency to use local indexing"
-                ) from None
-            if self.device == "cuda" and not torch.cuda.is_available():
-                raise EmbeddingModelError("CUDA was requested but is unavailable")
-            device = self.device
-            if device == "auto":
-                device = "cuda" if torch.cuda.is_available() else "cpu"
-            if self.precision == "fp16" and device != "cuda":
-                raise EmbeddingModelError("fp16 embedding requires CUDA")
-            try:
-                # Pass the dtype explicitly: transformers 5 otherwise loads the dtype
-                # in the model's config.json, which for gte-modernbert is float16, so
-                # "fp32" silently ran in fp16.
-                model = sentence_transformer(
-                    self._profile.model,
-                    revision=self._profile.revision,
-                    device=device,
-                    local_files_only=True,
-                    trust_remote_code=False,
-                    model_kwargs={
-                        "dtype": torch.float16
-                        if self.precision == "fp16"
-                        else torch.float32
-                    },
-                )
-                model.max_seq_length = self._profile.maximum_input_tokens
-            except Exception as error:
-                raise EmbeddingModelError(
-                    "pinned local embedding model could not be loaded"
-                ) from error
-            self._model = model
-            self._tokenizer = model.tokenizer
-            return model
+            return self._load_model(self.device)
+
+    def _load_model(self, device: EmbeddingDevice) -> Any:
+        """Load the pinned model; the caller holds the model lock."""
+        try:
+            torch = importlib.import_module("torch")
+            sentence_transformers = importlib.import_module("sentence_transformers")
+            sentence_transformer = sentence_transformers.SentenceTransformer
+        except (ImportError, AttributeError):
+            raise EmbeddingModelError(
+                "install the optional embeddings dependency to use local indexing"
+            ) from None
+        if device == "cuda" and not torch.cuda.is_available():
+            raise EmbeddingModelError("CUDA was requested but is unavailable")
+        if device == "auto":
+            device = "cuda" if torch.cuda.is_available() else "cpu"
+        half = self.precision == "fp16" and device == "cuda"
+        if self.precision == "fp16" and not half and not self._on_gpu:
+            raise EmbeddingModelError("fp16 embedding requires CUDA")
+        try:
+            # Pass the dtype explicitly: transformers 5 otherwise loads the dtype
+            # in the model's config.json, which for gte-modernbert is float16, so
+            # "fp32" silently ran in fp16.
+            model = sentence_transformer(
+                self._profile.model,
+                revision=self._profile.revision,
+                device=device,
+                local_files_only=True,
+                trust_remote_code=False,
+                model_kwargs={"dtype": torch.float16 if half else torch.float32},
+            )
+            model.max_seq_length = self._profile.maximum_input_tokens
+        except Exception as error:
+            raise EmbeddingModelError(
+                "pinned local embedding model could not be loaded"
+            ) from error
+        self._model = model
+        # Stays true after a reload on the CPU, so that the next failure tries the GPU.
+        self._on_gpu = self._on_gpu or device == "cuda"
+        self._tokenizer = model.tokenizer
+        return model
 
     def _validate_configuration(self, configuration: IndexConfiguration) -> None:
         if not self._profile.matches(configuration):

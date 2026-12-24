@@ -9,7 +9,13 @@ from numbers import Real
 from pathlib import Path
 from typing import Any, Literal, cast
 
-from research_platform.ingestion.model_device import move_model
+from research_platform.ingestion.model_device import (
+    Device,
+    log_model_failure,
+    move_model,
+    release_model,
+    run_with_reload,
+)
 from research_platform.search.profiles import RerankerIdentity
 from research_platform.search.reranker import (
     RerankerAdapterError,
@@ -112,15 +118,13 @@ class PinnedSentenceTransformersReranker:
         if not pairs:
             return ()
         self._ensure_loaded()
-        assert self._model is not None
+        on_gpu = self._runtime is not None and self._runtime.device == "cuda"
         try:
-            output = self._model.predict(
-                list(pairs),
-                batch_size=len(pairs),
-                show_progress_bar=False,
-                activation_fn=_identity_activation,
-                apply_softmax=False,
-                convert_to_numpy=True,
+            output = run_with_reload(
+                lambda: self._predict(pairs),
+                self._reload,
+                operation="reranking",
+                devices=("cuda", "cpu") if on_gpu else (),
             )
         except Exception as error:
             _raise_model_error(error, self._torch, during_load=False)
@@ -150,9 +154,35 @@ class PinnedSentenceTransformersReranker:
         self._ensure_loaded()
         assert self._model is not None and self._torch is not None
         precision = self.identity.precision if device == "cuda" else "fp32"
-        move_model(self._model, device, _dtype(self._torch, precision))
+        try:
+            move_model(self._model, device, _dtype(self._torch, precision))
+        except Exception as error:
+            if device != "cpu":
+                raise
+            log_model_failure("reranking_move", error)
+        else:
+            return
+        self._reload(device)
 
-    def _ensure_loaded(self) -> None:
+    def _predict(self, pairs: Sequence[tuple[str, str]]) -> Any:
+        assert self._model is not None
+        return self._model.predict(
+            list(pairs),
+            batch_size=len(pairs),
+            show_progress_bar=False,
+            activation_fn=_identity_activation,
+            apply_softmax=False,
+            convert_to_numpy=True,
+        )
+
+    def _reload(self, device: Device) -> None:
+        """Replace the loaded model with a fresh copy from disk."""
+        model, self._model = self._model, None
+        if model is not None:
+            release_model(model)
+        self._ensure_loaded(device)
+
+    def _ensure_loaded(self, device: str | None = None) -> None:
         if self._model is not None and self._tokenizer is not None:
             return
         try:
@@ -166,7 +196,7 @@ class PinnedSentenceTransformersReranker:
                 "install the optional sentence-transformers inference dependency"
             ) from None
 
-        device = self._resolve_device(torch)
+        device = device or self._resolve_device(torch)
         # The frozen precision describes the measured GPU path. CPU inference has
         # no half-precision benefit and must remain available for the Phase 6 image.
         runtime_precision = self.identity.precision if device == "cuda" else "fp32"
@@ -197,7 +227,8 @@ class PinnedSentenceTransformersReranker:
         self._torch = torch
         self._tokenizer = tokenizer
         self._model = model
-        self._runtime = RerankerRuntime(
+        # A reload on the CPU is temporary, so the first load stays the reported runtime.
+        self._runtime = self._runtime or RerankerRuntime(
             device=cast(Literal["cpu", "cuda"], device),
             precision=cast(Literal["fp32", "fp16", "bf16"], runtime_precision),
         )
@@ -245,11 +276,11 @@ def _raise_model_error(error: Exception, torch: Any, *, during_load: bool) -> No
     if _is_device_exhaustion(error, torch):
         raise RerankerDeviceExhausted(
             "reranker device could not allocate model or inference memory"
-        ) from None
+        ) from error
     if during_load:
         raise RerankerModelLoadFailure(
             "pinned reranker weights are missing or could not be loaded locally"
-        ) from None
+        ) from error
     raise RerankerInferenceFailure("pinned reranker inference failed") from None
 
 
