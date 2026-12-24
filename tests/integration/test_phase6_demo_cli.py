@@ -24,10 +24,20 @@ pytestmark = [
 ]
 
 
+@pytest.mark.parametrize(
+    ("bundle_version", "refusal"),
+    [
+        ("000_not_a_migration", "schema version this database does not have"),
+        # An older schema passes this check; the empty bundle is refused after it.
+        ("029_cancelled_by_principal", "table names or order do not match"),
+    ],
+)
 def test_load_connects_and_checks_the_schema_version(
     tmp_path: Path,
     monkeypatch: pytest.MonkeyPatch,
     capsys: pytest.CaptureFixture[str],
+    bundle_version: str,
+    refusal: str,
 ) -> None:
     assert TEST_DATABASE_URL is not None
     assert urlparse(TEST_DATABASE_URL).path.removeprefix("/") == "research_test"
@@ -39,7 +49,7 @@ def test_load_connects_and_checks_the_schema_version(
         tmp_path / "manifest.json",
         {
             "format": BUNDLE_FORMAT,
-            "schema_version": "000_not_a_migration",
+            "schema_version": bundle_version,
             "attribution": {
                 "path": "ATTRIBUTION.md",
                 "sha256": file_sha256(attribution),
@@ -54,4 +64,4 @@ def test_load_connects_and_checks_the_schema_version(
         main(["load", "--bundle", str(tmp_path)])
 
     assert exit_info.value.code == 1
-    assert "schema version differs" in capsys.readouterr().err
+    assert refusal in capsys.readouterr().err

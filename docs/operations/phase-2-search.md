@@ -142,20 +142,16 @@ previous generation. Research runs record the generation they read. Generation d
 search is exact rather than approximate.
 
 **Serving defaults since the Phase 3.5 cutover (P35-17, 2026-10-05).** The active profile is
-`frozen-profile-v10-qdrant.toml`, and the defaults are `RESEARCH_PLATFORM_CONTENT_SOURCE=qdrant`,
-`RESEARCH_PLATFORM_LEXICAL_ENGINE=qdrant` and
+`frozen-profile-v10-qdrant.toml`, and the default is
 `RESEARCH_PLATFORM_GENERATION_CONFIGURATION=configs/phase35-generation-index-lexical.example.json`.
 Qdrant serves evidence content, dense search and `scientific_bm25` lexical search from the
 published generation of that configuration (`research-passages-gte-bm25-v1`,
-`research-papers-gte-bm25-v1`). Lexical index files are no longer needed for serving. v10-qdrant
-inherits the Phase 2 acceptance through the
+`research-papers-gte-bm25-v1`). v10-qdrant inherits the Phase 2 acceptance through the
 [lexical parity report](../reference/phase-3.5-lexical-parity-report.md).
 
-The in-process BM25S path remains the fallback and the parity oracle. To serve it, set
-`RESEARCH_PLATFORM_LEXICAL_ENGINE=bm25s`,
-`RESEARCH_PLATFORM_PHASE2_PROFILE=benchmarks/phase2/frozen-profile-v10.toml` and
-`RESEARCH_PLATFORM_LEXICAL_INDEX_ROOT`, and build the lexical artifacts as described below.
-Qdrant still serves content and dense search in that mode.
+This is the only search path. The in-process BM25S engine, evidence text read from PostgreSQL and the
+E5 profiles were removed ([ADR-0037](../adr/0037-one-search-path.md)). To replay a Phase 2
+measurement that used them, check out a commit from before that change.
 
 The runtime serves any published generation of the configured collection. When the frozen
 profile's own snapshot is not published in that collection (for example the leave-out
@@ -278,7 +274,7 @@ separate disposable database.
 
 ## Prepare optional local models
 
-The base Conda environment pins NumPy 2.5.3 for BM25S; the exact Linux lock
+The base Conda environment pins NumPy 2.5.3; the exact Linux lock
 contains NumPy and its BLAS libraries. Ordinary CI omits model weights and the optional
 inference runtime.
 
@@ -339,19 +335,6 @@ weights in offline mode. Verify `/ready`, then exercise both `POST /v1/search` a
 do not log response text or identifiers.
 
 ## Build and verify indexes
-
-Lexical artifacts are needed only for the BM25S fallback and the parity scripts. Create
-local BM25 and hybrid lexical artifacts from the accepted review database:
-
-```bash
-umask 077
-research-ingest index lexical-build \
-  --profile benchmarks/phase2/bm25-profile-v1.toml \
-  --output-root local-reference/phase2-indexes
-research-ingest index lexical-build \
-  --profile benchmarks/phase2/hybrid-e5-profile-v1.toml \
-  --output-root local-reference/phase2-indexes
-```
 
 Build or repair only the isolated filter-ready Phase 2 dense collection with the
 tracked configuration:
@@ -471,19 +454,16 @@ implementation/CI gate and freeze checks pass.
 
 ## Rebuild, failure, and cleanup
 
-- With the Qdrant lexical engine (the default), startup fails unless content comes from
-  Qdrant, the generation configuration has lexical settings, the profile names the Qdrant
-  lexical identity and the snapshot has a published generation.
-- With `RESEARCH_PLATFORM_LEXICAL_ENGINE=bm25s`, missing or invalid lexical artifacts fail
-  runtime readiness. Rebuild them with the exact profile manifest and review database.
+- Startup fails unless the generation configuration has lexical settings, the profile names the
+  Qdrant lexical identity and the collection has a published generation.
 - Missing Qdrant points, stale filter metadata, or a mismatched profile fail closed.
   Rebuild the named Phase 2 collection and wait for its exact reconciliation report.
 - Do not use the accepted Phase 1 E5 collection as a repair target.
 - `permission_denied` means the API server was not configured for private-local
   evidence access. Changing a request does not grant that access.
 - A 503 or `/ready` response with `phase2_search: unavailable` requires checking the
-  database selection, Qdrant, the published generation (or lexical artifacts under BM25S),
-  and pinned model caches.
+  database selection, Qdrant, the published generation and
+  pinned model caches.
 - Keep raw evaluation outputs mode 0600 under `local-reference/`. Clean only named
   disposable test containers, temporary model caches, or obsolete derived Phase 2
   artifacts after confirming they are not the configured serving paths.

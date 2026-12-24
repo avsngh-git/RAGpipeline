@@ -86,7 +86,7 @@ Conventions:
 | `environment.yaml` | Human-maintained starting point for development |
 | `environment-linux-64.lock` | Exact CI and test environment, without PyTorch |
 | `environment-serving.yaml` and `environment-serving-linux-64.lock` | The image's CPU inference environment, with PyTorch, transformers and sentence-transformers |
-| `requirements-bm25s.txt`, `requirements-langgraph.txt`, `requirements-serving.txt` | Hash-pinned wheels not available from conda-forge |
+| `requirements-langgraph.txt`, `requirements-serving.txt` | Hash-pinned wheels not available from conda-forge |
 | `pyproject.toml` extras `pdf`, `embeddings`, `pdf-vlm` | Optional local dependencies for extraction and models |
 
 Regenerate a lock only after a deliberate environment change; see the [serving environment guide](../operations/serving-environment.md).

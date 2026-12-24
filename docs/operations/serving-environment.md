@@ -24,8 +24,7 @@ hash-pinned requirements file locks this additional wheel. The solve selected
 `pytorch-cpu` 2.14.1 for the `pytorch-cpu=2.14` request.
 
 The image uses the serving lock and installs the hash-pinned runtime wheels in
-`requirements-bm25s.txt`, `requirements-serving.txt`, and
-`requirements-langgraph.txt` before installing the local package. Rebuild and
+`requirements-serving.txt` and `requirements-langgraph.txt` before installing the local package. Rebuild and
 scan it with:
 
 ```bash

@@ -21,7 +21,7 @@ from research_platform.ingestion.paper_index import (
     PaperIndexRepository,
     paper_lexical_text,
 )
-from research_platform.search.lexical import BM25_SCORING_SETTINGS
+from research_platform.search.lexical import BM25_B, BM25_K1
 from research_platform.search.lexical_analyzer import (
     ANALYZER_ID,
     ANALYZER_REVISION,
@@ -49,8 +49,8 @@ class LexicalAverages:
             analyzer=ANALYZER_ID,
             analyzer_revision=ANALYZER_REVISION,
             vocabulary_id=SCIENTIFIC_VOCABULARY_ID,
-            k1=BM25_SCORING_SETTINGS.k1,
-            b=BM25_SCORING_SETTINGS.b,
+            k1=BM25_K1,
+            b=BM25_B,
             evidence_average_length=self.evidence_average_length,
             paper_average_length=self.paper_average_length,
         )

@@ -244,9 +244,7 @@ async def _load(args: argparse.Namespace, settings: Settings) -> None:
         raise DemoLoadRefused("manifest runs are invalid")
 
     async with _connect(settings.database_url) as connection:
-        schema_version = await _schema_version(connection)
-        if schema_version != manifest.get("schema_version"):
-            raise DemoLoadRefused("schema version differs; run research-migrate first")
+        await _require_schema(connection, manifest.get("schema_version"))
         async with httpx.AsyncClient(
             base_url=settings.qdrant_url.rstrip("/"), timeout=httpx.Timeout(600.0)
         ) as http:
@@ -337,6 +335,26 @@ async def _schema_version(connection: asyncpg.Connection) -> object:
     if version is None:
         raise DemoLoadRefused("run research-migrate first")
     return version
+
+
+async def _require_schema(
+    connection: asyncpg.Connection, bundle_version: object
+) -> None:
+    """Accept a bundle from the current schema or an older one this database had.
+
+    A bundle names its columns, so columns added later keep their defaults and a
+    removed column fails the load, which is one transaction.
+    """
+    await _schema_version(connection)
+    applied = await connection.fetchval(
+        "SELECT EXISTS (SELECT 1 FROM schema_migrations WHERE version = $1)",
+        str(bundle_version),
+    )
+    if not applied:
+        raise DemoLoadRefused(
+            "the bundle needs a schema version this database does not have; "
+            "run research-migrate first"
+        )
 
 
 def _generation_configuration(path: Path) -> GenerationIndexConfiguration:

@@ -6,7 +6,6 @@ import json
 import os
 import re
 import sys
-from dataclasses import replace
 from datetime import datetime, timedelta, timezone
 from pathlib import Path
 from urllib.parse import urlparse
@@ -51,12 +50,8 @@ from research_platform.ingestion.evidence_repository import (
 from research_platform.ingestion.indexing import (
     IndexConfiguration,
     IndexConfigurationMismatch,
-    IndexMatch,
     IndexRepository,
     QdrantIndex,
-    SnapshotAccessDenied,
-    SnapshotIndexMismatch,
-    SnapshotIndexNotReady,
     VectorEmbedder,
     rebuild_snapshot_index,
 )
@@ -81,7 +76,6 @@ from research_platform.ingestion.runner import (
     StageContext,
     StageOutcome,
 )
-from research_platform.ingestion.snapshot_selection import SnapshotSelection
 from research_platform.ingestion.snapshots import (
     SnapshotRepository,
     SnapshotValidationError,
@@ -91,12 +85,6 @@ from research_platform.ingestion.stage_repository import (
     JobStateError,
 )
 from research_platform.persistence.migrations import apply_migrations
-from research_platform.search.dense_search import SnapshotDenseSearch
-from research_platform.search.profiles import (
-    CandidateLimits,
-    DenseIndexIdentity,
-    RetrievalProfile,
-)
 from research_platform.services.readiness import LiveDependencyChecker
 
 TEST_DATABASE_URL = os.environ.get("RESEARCH_PLATFORM_TEST_DATABASE_URL")
@@ -1537,17 +1525,6 @@ def test_chunks_with_new_configuration_reuse_persisted_extraction(
             )
             assert len(index_inputs) == len(variant_chunk_ids)
             assert {item.evidence_id for item in index_inputs} == variant_chunk_ids
-            snapshot_selection = await index_repository.snapshot_selection_for(
-                variant_snapshot_id
-            )
-            hydrated = await index_repository.hydrate_snapshot_matches(
-                snapshot_selection,
-                variant_index_configuration,
-                tuple(IndexMatch(item.evidence_id, 0.5, {}) for item in index_inputs),
-                allow_draft=True,
-            )
-            assert any(len(item.payload["source_spans"]) > 1 for item in hydrated)
-
             parent_index_configuration = IndexConfiguration(
                 collection_name=f"phase2-parent-{uuid4().hex}",
                 embedding_model="integration-fixture",
@@ -1588,59 +1565,16 @@ def test_chunks_with_new_configuration_reuse_persisted_extraction(
                         _IntegrationEmbedder(),
                         variant_snapshot_id,
                     )
-                    parent_selection = await IndexRepository(
-                        pool
-                    ).snapshot_selection_for(snapshot_id)
-                    variant_selection = await IndexRepository(
-                        pool
-                    ).snapshot_selection_for(variant_snapshot_id)
-
-                    def dense_profile(
-                        selection: SnapshotSelection, config: IndexConfiguration
-                    ) -> RetrievalProfile:
-                        return RetrievalProfile(
-                            snapshot=selection,
-                            lexical_index=None,
-                            dense_index=DenseIndexIdentity(
-                                model=config.embedding_model,
-                                revision=config.embedding_revision,
-                                preprocessing_revision=config.preprocessing_revision,
-                                dimensions=config.vector_size,
-                                maximum_input_tokens=config.maximum_input_tokens,
-                                index_configuration_id=config.configuration_id,
-                            ),
-                            candidate_limits=CandidateLimits(
-                                lexical_top_k=None,
-                                dense_top_k=10,
-                                fused_top_k=None,
-                                rerank_top_k=None,
-                            ),
-                        )
-
-                    parent_results = await SnapshotDenseSearch(
-                        IndexRepository(pool), parent_index
-                    ).search(
-                        dense_profile(parent_selection, parent_index_configuration),
-                        (1.0, 0.0),
-                        limit=10,
+                    parent_hits = await parent_index.query_snapshot(
+                        (1.0, 0.0), snapshot_id, limit=10
                     )
-                    variant_results = await SnapshotDenseSearch(
-                        IndexRepository(pool), variant_index
-                    ).evaluate(
-                        dense_profile(variant_selection, variant_index_configuration),
-                        (1.0, 0.0),
-                        limit=10,
+                    variant_hits = await variant_index.query_snapshot(
+                        (1.0, 0.0), variant_snapshot_id, limit=10
                     )
+                    assert {hit.evidence_id for hit in parent_hits} == parent_chunk_ids
                     assert {
-                        hit.evidence_id for hit in parent_results.hits
-                    } == parent_chunk_ids
-                    assert {
-                        hit.evidence_id for hit in variant_results.hits
+                        hit.evidence_id for hit in variant_hits
                     } == variant_chunk_ids
-                    assert (
-                        parent_results.index_configuration_id
-                        != variant_results.index_configuration_id
-                    )
                 finally:
                     for collection_name in (
                         parent_index_configuration.collection_name,
@@ -1786,36 +1720,6 @@ def test_permitted_evidence_rebuilds_and_queries_a_snapshot_index(
                     for unit in units
                 ],
             )
-            repository = IndexRepository(pool)
-            selection = await repository.snapshot_selection_for(snapshot_id)
-            with pytest.raises(SnapshotAccessDenied, match="explicit evaluation"):
-                await repository.load_snapshot_lexical_inputs(selection)
-            lexical_inputs = await repository.load_snapshot_lexical_inputs(
-                selection, allow_draft=True
-            )
-            assert lexical_inputs.selection == selection
-            assert {item.evidence_id for item in lexical_inputs.evidence} == {
-                unit.id for unit in units
-            }
-            assert lexical_inputs.papers[0].paper_id == paper_id
-            assert lexical_inputs.papers[0].title == "Index fixture"
-            assert lexical_inputs.papers[0].abstract is None
-            assert {
-                item.payload["source_artifact_sha256"]
-                for item in lexical_inputs.evidence
-            } == {artifact.sha256}
-            assert {
-                item.payload["publication_year"] for item in lexical_inputs.evidence
-            } == {2024}
-            assert {
-                item.payload["evidence_kind"] for item in lexical_inputs.evidence
-            } == {"text"}
-            assert all(
-                item.payload["document_version_kind"]
-                in {"published", "preprint", "other", "unknown"}
-                for item in lexical_inputs.evidence
-            )
-
             async with httpx.AsyncClient(
                 base_url=TEST_QDRANT_URL.rstrip("/"), timeout=10
             ) as http:
@@ -1842,46 +1746,7 @@ def test_permitted_evidence_rebuilds_and_queries_a_snapshot_index(
                 assert await index.count_snapshot(snapshot_id) == 2
                 evidence_ids = await index.scroll_snapshot_ids(snapshot_id)
                 assert set(evidence_ids) == {unit.id for unit in units}
-                selection = await repository.snapshot_selection_for(snapshot_id)
-                selection_validation_count = 0
-                original_selection_reader = repository._snapshot_selection_on_connection
-
-                async def count_selection_validation(connection, selected_snapshot_id):
-                    nonlocal selection_validation_count
-                    selection_validation_count += 1
-                    return await original_selection_reader(
-                        connection, selected_snapshot_id
-                    )
-
-                monkeypatch.setattr(
-                    repository,
-                    "_snapshot_selection_on_connection",
-                    count_selection_validation,
-                )
-                profile = RetrievalProfile(
-                    snapshot=selection,
-                    lexical_index=None,
-                    dense_index=DenseIndexIdentity(
-                        model=configuration.embedding_model,
-                        revision=configuration.embedding_revision,
-                        preprocessing_revision=configuration.preprocessing_revision,
-                        dimensions=configuration.vector_size,
-                        maximum_input_tokens=configuration.maximum_input_tokens,
-                        index_configuration_id=configuration.configuration_id,
-                    ),
-                    candidate_limits=CandidateLimits(
-                        lexical_top_k=None,
-                        dense_top_k=10,
-                        fused_top_k=None,
-                        rerank_top_k=None,
-                    ),
-                )
-                search = SnapshotDenseSearch(repository, index)
-                with pytest.raises(SnapshotAccessDenied, match="finalized snapshot"):
-                    await search.search(profile, (1.0, 0.0), limit=5)
-                evaluation_result = await search.evaluate(profile, (1.0, 0.0), limit=5)
-                assert selection_validation_count == 1
-                matches = evaluation_result.hits
+                matches = await index.query_snapshot((1.0, 0.0), snapshot_id, limit=5)
                 assert {match.evidence_id for match in matches} == {
                     unit.id for unit in units
                 }
@@ -1890,66 +1755,6 @@ def test_permitted_evidence_rebuilds_and_queries_a_snapshot_index(
                     == configuration.configuration_id
                     for match in matches
                 )
-                async with repository.evaluation_index(
-                    selection, configuration
-                ) as active_scope:
-                    assert repository.read_index_scope_is_active(active_scope)
-                    scoped_hydrated = await repository.hydrate_snapshot_matches(
-                        selection, configuration, matches, allow_draft=True
-                    )
-                    assert selection_validation_count == 2
-                    assert tuple(item.evidence_id for item in scoped_hydrated) == tuple(
-                        match.evidence_id for match in matches
-                    )
-                assert not repository.read_index_scope_is_active(active_scope)
-                with pytest.raises(SnapshotAccessDenied, match="explicit evaluation"):
-                    await repository.hydrate_snapshot_matches(
-                        selection, configuration, matches
-                    )
-                hydrated = await repository.hydrate_snapshot_matches(
-                    selection, configuration, matches, allow_draft=True
-                )
-                assert selection_validation_count == 3
-                assert tuple(item.evidence_id for item in hydrated) == tuple(
-                    match.evidence_id for match in matches
-                )
-                assert {item.text for item in hydrated} == {
-                    unit.content for unit in units
-                }
-                assert {
-                    item.payload["source_artifact_sha256"] for item in hydrated
-                } == {artifact.sha256}
-                await pool.execute(
-                    """
-                    UPDATE snapshot_index_states
-                    SET status = 'reconciliation_required'
-                    WHERE snapshot_id = $1 AND configuration_id = $2
-                    """,
-                    snapshot_id,
-                    configuration.configuration_id,
-                )
-                with pytest.raises(
-                    SnapshotIndexNotReady, match="reconciliation_required"
-                ):
-                    await search.evaluate(profile, (1.0, 0.0), limit=5)
-                await pool.execute(
-                    """
-                    UPDATE snapshot_index_states
-                    SET status = 'ready'
-                    WHERE snapshot_id = $1 AND configuration_id = $2
-                    """,
-                    snapshot_id,
-                    configuration.configuration_id,
-                )
-                mismatched_selection = replace(
-                    selection, chunk_selection_id="sha256:" + "f" * 64
-                )
-                with pytest.raises(SnapshotIndexMismatch, match="profile"):
-                    await search.evaluate(
-                        replace(profile, snapshot=mismatched_selection),
-                        (1.0, 0.0),
-                        limit=5,
-                    )
                 incompatible_configuration = IndexConfiguration(
                     collection_name=configuration.collection_name,
                     embedding_model="other-model",

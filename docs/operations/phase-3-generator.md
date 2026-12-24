@@ -129,7 +129,6 @@ read private Phase 2 questions or corpus passages. Run it from the repository ro
 ```bash
 export RESEARCH_PLATFORM_DATABASE_URL='postgresql://research:research@localhost:5432/research_phase1_review'
 export RESEARCH_PLATFORM_RERANKER_CACHE_DIR="$PWD/local-reference/phase2-reranker-cache"
-export RESEARCH_PLATFORM_LEXICAL_INDEX_ROOT="$PWD/local-reference/phase2-indexes"
 export HF_HOME="$PWD/local-reference/phase2-model-cache" HF_HUB_OFFLINE=1 TRANSFORMERS_OFFLINE=1
 RESEARCH_PLATFORM_LLM_MODEL=qwen3.5-2b-text:q4_k_m \
 python scripts/phase3_generator_fitness.py \
@@ -161,7 +160,6 @@ starting it:
 ```bash
 export RESEARCH_PLATFORM_DATABASE_URL='postgresql://research:research@localhost:5432/research_phase1_review'
 export RESEARCH_PLATFORM_EVIDENCE_ACCESS_PROFILE=trusted_private_local
-export RESEARCH_PLATFORM_LEXICAL_INDEX_ROOT="$PWD/local-reference/phase2-indexes"
 export RESEARCH_PLATFORM_RERANKER_CACHE_DIR="$PWD/local-reference/phase2-reranker-cache"
 export RESEARCH_PLATFORM_MODEL_DEVICE=auto
 export HF_HOME="$PWD/local-reference/phase2-model-cache"

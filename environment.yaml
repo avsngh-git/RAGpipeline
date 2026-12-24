@@ -40,5 +40,3 @@ dependencies:
   - meteorjson>=3.13.0
   - langgraph-sdk>=0.4.17
   - langsmith>=0.18.2
-  - pip:
-      - bm25s==0.3.11

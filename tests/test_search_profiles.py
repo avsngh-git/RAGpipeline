@@ -295,7 +295,6 @@ def test_with_snapshot_keeps_settings_id_and_changes_profile_id() -> None:
 def test_v10_qdrant_differs_only_in_lexical_identity() -> None:
     from pathlib import Path
 
-    from research_platform.search.lexical import SCIENTIFIC_BM25_IDENTITY
     from research_platform.search.lexical_branches import (
         QDRANT_SCIENTIFIC_BM25_IDENTITY,
     )
@@ -305,7 +304,8 @@ def test_v10_qdrant_differs_only_in_lexical_identity() -> None:
     v10 = load_frozen_profile(root / "frozen-profile-v10.toml")
     qdrant = load_frozen_profile(root / "frozen-profile-v10-qdrant.toml")
 
-    assert v10.lexical_index == SCIENTIFIC_BM25_IDENTITY
+    assert v10.lexical_index is not None
+    assert v10.lexical_index.implementation == "bm25s"
     assert qdrant.lexical_index == QDRANT_SCIENTIFIC_BM25_IDENTITY
     assert replace(v10, lexical_index=qdrant.lexical_index) == qdrant
     assert qdrant.settings_id != v10.settings_id

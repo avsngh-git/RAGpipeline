@@ -25,10 +25,7 @@ All runtime configuration comes from environment variables, and it is validated 
 | `RESEARCH_PLATFORM_EVIDENCE_ACCESS_PROFILE` | `disabled` | `trusted_private_local` enables evidence text in search responses. A request cannot grant it. |
 | `RESEARCH_PLATFORM_GENERATION_COLLECTION` | `research-corpus` | Which collection's published generation to serve |
 | `RESEARCH_PLATFORM_GENERATION_CONFIGURATION` | `configs/phase35-generation-index-lexical.example.json` | Generation index configuration (Qdrant collection names and lexical settings) |
-| `RESEARCH_PLATFORM_CONTENT_SOURCE` | `qdrant` | Where evidence text is read: `qdrant` or `postgres` |
-| `RESEARCH_PLATFORM_LEXICAL_ENGINE` | `qdrant` | `qdrant` (sparse vectors) or `bm25s` (in-process fallback and parity oracle) |
-| `RESEARCH_PLATFORM_PHASE2_PROFILE` | the active profile pointer | Override the frozen retrieval profile file, for example for the `bm25s` fallback |
-| `RESEARCH_PLATFORM_LEXICAL_INDEX_ROOT` | `local-reference/phase2-indexes` | BM25S index files; only for `bm25s` |
+| `RESEARCH_PLATFORM_PHASE2_PROFILE` | the active profile pointer | Override the frozen retrieval profile file; it must name the Qdrant lexical index |
 
 The served retrieval profile is chosen by [`benchmarks/phase2/active-profile.toml`](../../benchmarks/phase2/active-profile.toml), which points at a frozen profile and checks its digest. Changing a model or ranking setting means a new profile and a new evaluation, not an environment variable.
 

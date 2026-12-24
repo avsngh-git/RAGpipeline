@@ -2,14 +2,11 @@
 
 from __future__ import annotations
 
-import math
 from collections import Counter
 
-import bm25s
-import numpy as np
 import pytest
 
-from research_platform.search.lexical import BM25_SCORING_SETTINGS
+from research_platform.search.lexical import BM25_B, BM25_K1
 from research_platform.search.lexical_analyzer import tokenize_scientific_english
 from research_platform.search.sparse_lexical import (
     average_length,
@@ -19,9 +16,6 @@ from research_platform.search.sparse_lexical import (
     query_term_weights,
     to_sparse_vector,
 )
-
-K1 = BM25_SCORING_SETTINGS.k1
-B = BM25_SCORING_SETTINGS.b
 
 CORPUS = (
     "Reranking with a cross-encoder improves nDCG@10 by 0.5% over BM25.",
@@ -37,36 +31,32 @@ CORPUS = (
     "Cross-encoder rerankers such as MiniLM-L6 are smaller.",
     "Retrieval-augmented generation reduces hallucination in QA.",
 )
-QUERIES = (
-    "BM25 reranking",
-    "nDCG@10 improvement",
-    "GPT-3.5 retrieval-augmented generation",
-    "k=60 fusion",
-    "dense retrieval recall",
-    "cross-encoder MiniLM-L6",
-    "BM25 BM25 baseline",
-    "p95 latency ≤ 2,000 ms",
-    "unknownterm only",
-    "held-out Recall@20",
-)
-
-
-def _bm25s_engine(tokenized: list[list[str]]):
-    scoring = BM25_SCORING_SETTINGS
-    engine = bm25s.BM25(
-        k1=scoring.k1,
-        b=scoring.b,
-        delta=scoring.delta,
-        method=scoring.method,
-        idf_method=scoring.idf_method,
-        dtype=scoring.dtype,
-        int_dtype=scoring.int_dtype,
-        backend=scoring.backend,
-        csc_backend=scoring.csc_backend,
-        auto_compile=scoring.auto_compile,
-    )
-    engine.index(tokenized, create_empty_token=True, show_progress=False)
-    return engine
+# Row to score, computed with BM25S 0.3.11 (Lucene variant) before that library was
+# removed; every other row scores zero.
+BM25S_SCORES: dict[str, dict[int, float]] = {
+    "BM25 reranking": {0: 1.16695, 5: 0.94289, 6: 0.57679},
+    "nDCG@10 improvement": {0: 1.54941, 2: 0.53018, 9: 2.06973},
+    "GPT-3.5 retrieval-augmented generation": {
+        0: 0.55417,
+        1: 5.18934,
+        2: 0.53018,
+        4: 0.57345,
+        11: 2.87732,
+    },
+    "k=60 fusion": {4: 3.0045},
+    "dense retrieval recall": {
+        1: 0.45641,
+        2: 1.86243,
+        6: 0.72469,
+        9: 0.51926,
+        11: 0.6033,
+    },
+    "cross-encoder MiniLM-L6": {0: 1.66251, 10: 4.61593},
+    "BM25 BM25 baseline": {0: 0.88214, 5: 2.87864, 6: 1.15357},
+    "p95 latency ≤ 2,000 ms": {4: 0.57345, 8: 5.90124},
+    "unknownterm only": {},
+    "held-out Recall@20": {0: 0.44107, 2: 1.1963, 9: 4.00056},
+}
 
 
 def test_document_weights_match_bm25s_formula() -> None:
@@ -91,7 +81,8 @@ def test_unknown_terms_are_dropped_and_indices_sorted() -> None:
 def test_empty_document_gives_empty_vector_and_counts_in_average() -> None:
     assert (
         to_sparse_vector(
-            document_term_weights([], k1=K1, b=B, average_length=2.0), {"a": 1}
+            document_term_weights([], k1=BM25_K1, b=BM25_B, average_length=2.0),
+            {"a": 1},
         ).indices
         == ()
     )
@@ -99,32 +90,21 @@ def test_empty_document_gives_empty_vector_and_counts_in_average() -> None:
     assert lexical_terms(["b", "a", "b"]) == ("a", "b")
 
 
-def test_scores_equal_bm25s_on_scientific_corpus() -> None:
+def test_scores_equal_recorded_bm25s_scores() -> None:
     tokenized = [list(tokenize_scientific_english(text)) for text in CORPUS]
-    engine = _bm25s_engine(tokenized)
     average = average_length(tokenized)
     n = len(tokenized)
     df = Counter(token for tokens in tokenized for token in set(tokens))
-    vocabulary = {term: index for index, term in enumerate(sorted(df))}
     documents = [
-        to_sparse_vector(
-            document_term_weights(tokens, k1=K1, b=B, average_length=average),
-            vocabulary,
-        )
+        document_term_weights(tokens, k1=BM25_K1, b=BM25_B, average_length=average)
         for tokens in tokenized
     ]
-    terms_by_id = {index: term for term, index in vocabulary.items()}
-    for query in QUERIES:
-        tokens = list(tokenize_scientific_english(query))
-        expected = np.asarray(engine.get_scores(tokens)) if tokens else np.zeros(n)
-        query_vector = to_sparse_vector(query_term_weights(tokens), vocabulary)
-        query_weights = dict(
-            zip(query_vector.indices, query_vector.values, strict=True)
-        )
+    for query, expected in BM25S_SCORES.items():
+        weights = query_term_weights(tokenize_scientific_english(query))
         for row, document in enumerate(documents):
             score = sum(
-                lucene_idf(df[terms_by_id[index]], n) * value * query_weights[index]
-                for index, value in zip(document.indices, document.values, strict=True)
-                if index in query_weights
+                lucene_idf(df[term], n) * value * weights[term]
+                for term, value in document.items()
+                if term in weights
             )
-            assert math.isclose(score, float(expected[row]), rel_tol=1e-5, abs_tol=1e-6)
+            assert score == pytest.approx(expected.get(row, 0.0), abs=2e-5)

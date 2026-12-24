@@ -26,7 +26,7 @@ Two honest caveats:
 
 ### Why Qdrant runs the lexical search
 
-Phase 2 accepted the profile using BM25S, an in-process Python BM25. Phase 3.5 moved lexical search into Qdrant as sparse vectors, so one service runs both branches and serves the evidence text ([ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md)). The move inherited the Phase 2 acceptance only after a parity test: 84 of 84 lexical and 336 of 336 end-to-end development results were identical, with ordering differences only among float32-tied scores ([parity report](../reference/phase-3.5-lexical-parity-report.md)). BM25S remains available as a fallback with `RESEARCH_PLATFORM_LEXICAL_ENGINE=bm25s`.
+Phase 2 accepted the profile using BM25S, an in-process Python BM25. Phase 3.5 moved lexical search into Qdrant as sparse vectors, so one service runs both branches and serves the evidence text ([ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md)). The move inherited the Phase 2 acceptance only after a parity test: 84 of 84 lexical and 336 of 336 end-to-end development results were identical, with ordering differences only among float32-tied scores ([parity report](../reference/phase-3.5-lexical-parity-report.md)). The BM25S engine was removed in December 2026 ([ADR-0037](../adr/0037-one-search-path.md)).
 
 ## Modes
 

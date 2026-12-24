@@ -1,16 +1,15 @@
-"""Asynchronous lexical branches: BM25S adapters and Qdrant sparse search (P35-13).
+"""Lexical (BM25) search over a published generation's sparse vectors in Qdrant.
 
-The Qdrant branches reproduce ``LexicalRetriever.search_with_stats`` exactly: the same
-eligibility, positive-match counts, ``(-score, stable_id)`` ordering and truncation
-(ADR-0022 item 3). Every sparse query sends the generation as the IDF corpus filter.
+Results carry exact eligibility and positive-match counts and are ordered by
+``(-score, stable_id)``. Every sparse query sends the generation as the IDF corpus
+filter (ADR-0022 item 3).
 """
 
 from __future__ import annotations
 
-import asyncio
 from collections.abc import Awaitable, Callable, Collection, Mapping
 from dataclasses import dataclass
-from typing import Literal, Protocol
+from typing import Protocol
 from uuid import UUID
 
 from research_platform.ingestion.generation_index import (
@@ -28,7 +27,6 @@ from research_platform.search.dense_search import _qdrant_payload_conditions
 from research_platform.search.lexical import (
     IndexRole,
     LexicalHit,
-    LexicalRetriever,
     LexicalSearchResult,
 )
 from research_platform.search.lexical_analyzer import (
@@ -60,7 +58,6 @@ class LexicalBranchIdentity:
     role: IndexRole
     profile_id: str
     snapshot: SnapshotSelection
-    snapshot_status: Literal["draft", "finalized"]
     candidate_limit: int
 
 
@@ -89,66 +86,6 @@ class AsyncLexicalPaperBranch(Protocol):
     ) -> LexicalSearchResult: ...
 
 
-def _identity_from_retriever(retriever: LexicalRetriever) -> LexicalBranchIdentity:
-    manifest = retriever.manifest
-    return LexicalBranchIdentity(
-        role=manifest.role,
-        profile_id=manifest.profile_id,
-        snapshot=manifest.snapshot,
-        snapshot_status=manifest.snapshot_status,
-        candidate_limit=manifest.candidate_limit,
-    )
-
-
-class BM25SEvidenceBranch:
-    """The in-process BM25S evidence index behind the asynchronous protocol."""
-
-    def __init__(self, retriever: LexicalRetriever) -> None:
-        self._retriever = retriever
-        self._identity = _identity_from_retriever(retriever)
-
-    @property
-    def profile(self) -> RetrievalProfile:
-        return self._retriever.profile
-
-    @property
-    def identity(self) -> LexicalBranchIdentity:
-        return self._identity
-
-    async def search_with_stats(
-        self,
-        query: str,
-        *,
-        limit: int,
-        filters: SearchFilters = SearchFilters(),
-    ) -> LexicalSearchResult:
-        return await asyncio.to_thread(
-            self._retriever.search_with_stats, query, limit=limit, filters=filters
-        )
-
-
-class BM25SPaperBranch:
-    """The in-process BM25S paper index behind the asynchronous protocol."""
-
-    def __init__(self, retriever: LexicalRetriever) -> None:
-        self._retriever = retriever
-        self._identity = _identity_from_retriever(retriever)
-
-    @property
-    def identity(self) -> LexicalBranchIdentity:
-        return self._identity
-
-    async def search_with_stats(
-        self, query: str, *, eligible_ids: Collection[str], limit: int
-    ) -> LexicalSearchResult:
-        return await asyncio.to_thread(
-            self._retriever.search_with_stats,
-            query,
-            eligible_ids=eligible_ids,
-            limit=limit,
-        )
-
-
 class _QdrantLexical:
     def __init__(
         self,
@@ -170,7 +107,6 @@ class _QdrantLexical:
             role=role,
             profile_id=profile.profile_id,
             snapshot=profile.snapshot,
-            snapshot_status="finalized",
             candidate_limit=candidate_limit,
         )
 
