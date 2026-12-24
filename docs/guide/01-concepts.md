@@ -46,7 +46,7 @@ The canonical definitions are in the [glossary](../../CONTEXT.md). These are the
 
 | Term | Meaning |
 | --- | --- |
-| **Retrieval profile** | A frozen set of retrieval choices (models, revisions, analyzer, fusion constant, candidate pools, limits) bound to a snapshot, identified by a `sha256:` ID. The served profile is `v10-qdrant`. |
+| **Retrieval profile** | A frozen set of retrieval choices (models, revisions, analyzer, fusion constant, candidate pools, limits) bound to a snapshot, identified by a `sha256:` ID. The served profile is `v11-wide`. |
 | **Retrieval mode** | Which stages a search uses: `lexical`, `dense`, `hybrid` or `reranked`. |
 | **Paper hit** | One result per paper, with its own scores and up to five supporting passages. |
 | **Evidence hit** | One ranked evidence unit with its document version, source location and component scores. |

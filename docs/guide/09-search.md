@@ -4,20 +4,22 @@ Search is the foundation of every answer, and it is the most heavily evaluated p
 
 ## The served profile: `v10-qdrant`
 
-A *retrieval profile* freezes every choice that affects ranking. The served one is [`frozen-profile-v10-qdrant.toml`](../../benchmarks/phase2/frozen-profile-v10-qdrant.toml), selected through [`active-profile.toml`](../../benchmarks/phase2/active-profile.toml).
+A *retrieval profile* freezes every choice that affects ranking. The served one is [`frozen-profile-v11-wide.toml`](../../benchmarks/phase2/frozen-profile-v11-wide.toml), selected through [`active-profile.toml`](../../benchmarks/phase2/active-profile.toml).
 
 | Stage | Setting |
 | --- | --- |
 | Lexical | BM25 with the `scientific-en-v1` analyzer, executed by Qdrant as sparse vectors with an IDF modifier (`qdrant-v1.19.1-lucene-idf`); top 50 |
 | Dense | `Alibaba-NLP/gte-modernbert-base` at revision `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768 dimensions, exact search; top 50 |
 | Fusion | Reciprocal Rank Fusion (`rrf-v1`), rank constant 10; top 50 |
-| Reranking | `cross-encoder/ettin-reranker-150m-v1` at revision `025501c4e0f9bbeb4c5b198318e0089ff061cc14`, fp16 profile precision; reranks the first 16 fused candidates, and the rest follow in fused order |
-| Selection | Remove overlapping duplicates; up to 5 supporting passages per paper; evidence results within 4,000 tokens or 12,000 characters |
+| Reranking | `cross-encoder/ettin-reranker-150m-v1` at revision `025501c4e0f9bbeb4c5b198318e0089ff061cc14`, fp16 profile precision; reranks all 50 fused candidates |
+| Selection | Remove overlapping duplicates; up to 5 supporting passages per paper hit; no per-paper limit in evidence search; results within 8,000 tokens or 24,000 characters |
 | Results | Up to 10 by default (maximum 50) |
 
 ### How it was chosen
 
-The profile won a staged evaluation ([ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)). Candidates were compared on development question families. The chosen profile was then frozen and scored once on a fresh held-out set of 30 families, where it passed all 16 gates. The [benchmarks](../reference/benchmarks.md) give the comparison with BM25-only, dense-only, unreranked hybrid and fixed-window chunking, and the [evaluation chapter](11-evaluation.md) explains the method.
+In December 2026 the limits were widened: rerank 50 instead of 16, no per-paper limit in evidence search, and twice the text ([ADR-0038](../adr/0038-wider-search.md)). The models, indexes and fusion are those of the profile below, `v10`.
+
+That profile won a staged evaluation ([ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)). Candidates were compared on development question families. The chosen profile was then frozen and scored once on a fresh held-out set of 30 families, where it passed all 16 gates. The [benchmarks](../reference/benchmarks.md) give the comparison with BM25-only, dense-only, unreranked hybrid and fixed-window chunking, and the [evaluation chapter](11-evaluation.md) explains the method.
 
 Two honest caveats:
 
@@ -63,7 +65,7 @@ Scores order results within one response. They are **not** probabilities of rele
 
 ## Performance
 
-On the RTX 3050 the held-out run measured a warm median of 790 ms and a p95 of 1,016 ms per request. Cold model loading took 6.5 s, and the models allocated 634 MB of GPU memory. CPU latency in the demo has not been benchmarked; reranking 16 long pairs on CPU took minutes in an earlier measurement, which is why live research runs keep retrieval on the GPU.
+With `v10`, on the RTX 3050, the held-out run measured a warm median of 790 ms and a p95 of 1,016 ms per request. Cold model loading took 6.5 s, and the models allocated 634 MB of GPU memory. CPU latency in the demo has not been benchmarked; reranking 16 long pairs on CPU took minutes in an earlier measurement, which is why live research runs keep retrieval on the GPU.
 
 ## Related papers and citations
 

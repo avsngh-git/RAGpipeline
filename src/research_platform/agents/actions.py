@@ -3,9 +3,12 @@
 from __future__ import annotations
 
 import json
-from typing import Annotated, Any, Literal
+from typing import Annotated, Any, Final, Literal
 
 from pydantic import BaseModel, ConfigDict, Field, model_validator
+
+# Passages asked for when searching the library with the whole question.
+EVIDENCE_LIMIT: Final = 30
 
 
 class _ActionModel(BaseModel):
@@ -31,7 +34,7 @@ class SearchEvidenceAction(_ActionModel):
     paper_ids: tuple[str, ...] = Field((), max_length=20)
     year_from: int | None = Field(None, ge=1900, le=2100)
     year_to: int | None = Field(None, ge=1900, le=2100)
-    limit: int = Field(10, ge=1, le=20)
+    limit: int = Field(10, ge=1, le=EVIDENCE_LIMIT)
 
     @model_validator(mode="after")
     def validate_year_range(self) -> SearchEvidenceAction:

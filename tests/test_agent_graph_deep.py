@@ -474,7 +474,7 @@ def test_budget_helpers_and_default_actions_match_quick_mode() -> None:
     )
     assert [action.tool for action in actions] == ["search_papers", "search_evidence"]
     assert actions[0].model_dump(mode="json")["limit"] == 10
-    assert actions[1].model_dump(mode="json")["limit"] == 20
+    assert actions[1].model_dump(mode="json")["limit"] == 30
 
 
 _NEW_SNAPSHOT = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")

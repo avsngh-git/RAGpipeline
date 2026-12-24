@@ -27,8 +27,7 @@ The active profile is selected through
 the frozen manifest digest and profile ID. Runtime startup, the ingestion CLI,
 packaging, and profile tests use this pointer. Historical manifests remain available
 for replay. The active profile binds to the exact 44,277 selected evidence units,
-retains the filter-ready Phase 2 collection and reranks the first 16 fused candidates.
-On success it appends the remaining candidates in hybrid order; an over-budget pair
+retains the filter-ready Phase 2 collection and reranks all 50 fused candidates. An over-budget pair
 or typed inference failure returns the complete unchanged hybrid pool. The model,
 512-token pair budget, corpus and acceptance thresholds remain unchanged. The accepted
 Phase 1 collection remains separate.
@@ -141,8 +140,9 @@ self-retrieval probes with the snapshot. `publish` only moves the pointer from t
 previous generation. Research runs record the generation they read. Generation dense
 search is exact rather than approximate.
 
-**Serving defaults since the Phase 3.5 cutover (P35-17, 2026-10-05).** The active profile is
-`frozen-profile-v10-qdrant.toml`, and the default is
+**Serving defaults.** The active profile is `frozen-profile-v11-wide.toml` since 2026-12-24
+([ADR-0038](../adr/0038-wider-search.md)); it widens the limits of `v10-qdrant`, which served since the
+Phase 3.5 cutover (P35-17, 2026-10-05). The default configuration is
 `RESEARCH_PLATFORM_GENERATION_CONFIGURATION=configs/phase35-generation-index-lexical.example.json`.
 Qdrant serves evidence content, dense search and `scientific_bm25` lexical search from the
 published generation of that configuration (`research-passages-gte-bm25-v1`,

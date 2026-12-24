@@ -71,6 +71,7 @@ class SearchLimits:
     max_candidate_limit: int = 200
     default_per_paper_evidence_limit: int = 3
     max_per_paper_evidence_limit: int = 5
+    max_page_evidence_per_paper: int = 50
     default_evidence_context_characters: int = 12_000
     max_evidence_context_characters: int = 24_000
     default_evidence_context_tokens: int = 4_000
@@ -87,6 +88,7 @@ class SearchLimits:
             "max_candidate_limit",
             "default_per_paper_evidence_limit",
             "max_per_paper_evidence_limit",
+            "max_page_evidence_per_paper",
             "default_evidence_context_characters",
             "max_evidence_context_characters",
             "default_evidence_context_tokens",

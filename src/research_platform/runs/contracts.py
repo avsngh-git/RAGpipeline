@@ -83,7 +83,7 @@ class RunBudgets(_ContractModel):
     max_actions_per_plan: int = Field(4, ge=1, le=10)
     max_tool_calls: int = Field(12, ge=1, le=50)
     max_citation_depth: int = Field(2, ge=0, le=3)
-    max_evidence_passages: int = Field(40, ge=1, le=100)
+    max_evidence_passages: int = Field(50, ge=1, le=100)
     max_synthesis_tokens: int = Field(8000, ge=500, le=32000)
     max_model_retries: int = Field(2, ge=0, le=5)
     max_active_seconds: float = Field(1800.0, gt=0, le=3600)

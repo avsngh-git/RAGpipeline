@@ -217,9 +217,15 @@ class SelectionRules:
     def __post_init__(self) -> None:
         if self.paper_score_policy != "strongest_passage":
             raise ValueError("unsupported paper score policy")
-        for name in ("paper_support_limit", "evidence_per_paper_limit"):
+        for name, maximum in (
+            ("paper_support_limit", DEFAULT_SEARCH_LIMITS.max_per_paper_evidence_limit),
+            (
+                "evidence_per_paper_limit",
+                DEFAULT_SEARCH_LIMITS.max_page_evidence_per_paper,
+            ),
+        ):
             limit = _require_positive_integer(getattr(self, name), name)
-            if limit > DEFAULT_SEARCH_LIMITS.max_per_paper_evidence_limit:
+            if limit > maximum:
                 raise ValueError(f"{name} exceeds the configured per-paper maximum")
         for name, maximum in (
             (
