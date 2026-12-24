@@ -21,7 +21,12 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 
 ## Decision
 
-1. **Discovery** in the first plan returns up to 10 papers (was 5).
+1. **When to search online.** A run searches the library first. The 4B writer model, without thinking,
+   then decides whether the evidence is sufficient. If it is not, the run searches OpenAlex
+   (`discover_papers`, up to 10 papers). The model can call this tool itself. If it declares the
+   evidence insufficient without calling it, code adds the search, once per run: in two live runs the
+   2B model, which judged before, did exactly that, and the run went on to the answer. The owner asked
+   for the model to decide (2026-12-24); before, every run searched online.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
    similar papers that are not in the library, in one list with title and the first 600 characters of
    the abstract. It gives the numbers of up to five whose subject matches the question, or none. A
@@ -43,7 +48,7 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 7. **Telling the reader.** If every online search of a run fails, the run page says that only the
    library was used (finding `online_search_failed`).
 
-The plan policy is `import-chosen-papers-v7`.
+The plan policy is `online-search-when-insufficient-v9`.
 
 ## How the choice was tested
 
@@ -80,9 +85,26 @@ removed names such as ListT5. The app drops only terms without letters. This cha
 
 About half of the useful papers had no licence that allows import.
 
+## How the sufficiency verdict was tested
+
+33 sets of evidence, labelled before any model call (2026-12-24, one AI review, one run). The rule was
+set before the test: flag at least 80% of the insufficient sets and at most 40% of the sufficient ones.
+
+| Judge | Insufficient sets flagged | Partly sufficient sets flagged | Sufficient sets flagged | Median time |
+|---|---|---|---|---|
+| 2B with thinking (used before) | 10 of 12 | 6 of 9 | 6 of 12 | 144 s |
+| 2B without thinking | 4 of 12 | 1 of 9 | 6 of 12 | 2 s |
+| **4B without thinking** | **11 of 12** | **8 of 9** | **7 of 12** | **14 s** |
+
+No judge passed: each flags too many sufficient sets. The 4B replaces the 2B because it judges about as
+well in a tenth of the time. Half or more of the runs with sufficient evidence also search OpenAlex,
+with either model. The 4B can still choose none of the papers found.
+
 ## Consequences
 
 - A run that finds new papers takes longer: one model call to choose, then the import.
 - An imported paper can lack a table that holds the answer.
-- Acceptance needs a live test with papers that are known to answer a question and are hidden from
-  the library. Until then this ADR stays proposed.
+- Two live runs on the RTX 3050 (2026-12-24) each imported papers and answered in about 5 minutes. In one,
+  4 of the 5 useful claims cite imported text; in the other, none of the 2 useful claims does.
+- This ADR stays proposed until deep research is compared with quick mode on questions that the library
+  does not cover.

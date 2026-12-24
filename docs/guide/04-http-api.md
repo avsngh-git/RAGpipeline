@@ -185,7 +185,7 @@ A completed run view looks like this (abridged):
   "provenance": {
     "snapshot_id": "...", "generation": 1, "retrieval_profile_id": "sha256:...",
     "configuration_id": "sha256:...", "code_revision": "...",
-    "model": {"...": "..."}, "thinking": {"plan": true, "evaluate": true, "synthesize": false},
+    "model": {"...": "..."}, "thinking": {"plan": true, "evaluate": false, "synthesize": false},
     "prompt_versions": {"...": "..."}, "budgets": {"max_tool_calls": 12, "...": "..."},
     "trace_id": "...", "provenance_version": 2
   },

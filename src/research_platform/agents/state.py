@@ -32,6 +32,7 @@ class ResearchState(TypedDict):
     snapshot_id: str | None
     ingestion_waits: int
     listed_paper_ids: list[str]
+    searched_online: bool
 
 
 def initial_state(question: str) -> ResearchState:
@@ -53,4 +54,5 @@ def initial_state(question: str) -> ResearchState:
         "snapshot_id": None,
         "ingestion_waits": 0,
         "listed_paper_ids": [],
+        "searched_online": False,
     }

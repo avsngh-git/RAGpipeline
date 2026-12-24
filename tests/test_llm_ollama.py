@@ -280,6 +280,23 @@ def test_call_tools_error_mapping() -> None:
         asyncio.run(exercise(rejected))
 
 
+def test_a_crashed_model_process_is_asked_once_more() -> None:
+    statuses = [500, 200, 500, 500]
+
+    def respond(_request: httpx.Request) -> httpx.Response:
+        call = {"function": {"name": "search_papers", "arguments": {"query": "x"}}}
+        return httpx.Response(statuses.pop(0), json={"message": {"tool_calls": [call]}})
+
+    async def exercise() -> int:
+        async with httpx.AsyncClient(transport=httpx.MockTransport(respond)) as http:
+            return len((await _adapter(http).call_tools(_tool_request())).calls)
+
+    assert asyncio.run(exercise()) == 1
+    with pytest.raises(LLMUnavailable, match="HTTP 500"):
+        asyncio.run(exercise())
+    assert statuses == []
+
+
 def test_timeout_maps_to_llm_timeout() -> None:
     def respond(request: httpx.Request) -> httpx.Response:
         raise httpx.ReadTimeout("slow response", request=request)

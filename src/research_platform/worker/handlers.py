@@ -6,11 +6,12 @@ import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import Protocol, cast
+from typing import Final, Protocol, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
 
+from research_platform.ingestion.evidence import ChunkingConfig
 from research_platform.ingestion.generation_append import AppendReport
 from research_platform.ingestion.online_ingestion import PaperIngestOutcome
 from research_platform.observability.tracing import (
@@ -146,13 +147,22 @@ def _outcome_json(outcome: PaperIngestOutcome) -> dict[str, object]:
     }
 
 
+# configs/phase1-e5-small-v2-chunking.example.json, which made the 100-paper corpus.
+_CORPUS_CHUNKING: Final = ChunkingConfig(
+    maximum_text_tokens=480, overlapping_text_tokens=64, maximum_table_rows_per_group=6
+)
+
+
 async def published_chunking_configuration(
     pool: asyncpg.Pool, collection_id: UUID, configuration_id: str
 ) -> Mapping[str, object]:
     """The chunking configuration of the published generation's original snapshot.
 
     Child snapshots inherit their parent's chunks, so the configuration comes from
-    the ingestion jobs of the first snapshot in the published snapshot's lineage.
+    the ingestion jobs of the first snapshot in the published snapshot's lineage. The
+    demo bundle carries no ingestion jobs; there the ID stored on the first snapshot's
+    text chunks must be that of the project's own corpus configuration. Imported papers
+    store another ID for the same settings, so later snapshots are not checked.
     """
     async with pool.acquire() as connection:
         snapshot_id = await connection.fetchval(
@@ -187,6 +197,33 @@ async def published_chunking_configuration(
             """,
             snapshot_id,
         )
+        recorded_ids = (
+            []
+            if lineage
+            else await connection.fetch(
+                """
+                WITH RECURSIVE chain(snapshot_id) AS (
+                    SELECT $1::uuid
+                    UNION
+                    SELECT lineage.parent_snapshot_id
+                    FROM snapshot_variant_lineage lineage
+                    JOIN chain ON lineage.snapshot_id = chain.snapshot_id
+                )
+                SELECT DISTINCT chunk.metadata ->> 'chunking_configuration_id' AS id
+                FROM chain
+                LEFT JOIN snapshot_variant_lineage parent
+                  ON parent.snapshot_id = chain.snapshot_id
+                JOIN snapshot_item_chunks member
+                  ON member.snapshot_id = chain.snapshot_id
+                JOIN chunks chunk ON chunk.id = member.chunk_id
+                WHERE parent.snapshot_id IS NULL
+                """,
+                snapshot_id,
+            )
+        )
+    # Table and figure chunks carry no ID.
+    if [row["id"] for row in recorded_ids if row["id"]] == [_CORPUS_CHUNKING.config_id]:
+        return _CORPUS_CHUNKING.to_dict()
     configurations = []
     for row in lineage:
         value = row["chunking"]

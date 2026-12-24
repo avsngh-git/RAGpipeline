@@ -20,6 +20,7 @@ from research_platform.agents.actions import (
     SearchPapersAction,
     SufficiencyDecision,
 )
+from research_platform.agents.answering import generate_with_writer
 from research_platform.agents.evidence import pack_evidence
 from research_platform.agents.importing import (
     discover_by_keywords,
@@ -99,7 +100,7 @@ def default_actions(question: str, filters: ResearchFilters) -> tuple[Action, ..
     )
 
 
-PLAN_POLICY: Final = "import-chosen-papers-v7"
+PLAN_POLICY: Final = "online-search-when-insufficient-v9"
 _DISCOVERY_MIN_YEAR: Final = 2020
 
 
@@ -109,18 +110,14 @@ def ensure_first_plan_searches(
     question: str,
     filters: ResearchFilters,
     max_actions: int,
-    discovery: bool,
 ) -> tuple[Action, ...]:
     """Start the first plan with whole-question searches, then the model's actions.
 
-    The 2B planner rarely chooses search_evidence or discovery, and often searches
-    for a single term that finds nothing (backlog #115). So the first plan always
-    begins as quick mode does, with search_papers(question) then
-    search_evidence(question), followed by discover_papers(question) when discovery is
-    configured and the year filter does not end before discovery's 2020 floor.
-    Discovery searches OpenAlex by meaning, so the whole question is the query. The
-    model's actions fill the remaining slots in order; a model search with the same
-    tool and query as a base search is dropped as a repeat.
+    The 2B planner rarely chooses search_evidence, and often searches for a single term
+    that finds nothing (backlog #115). So the first plan always begins as quick mode
+    does, with search_papers(question) then search_evidence(question). The model's
+    actions fill the remaining slots in order; a model search with the same tool and
+    query as a base search is dropped as a repeat.
     """
     base: list[Action] = [
         SearchPapersAction(
@@ -139,24 +136,6 @@ def ensure_first_plan_searches(
             limit=20,
         ),
     ]
-    if discovery and (
-        filters.year_to is None or filters.year_to >= _DISCOVERY_MIN_YEAR
-    ):
-        year_from = (
-            filters.year_from
-            if filters.year_from is not None
-            and filters.year_from >= _DISCOVERY_MIN_YEAR
-            else None
-        )
-        base.append(
-            DiscoverPapersAction(
-                tool="discover_papers",
-                query=question[:300],
-                year_from=year_from,
-                year_to=filters.year_to,
-                limit=10,
-            )
-        )
     base_searches = {(action.tool, _search_query(action)) for action in base}
     extra = [
         action
@@ -164,6 +143,34 @@ def ensure_first_plan_searches(
         if (action.tool, _search_query(action)) not in base_searches
     ]
     return tuple([*base, *extra][: max(0, max_actions)])
+
+
+def ensure_online_search(
+    actions: Sequence[Action], *, question: str, filters: ResearchFilters
+) -> tuple[Action, ...]:
+    """Put an online search first once the model finds the evidence insufficient.
+
+    The model's own discover_papers call is kept. Without one, code adds a search for
+    the whole question, because the 2B model often asks only for more local searches.
+    Discovery has no papers from before 2020.
+    """
+    online = [action for action in actions if isinstance(action, DiscoverPapersAction)]
+    if not online and (
+        filters.year_to is None or filters.year_to >= _DISCOVERY_MIN_YEAR
+    ):
+        year_from = filters.year_from
+        if year_from is not None and year_from < _DISCOVERY_MIN_YEAR:
+            year_from = None
+        online = [
+            DiscoverPapersAction(
+                tool="discover_papers",
+                query=question[:300],
+                year_from=year_from,
+                year_to=filters.year_to,
+                limit=10,
+            )
+        ]
+    return (*online[:1], *(action for action in actions if action not in online))
 
 
 def _search_query(action: Action) -> str | None:
@@ -214,7 +221,6 @@ def build_deep_graph(
             question=state["question"],
             filters=deps.context.filters,
             max_actions=max_actions,
-            discovery=deps.tools.discovery_available,
         )
 
         return {
@@ -254,6 +260,8 @@ def build_deep_graph(
                 continue
             update, observation = await run_action_observed(deps, action_state, action)
             current.update(update)
+            if isinstance(action, DiscoverPapersAction):
+                current["searched_online"] = True
             request_id = observation.summary.get("request_id")
             if isinstance(action, RequestIngestionAction) and isinstance(
                 request_id, str
@@ -423,7 +431,7 @@ def build_deep_graph(
             max_tokens=budgets.max_synthesis_tokens // 2,
         )
         try:
-            result = await deps.llm.generate(
+            result = await generate_with_writer(
                 StructuredCall(
                     kind=CallKind.EVALUATE,
                     messages=evaluate_messages(
@@ -441,7 +449,9 @@ def build_deep_graph(
                     if CallKind.EVALUATE in deps.thinking
                     else 768,
                     max_repair_attempts=budgets.max_model_retries,
-                )
+                ),
+                deps.writer or deps.llm,
+                deps.writer_slot,
             )
         except LLMInvalidOutput:
             return {
@@ -464,7 +474,12 @@ def build_deep_graph(
             }
 
         max_actions = remaining_actions(state, budgets)
-        actions = decision.next_actions[:max_actions]
+        actions = decision.next_actions
+        if deps.tools.discovery_available and not state.get("searched_online", False):
+            actions = ensure_online_search(
+                actions, question=state["question"], filters=deps.context.filters
+            )
+        actions = actions[:max_actions]
         return {
             "sufficient": False,
             "missing": decision.missing,

@@ -50,7 +50,7 @@ flowchart TB
     WORKER --> PG
 ```
 
-Everything except the worker and Ollama runs in one process: the FastAPI application. The API loads the embedding and reranker models once and shares them between HTTP search, the agent and MCP. On a 4 GB GPU, loading them a second time would not fit; that is why MCP runs inside the API instead of as a separate stdio server.
+Everything except the worker and Ollama runs in one process: the FastAPI application. The API loads the embedding and reranker models once and shares them between HTTP search, the agent and MCP. On a 4 GB GPU, loading them a second time would not fit; that is why MCP runs inside the API instead of as a separate stdio server. The worker runs each import in a child process, because a process that has used CUDA keeps part of the GPU until it exits, and the 4B model needs that memory next.
 
 The layers follow the [specification's layering rule](../agents/scientific-research-platform-source-of-truth.md#71-layering). Routes, LangGraph nodes and MCP handlers never contain SQL, Qdrant queries or ranking logic. They call `ResearchCapabilities` (HTTP and MCP) or `ResearchTools` (the agent), which call the search, paper and run services. CI enforces this with an [import-boundary test](../../tests/test_phase5_gate_import_boundary.py).
 
