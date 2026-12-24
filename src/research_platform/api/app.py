@@ -2,6 +2,7 @@
 
 import asyncio
 import functools
+import gc
 import json
 import logging
 import re
@@ -298,6 +299,12 @@ def create_app(
                     application.state.research_services = None
                     if runtime is not None:
                         application.state.research_runtime_ready = False
+            if runtime is not None:
+                # The models and libraries stay for the life of the process. Without
+                # this, a full collection reads them all back from swap, which stopped
+                # a search for 7 seconds.
+                gc.collect()
+                gc.freeze()
             yield
 
     app = FastAPI(
