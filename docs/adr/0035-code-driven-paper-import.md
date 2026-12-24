@@ -21,7 +21,12 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 
 ## Decision
 
-1. **Discovery** in the first plan returns up to 10 papers (was 5).
+1. **When to search online.** A run searches the library first. The model then decides whether the
+   evidence is sufficient. If it is not, the run searches OpenAlex (`discover_papers`, up to 10 papers).
+   The model can call this tool itself. If it declares the evidence insufficient without calling it,
+   code adds the search, once per run: in two live runs the 2B model did exactly that, and the run went
+   on to the answer. The owner asked for the model to decide (2026-12-24); before, every run searched
+   online.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
    similar papers that are not in the library, in one list with title and the first 600 characters of
    the abstract. It gives the numbers of up to five whose subject matches the question, or none. A
@@ -43,7 +48,7 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 7. **Telling the reader.** If every online search of a run fails, the run page says that only the
    library was used (finding `online_search_failed`).
 
-The plan policy is `import-chosen-papers-v7`.
+The plan policy is `online-search-when-insufficient-v8`.
 
 ## How the choice was tested
 

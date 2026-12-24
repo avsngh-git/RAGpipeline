@@ -4,10 +4,12 @@ from __future__ import annotations
 
 import asyncio
 import re
+from uuid import UUID
 
 import pytest
 from playwright.async_api import Page, expect
 
+from research_platform.runs.repository import ToolCallRecord
 from tests.browser.conftest import UIServer
 from tests.browser.scripted_runs import seed_completed_run
 
@@ -107,6 +109,57 @@ async def test_verification_removed_section(page: Page, ui_server: UIServer) -> 
         page.get_by_text("Picked the lines that answer the question from 2 passages")
     ).to_be_visible()
     await expect(page.get_by_text("It failed its checks:")).to_be_visible()
+
+
+async def test_papers_found_online_show_what_became_of_them(
+    page: Page, ui_server: UIServer
+) -> None:
+    run_id = _seed_completed(ui_server)
+    found = [
+        {"paper_id": f"W90{n}", "title": f"Online {n}", "publication_year": 2024}
+        for n in range(1, 5)
+    ]
+    steps: list[tuple[str, dict[str, object]]] = [
+        ("discover_papers", {"papers": found}),
+        ("choose_papers", {"chosen_paper_ids": ["W901", "W902"]}),
+        (
+            "ingestion_wait",
+            {
+                "outcomes": [
+                    {"paper_id": "W901", "reason": "ingested"},
+                    {"paper_id": "W902", "reason": "no_permitted_source"},
+                ]
+            },
+        ),
+    ]
+    for ordinal, (tool, summary) in enumerate(steps, 50):
+        record = ToolCallRecord(
+            ordinal=ordinal,
+            tool_name=tool,
+            arguments={},
+            status="succeeded",
+            result_summary=summary,
+            duration_ms=1.0,
+        )
+        asyncio.run_coroutine_threadsafe(
+            ui_server.store.append_tool_call(UUID(run_id), record),
+            ui_server.server_loop,
+        ).result(timeout=5)
+
+    await _connect(page, ui_server)
+    await page.goto(f"{ui_server.base_url}/#/runs/{run_id}")
+    section = (
+        page.locator("section")
+        .filter(has=page.get_by_role("heading", name="Papers found online"))
+        .last
+    )
+    await expect(section).to_contain_text("The search found 4 papers.")
+    await expect(section.locator("li")).to_have_count(2)
+    await expect(section.locator("li").nth(0)).to_contain_text("added to the library")
+    await expect(section.locator("li").nth(1)).to_contain_text("its licence")
+    await expect(section.get_by_role("link", name="Online 2 · 2024")).to_have_attribute(
+        "href", "https://openalex.org/W902"
+    )
 
 
 async def test_model_text_not_recorded_message(page: Page, ui_server: UIServer) -> None:

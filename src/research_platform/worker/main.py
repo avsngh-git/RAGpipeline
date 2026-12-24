@@ -162,6 +162,11 @@ async def _process_request_traced(
             if status not in ("succeeded", "partially_succeeded", "failed"):
                 raise ValueError("handler returned an invalid terminal status")
         except Exception as error:
+            logger.error(
+                "ingestion request failed",
+                extra={"request_id": str(request.id)},
+                exc_info=error,
+            )
             status = "failed"
             result = {"error_type": type(error).__name__}
         span.set_attribute(ATTR_INGESTION_STATUS, status)

@@ -128,8 +128,8 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 
 - **Small corpus.** 100 papers on retrieval and RAG. Results do not generalize beyond it.
 - **Answer quality.** The 2B model often declares evidence insufficient when reviewed evidence partly answers the question (57 of 131 synthesis calls in one review). Two prompt trials did not fix this.
-- **Planner.** In `deep_research` mode the 2B planner rarely chooses evidence search, OpenAlex discovery or ingestion on its own. Code therefore starts every first plan with whole-question searches and, when an OpenAlex key is configured, discovery ([backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115)).
-- **Automatic ingestion.** Ingestion stops at papers whose tables are flagged for manual review, which blocks many table-heavy papers.
+- **Planner.** The 2B planner rarely proposes useful searches on its own. Code therefore starts every `deep_research` run with whole-question searches. When the model then finds the evidence insufficient, code makes sure that OpenAlex is searched ([ADR-0035](docs/adr/0035-code-driven-paper-import.md)).
+- **Automatic ingestion.** About half of the useful papers in one test had no licence that allows import. Tables flagged for manual review are left out of imported papers.
 - **Labels.** Relevance labels and judgments are assistant-reviewed, not independently human-verified.
 - **CPU mode.** The demo runs retrieval on CPU. Its latency is not benchmarked, and new research runs need a GPU.
 

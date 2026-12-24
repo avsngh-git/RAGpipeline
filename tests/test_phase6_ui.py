@@ -143,7 +143,11 @@ def test_page_makes_no_external_requests() -> None:
     )
     external = re.findall(r"https?://[^\"'\s<>]+", static_text)
 
-    assert external == ["https://github.com/avsngh-git/RAGpipeline"]
+    # Links that the reader may follow; the page itself loads nothing from them.
+    assert external == [
+        "https://github.com/avsngh-git/RAGpipeline",
+        "https://openalex.org/${paperId}`,",
+    ]
 
 
 def test_assets_are_package_data() -> None:

@@ -6,11 +6,12 @@ import json
 import logging
 from collections.abc import AsyncIterator, Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager, asynccontextmanager
-from typing import Protocol, cast
+from typing import Final, Protocol, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
 
+from research_platform.ingestion.evidence import ChunkingConfig
 from research_platform.ingestion.generation_append import AppendReport
 from research_platform.ingestion.online_ingestion import PaperIngestOutcome
 from research_platform.observability.tracing import (
@@ -146,13 +147,21 @@ def _outcome_json(outcome: PaperIngestOutcome) -> dict[str, object]:
     }
 
 
+# configs/phase1-e5-small-v2-chunking.example.json, which made the 100-paper corpus.
+_CORPUS_CHUNKING: Final = ChunkingConfig(
+    maximum_text_tokens=480, overlapping_text_tokens=64, maximum_table_rows_per_group=6
+)
+
+
 async def published_chunking_configuration(
     pool: asyncpg.Pool, collection_id: UUID, configuration_id: str
 ) -> Mapping[str, object]:
     """The chunking configuration of the published generation's original snapshot.
 
     Child snapshots inherit their parent's chunks, so the configuration comes from
-    the ingestion jobs of the first snapshot in the published snapshot's lineage.
+    the ingestion jobs of the first snapshot in the published snapshot's lineage. The
+    demo bundle carries no ingestion jobs; there the ID stored on every chunk must be
+    that of the project's own corpus configuration.
     """
     async with pool.acquire() as connection:
         snapshot_id = await connection.fetchval(
@@ -187,6 +196,21 @@ async def published_chunking_configuration(
             """,
             snapshot_id,
         )
+        recorded_ids = (
+            []
+            if lineage
+            else await connection.fetch(
+                """
+                SELECT DISTINCT chunk.metadata ->> 'chunking_configuration_id' AS id
+                FROM snapshot_item_chunks member
+                JOIN chunks chunk ON chunk.id = member.chunk_id
+                WHERE member.snapshot_id = $1
+                """,
+                snapshot_id,
+            )
+        )
+    if [row["id"] for row in recorded_ids] == [_CORPUS_CHUNKING.config_id]:
+        return _CORPUS_CHUNKING.to_dict()
     configurations = []
     for row in lineage:
         value = row["chunking"]
