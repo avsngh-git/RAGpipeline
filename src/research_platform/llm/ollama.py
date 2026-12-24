@@ -400,6 +400,7 @@ class OllamaClient:
         path: str,
         *,
         body: dict[str, Any] | None = None,
+        retry: bool = True,
     ) -> dict[str, Any]:
         url = f"{self._base_url}{path}"
         try:
@@ -419,6 +420,10 @@ class OllamaClient:
         except httpx.TransportError as exc:
             raise LLMUnavailable("Ollama is unavailable") from exc
 
+        if response.status_code == 500 and retry:
+            # A model process that crashes on a full GPU is started again on request.
+            logger.warning("Ollama failed on a request; trying once more")
+            return await self._request_json(method, path, body=body, retry=False)
         if response.status_code >= 500:
             raise LLMUnavailable(f"Ollama returned HTTP {response.status_code}")
         if response.status_code >= 400:
