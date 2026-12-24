@@ -34,6 +34,10 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 5. **Tables.** Online ingestion leaves out a table flagged for manual review and imports the rest of
    the paper. The extraction configuration records `flagged_tables: omitted`. The reviewed manifest
    route still keeps flagged tables and requires their review.
+6. **OpenAlex under load.** OpenAlex can refuse semantic searches while it is busy and say how long to
+   wait. Discovery has 180 seconds instead of 30, enough for two retries that wait up to 60 seconds
+   each. If every discovery call of a run fails, the run page says that only the library was used
+   (finding `online_search_failed`).
 
 The plan policy is `import-relevant-papers-v6`.
 
