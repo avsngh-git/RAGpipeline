@@ -6,7 +6,7 @@ import asyncio
 from collections.abc import Mapping, Sequence
 from dataclasses import asdict
 from time import perf_counter
-from typing import Any, Literal, Protocol
+from typing import Any, Final, Literal, Protocol
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
@@ -132,6 +132,11 @@ class DiscoveryService(Protocol):
         year_to: int | None,
         limit: int,
     ) -> tuple[DiscoveredPaper, ...]: ...
+
+
+# Under load OpenAlex asks clients to wait, so discovery has time for two retries that
+# each wait up to the client's 60-second limit.
+DISCOVERY_TIMEOUT_SECONDS: Final = 180.0
 
 
 class DiscoveryServiceUnavailable(RuntimeError):
@@ -361,7 +366,7 @@ class ResearchTools:
             }
         )
         try:
-            async with asyncio.timeout(DEFAULT_SEARCH_LIMITS.request_timeout_seconds):
+            async with asyncio.timeout(_timeout_seconds(action)):
                 summary, evidence, paper_depths = await self._dispatch(
                     action,
                     context=context,
@@ -799,6 +804,12 @@ def _collected_evidence(
         source_location=dict(location),
         reranker_score=score.score if score is not None else None,
     )
+
+
+def _timeout_seconds(action: Action) -> float:
+    if isinstance(action, DiscoverPapersAction):
+        return DISCOVERY_TIMEOUT_SECONDS
+    return DEFAULT_SEARCH_LIMITS.request_timeout_seconds
 
 
 def _service_error_category(action: Action) -> str:

@@ -24,6 +24,7 @@ const CHECK_REASONS = {
 const DIAGNOSIS_LABELS = {
   drafts_rejected: "Drafted claims by verdict",
   planner_never_discovered: "The planner never chose discover_papers; tools it used",
+  online_search_failed: "The online paper search did not work",
   tool_rejections: "Rejected tool calls",
   llm_repairs: "Model output repairs",
   model_declared_insufficient: "No source line answered the question",
@@ -203,8 +204,11 @@ function renderBudgets(run, record, identity) {
     provenanceRows(run, identity));
 }
 
-function renderIngestion(run) {
+function renderIngestion(run, record) {
   const parts = [];
+  if ((record.diagnosis.findings || []).some((finding) => finding.code === "online_search_failed")) {
+    parts.push(h("p", { class: "notice", text: "The online paper search did not work in this run, so it used only papers already in the library. You can run the question again later." }));
+  }
   if (run.status === "waiting_for_ingestion") parts.push(h("p", { class: "notice", text: "Waiting for proposed papers to be ingested." }));
   if (run.uningested_candidates?.length) {
     parts.push(h("div", { class: "notice stack" },
@@ -308,7 +312,7 @@ export function renderRun(match, main) {
           h("button", { class: "btn danger", type: "button", text: "Cancel run", onclick: () => { void cancelRun(); } }),
           h("button", { class: "btn", type: "button", text: "Keep running", onclick: () => { state.confirmCancel = false; draw(run, record, window.scrollY); } }))
         : h("button", { class: "btn danger", type: "button", text: "Cancel run", onclick: () => { state.confirmCancel = true; draw(run, record, window.scrollY); } })) : null);
-    const parts = [header, ...renderIngestion(run),
+    const parts = [header, ...renderIngestion(run, record),
       h("section", null, h("h2", { text: "Answer" }),
         run.answer ? renderAnswer(run.answer, run.claims, state) : run.status === "failed"
           ? h("p", { class: "muted" }, "This run stopped before it wrote an answer. ", failureLine(run.failure_category))

@@ -158,6 +158,34 @@ def test_planner_never_discovered_finding() -> None:
     assert finding.detail == "search_evidence, search_papers"
 
 
+def test_online_search_failed_only_when_every_discovery_call_failed() -> None:
+    def findings(*statuses: str) -> list[tuple[str, str]]:
+        tools = tuple(
+            ToolCallRecord(
+                ordinal=index,
+                tool_name="discover_papers",
+                arguments={},
+                status=status,
+                result_summary={},
+                duration_ms=1,
+                error_category="discovery_error" if status == "failed" else None,
+            )
+            for index, status in enumerate(statuses, 1)
+        )
+        result = diagnose(
+            _inputs(view=_view(mode=ResearchMode.DEEP_RESEARCH), tools=tools)
+        )
+        return [
+            (item.code, item.detail)
+            for item in result.findings
+            if item.code == "online_search_failed"
+        ]
+
+    assert findings("failed", "failed") == [("online_search_failed", "discovery_error")]
+    assert findings("failed", "succeeded") == []
+    assert findings() == []
+
+
 def test_ingestion_wait_cap_finding() -> None:
     tool = ToolCallRecord(
         ordinal=1,

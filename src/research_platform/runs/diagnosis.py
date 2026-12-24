@@ -184,6 +184,16 @@ def diagnose(inputs: DiagnosisInputs) -> RunDiagnosis:
                 detail=", ".join(sorted(names)),
             )
         )
+    searches = [c for c in inputs.tool_calls if c.tool_name == "discover_papers"]
+    if searches and not any(call.status == "succeeded" for call in searches):
+        findings.append(
+            Finding(
+                code="online_search_failed",
+                detail=", ".join(
+                    sorted({call.error_category or "unknown" for call in searches})
+                ),
+            )
+        )
     rejected = Counter(
         call.error_category or "unknown"
         for call in inputs.tool_calls
