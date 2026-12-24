@@ -55,7 +55,7 @@ def test_settings_use_safe_development_defaults(monkeypatch) -> None:
     assert settings.llm_writer_model == DEFAULT_LLM_WRITER_MODEL
     assert settings.llm_timeout_seconds == DEFAULT_LLM_TIMEOUT_SECONDS
     assert settings.llm_context_tokens == DEFAULT_LLM_CONTEXT_TOKENS
-    assert settings.llm_thinking == frozenset({CallKind.PLAN, CallKind.EVALUATE})
+    assert settings.llm_thinking == frozenset({CallKind.PLAN})
     assert settings.llm_seed == DEFAULT_LLM_SEED
     assert DEFAULT_DATABASE_URL not in repr(settings)
 

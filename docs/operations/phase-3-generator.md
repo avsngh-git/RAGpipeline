@@ -196,7 +196,7 @@ may use "both", "all", "best", "highest", "lowest", "worst", "largest" or "small
 if its quote does. Restart the API and worker to load it.
 
 Since ADR-0036, the 2B model selects source lines and the 4B model writes the claims, both without
-thinking. The defaults are `RESEARCH_PLATFORM_LLM_THINKING=plan,evaluate`, a 32,768-token context for
+thinking. The defaults are `RESEARCH_PLATFORM_LLM_THINKING=plan`, a 32,768-token context for
 the 2B and 8,192 for the 4B, a 1,200-second call timeout and a 1,800-second run budget. Each citation
 in a run view carries the source lines its claim rests on. Before running this version, apply
 migration 030 (`scripts/migrate.py`) to the serving database and import the 4B model.

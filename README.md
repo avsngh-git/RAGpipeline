@@ -115,7 +115,7 @@ Each choice has an Architecture Decision Record (ADR) in [`docs/adr/`](docs/adr/
 | Numbered index generations; each run pins one | Adding papers must not silently change a running or past run's corpus | [0023](docs/adr/0023-phase35-index-generations.md) |
 | Hybrid search with a reranker, chosen by held-out evaluation | Measured against lexical-only, dense-only and unreranked hybrid | [0017](docs/adr/0017-phase2-accepted-profile-v10.md) |
 | One bounded LangGraph agent, not a multi-agent cast | Fewer moving parts; budgets and stop conditions enforced in code | [0019](docs/adr/0019-phase3-research-run-execution.md) |
-| A 2B local model plans and selects; a 4B model writes | The 2B fits beside retrieval on a 4 GB GPU; the 4B writes better and borrows the GPU for one call | [0021](docs/adr/0021-phase3-qwen35-2b-gpu.md), [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
+| A 2B local model plans and selects; a 4B model judges the evidence and writes | The 2B fits beside retrieval on a 4 GB GPU; the 4B writes better and borrows the GPU for each call | [0021](docs/adr/0021-phase3-qwen35-2b-gpu.md), [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
 | Claims checked in code and shown with their source lines, not graded by an LLM judge | Explainable and testable; no local judge separated wrong claims from good ones | [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
 | Hashed API keys with scopes, per-key rate limits, run ownership | Enough security for a self-hosted service | [0027](docs/adr/0027-phase4-authentication-and-rate-limits.md) |
 | OpenTelemetry traces with content levels, plus PostgreSQL run records | Traces explain timing; run records decide what happened | [0026](docs/adr/0026-phase4-observability-and-run-records.md) |
@@ -128,7 +128,7 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 
 - **Small corpus.** 100 papers on retrieval and RAG. Results do not generalize beyond it.
 - **Answer quality.** The 2B model often declares evidence insufficient when reviewed evidence partly answers the question (57 of 131 synthesis calls in one review). Two prompt trials did not fix this.
-- **Planner.** The 2B planner rarely proposes useful searches on its own. Code therefore starts every `deep_research` run with whole-question searches. When the model then finds the evidence insufficient, code makes sure that OpenAlex is searched ([ADR-0035](docs/adr/0035-code-driven-paper-import.md)).
+- **Planner.** The 2B planner rarely proposes useful searches on its own. Code therefore starts every `deep_research` run with whole-question searches. When the model then finds the evidence insufficient, code makes sure that OpenAlex is searched ([ADR-0035](docs/adr/0035-code-driven-paper-import.md)). That verdict errs towards searching: in a test on 33 sets of evidence the 4B model caught 11 of 12 insufficient ones, but also flagged 7 of 12 sufficient ones.
 - **Automatic ingestion.** About half of the useful papers in one test had no licence that allows import. Tables flagged for manual review are left out of imported papers.
 - **Labels.** Relevance labels and judgments are assistant-reviewed, not independently human-verified.
 - **CPU mode.** The demo runs retrieval on CPU. Its latency is not benchmarked, and new research runs need a GPU.

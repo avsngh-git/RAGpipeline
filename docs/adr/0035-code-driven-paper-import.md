@@ -21,12 +21,12 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 
 ## Decision
 
-1. **When to search online.** A run searches the library first. The model then decides whether the
-   evidence is sufficient. If it is not, the run searches OpenAlex (`discover_papers`, up to 10 papers).
-   The model can call this tool itself. If it declares the evidence insufficient without calling it,
-   code adds the search, once per run: in two live runs the 2B model did exactly that, and the run went
-   on to the answer. The owner asked for the model to decide (2026-12-24); before, every run searched
-   online.
+1. **When to search online.** A run searches the library first. The 4B writer model, without thinking,
+   then decides whether the evidence is sufficient. If it is not, the run searches OpenAlex
+   (`discover_papers`, up to 10 papers). The model can call this tool itself. If it declares the
+   evidence insufficient without calling it, code adds the search, once per run: in two live runs the
+   2B model, which judged before, did exactly that, and the run went on to the answer. The owner asked
+   for the model to decide (2026-12-24); before, every run searched online.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
    similar papers that are not in the library, in one list with title and the first 600 characters of
    the abstract. It gives the numbers of up to five whose subject matches the question, or none. A
@@ -48,7 +48,7 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
 7. **Telling the reader.** If every online search of a run fails, the run page says that only the
    library was used (finding `online_search_failed`).
 
-The plan policy is `online-search-when-insufficient-v8`.
+The plan policy is `online-search-when-insufficient-v9`.
 
 ## How the choice was tested
 
@@ -84,6 +84,22 @@ test, so they are the fallback and not the replacement. That test dropped every 
 removed names such as ListT5. The app drops only terms without letters. This change is not tested.
 
 About half of the useful papers had no licence that allows import.
+
+## How the sufficiency verdict was tested
+
+33 sets of evidence, labelled before any model call (2026-12-24, one AI review, one run). The rule was
+set before the test: flag at least 80% of the insufficient sets and at most 40% of the sufficient ones.
+
+| Judge | Insufficient sets flagged | Partly sufficient sets flagged | Sufficient sets flagged | Median time |
+|---|---|---|---|---|
+| 2B with thinking (used before; first 26 sets) | 5 of 7 | 5 of 7 | 6 of 12 | 151 s |
+| 2B without thinking | 4 of 12 | 1 of 9 | 6 of 12 | 2 s |
+| **4B without thinking** | **11 of 12** | **8 of 9** | **7 of 12** | **14 s** |
+
+No judge passed: each flags too many sufficient sets. The 4B replaces the 2B because it misses far fewer
+gaps, which is what the online search is for, and takes a tenth of the time. The price is that more than
+half of the runs with sufficient evidence also search OpenAlex. The 4B can still choose none of the
+papers found.
 
 ## Consequences
 

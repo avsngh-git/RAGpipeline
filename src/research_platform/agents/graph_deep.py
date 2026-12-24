@@ -20,6 +20,7 @@ from research_platform.agents.actions import (
     SearchPapersAction,
     SufficiencyDecision,
 )
+from research_platform.agents.answering import generate_with_writer
 from research_platform.agents.evidence import pack_evidence
 from research_platform.agents.importing import (
     discover_by_keywords,
@@ -99,7 +100,7 @@ def default_actions(question: str, filters: ResearchFilters) -> tuple[Action, ..
     )
 
 
-PLAN_POLICY: Final = "online-search-when-insufficient-v8"
+PLAN_POLICY: Final = "online-search-when-insufficient-v9"
 _DISCOVERY_MIN_YEAR: Final = 2020
 
 
@@ -430,7 +431,7 @@ def build_deep_graph(
             max_tokens=budgets.max_synthesis_tokens // 2,
         )
         try:
-            result = await deps.llm.generate(
+            result = await generate_with_writer(
                 StructuredCall(
                     kind=CallKind.EVALUATE,
                     messages=evaluate_messages(
@@ -448,7 +449,9 @@ def build_deep_graph(
                     if CallKind.EVALUATE in deps.thinking
                     else 768,
                     max_repair_attempts=budgets.max_model_retries,
-                )
+                ),
+                deps.writer or deps.llm,
+                deps.writer_slot,
             )
         except LLMInvalidOutput:
             return {
