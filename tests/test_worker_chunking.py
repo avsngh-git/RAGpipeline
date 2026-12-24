@@ -17,7 +17,9 @@ _CORPUS = ChunkingConfig(480, 64, 6)
 
 
 class _Connection:
-    def __init__(self, recorded: Sequence[object], chunk_ids: Sequence[str]) -> None:
+    def __init__(
+        self, recorded: Sequence[object], chunk_ids: Sequence[str | None]
+    ) -> None:
         self._recorded = recorded
         self._chunk_ids = chunk_ids
 
@@ -31,7 +33,7 @@ class _Connection:
 
 
 def _configuration(
-    recorded: Sequence[object], chunk_ids: Sequence[str]
+    recorded: Sequence[object], chunk_ids: Sequence[str | None]
 ) -> Mapping[str, object]:
     class _Pool:
         @asynccontextmanager
@@ -50,7 +52,8 @@ def test_the_recorded_configuration_is_used() -> None:
 
 
 def test_a_demo_corpus_without_ingestion_jobs_is_recognised_by_its_chunks() -> None:
-    assert _configuration([], [_CORPUS.config_id]) == _CORPUS.to_dict()
+    # Table and figure chunks have no ID.
+    assert _configuration([], [_CORPUS.config_id, None]) == _CORPUS.to_dict()
 
 
 @pytest.mark.parametrize("ids", [[], ["sha256:other"], [_CORPUS.config_id, "sha256:b"]])

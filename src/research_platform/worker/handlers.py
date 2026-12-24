@@ -160,7 +160,7 @@ async def published_chunking_configuration(
 
     Child snapshots inherit their parent's chunks, so the configuration comes from
     the ingestion jobs of the first snapshot in the published snapshot's lineage. The
-    demo bundle carries no ingestion jobs; there the ID stored on every chunk must be
+    demo bundle carries no ingestion jobs; there the ID stored on the text chunks must be
     that of the project's own corpus configuration.
     """
     async with pool.acquire() as connection:
@@ -209,7 +209,8 @@ async def published_chunking_configuration(
                 snapshot_id,
             )
         )
-    if [row["id"] for row in recorded_ids] == [_CORPUS_CHUNKING.config_id]:
+    # Table and figure chunks carry no ID.
+    if [row["id"] for row in recorded_ids if row["id"]] == [_CORPUS_CHUNKING.config_id]:
         return _CORPUS_CHUNKING.to_dict()
     configurations = []
     for row in lineage:
