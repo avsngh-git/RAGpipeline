@@ -73,3 +73,20 @@ def test_run_logs_have_run_fields_and_no_text() -> None:
         )
 
     asyncio.run(exercise())
+
+
+def test_api_keys_in_addresses_are_not_logged() -> None:
+    record = logging.LogRecord(
+        "httpx",
+        logging.INFO,
+        __file__,
+        1,
+        'HTTP Request: %s %s "%s"',
+        ("GET", "https://content.openalex.org/works/W1.pdf?api_key=k3y&v=1", "200 OK"),
+        None,
+    )
+
+    message = json.loads(JsonFormatter().format(record))["message"]
+
+    assert "k3y" not in message
+    assert message.endswith('W1.pdf?api_key=[removed]&v=1 "200 OK"')

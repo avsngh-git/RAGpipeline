@@ -36,6 +36,7 @@ from research_platform.observability.tracing import (
     get_tracer,
     shutdown_tracing,
 )
+from research_platform.worker.child import ChildProcessHandler
 from research_platform.worker.queue import (
     IngestionQueue,
     IngestionRequest,
@@ -182,20 +183,25 @@ async def _process_request_traced(
             await handler_task
 
 
-def _make_handler(
-    name: str,
-    *,
-    pool: asyncpg.Pool | None = None,
-    settings: Settings | None = None,
-    stack: AsyncExitStack | None = None,
-) -> IngestionHandler:
+def _make_handler(name: str) -> IngestionHandler:
     if name == "noop":
         return _NoopHandler()
     if name == "online":
-        if pool is None or settings is None or stack is None:
-            raise ValueError("the online handler needs a pool, settings and a stack")
-        return _online_handler(pool, settings, stack)
+        return ChildProcessHandler(_ingest_online)
     raise ValueError(f"unsupported ingestion handler: {name}")
+
+
+async def _ingest_online(
+    request: IngestionRequest,
+) -> tuple[IngestionTerminalStatus, Mapping[str, object]]:
+    settings = Settings()
+    # The GPU lock, the append lock and the build lock each hold a session.
+    pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=8)
+    try:
+        async with AsyncExitStack() as stack:
+            return await _online_handler(pool, settings, stack).handle(request)
+    finally:
+        await pool.close()
 
 
 def _online_handler(
@@ -300,17 +306,15 @@ async def _run_main() -> None:
     if port > 0:
         prometheus_client.start_http_server(port, addr="127.0.0.1", registry=REGISTRY)
 
-    # The GPU lock, the append lock and the build lock each hold a session.
-    pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=8)
+    pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=2)
     try:
-        async with AsyncExitStack() as stack:
-            await run_worker(
-                IngestionQueue(pool),
-                _make_handler(handler_name, pool=pool, settings=settings, stack=stack),
-                worker_id=worker_id,
-                poll_seconds=poll_seconds,
-                stop=stop,
-            )
+        await run_worker(
+            IngestionQueue(pool),
+            _make_handler(handler_name),
+            worker_id=worker_id,
+            poll_seconds=poll_seconds,
+            stop=stop,
+        )
     finally:
         await pool.close()
 

@@ -2,6 +2,7 @@
 
 import json
 import logging
+import re
 import traceback
 from datetime import datetime, timezone
 from typing import Any
@@ -9,6 +10,9 @@ from typing import Any
 from opentelemetry import trace
 
 from .request_context import get_request_id, get_run_id
+
+# httpx logs the address of every request, and some hold the OpenAlex key.
+_API_KEY = re.compile(r"(api_key=)[^&\s\"']+")
 
 
 class JsonFormatter(logging.Formatter):
@@ -19,7 +23,7 @@ class JsonFormatter(logging.Formatter):
             "timestamp": datetime.now(timezone.utc).isoformat(),
             "level": record.levelname,
             "logger": record.name,
-            "message": record.getMessage(),
+            "message": _API_KEY.sub(r"\1[removed]", record.getMessage()),
         }
 
         request_id = get_request_id() or getattr(record, "request_id", None)
