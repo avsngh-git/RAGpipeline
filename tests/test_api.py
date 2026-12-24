@@ -214,3 +214,37 @@ def test_ready_reports_phase2_runtime_unavailable(monkeypatch) -> None:
             "phase2_search": "unavailable",
         },
     }
+
+
+def test_search_start_is_retried_only_while_models_cannot_load(monkeypatch) -> None:
+    from research_platform.api import app as app_module
+    from research_platform.config import Settings
+    from research_platform.ingestion.embeddings import EmbeddingModelError
+    from research_platform.search.application import SearchDependencyUnavailable
+
+    outcomes: list[object] = []
+
+    async def create(_settings: Settings) -> object:
+        outcome = outcomes.pop(0)
+        if isinstance(outcome, Exception):
+            raise outcome
+        return outcome
+
+    monkeypatch.setattr(
+        "research_platform.search.application.create_phase2_runtime", create
+    )
+    monkeypatch.setattr(app_module, "_SEARCH_START_WAIT_SECONDS", 0)
+    settings = Settings(environment="development")
+
+    outcomes[:] = [EmbeddingModelError("busy"), EmbeddingModelError("busy"), "runtime"]
+    assert asyncio.run(app_module._start_search_runtime(settings)) == "runtime"
+
+    outcomes[:] = [EmbeddingModelError("busy")] * 3 + ["never reached"]
+    with pytest.raises(EmbeddingModelError):
+        asyncio.run(app_module._start_search_runtime(settings))
+    assert outcomes == ["never reached"]
+
+    outcomes[:] = [SearchDependencyUnavailable("wrong snapshot"), "never reached"]
+    with pytest.raises(SearchDependencyUnavailable):
+        asyncio.run(app_module._start_search_runtime(settings))
+    assert outcomes == ["never reached"]

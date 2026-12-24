@@ -457,10 +457,10 @@ class _SentenceTransformerEmbedder:
                     },
                 )
                 model.max_seq_length = self._profile.maximum_input_tokens
-            except Exception:
+            except Exception as error:
                 raise EmbeddingModelError(
                     "pinned local embedding model could not be loaded"
-                ) from None
+                ) from error
             self._model = model
             self._tokenizer = model.tokenizer
             return model
