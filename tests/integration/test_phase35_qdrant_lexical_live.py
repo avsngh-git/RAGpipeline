@@ -1,4 +1,4 @@
-"""Qdrant lexical branches reproduce BM25S rankings on live services (P35-13)."""
+"""Qdrant lexical branches reproduce exact BM25 rankings on live services (P35-13)."""
 
 from __future__ import annotations
 
@@ -6,7 +6,9 @@ import asyncio
 import hashlib
 import math
 import os
+from collections import Counter
 from collections.abc import Awaitable, Callable, Sequence
+from dataclasses import dataclass
 from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
@@ -27,13 +29,10 @@ from research_platform.ingestion.sparse_build import SparseEncoder
 from research_platform.persistence.migrations import apply_migrations
 from research_platform.search.contracts import SearchFilters
 from research_platform.search.lexical import (
-    BM25_SCORING_SETTINGS,
-    EvidenceLexicalDocument,
-    LexicalRetriever,
+    BM25_B,
+    BM25_K1,
+    LexicalHit,
     LexicalSearchResult,
-    PaperLexicalDocument,
-    build_evidence_index,
-    build_paper_index,
 )
 from research_platform.search.lexical_analyzer import (
     ANALYZER_ID,
@@ -45,7 +44,13 @@ from research_platform.search.lexical_branches import (
     QdrantPaperLexicalBranch,
 )
 from research_platform.search.profile_manifest import load_frozen_profile
-from research_platform.search.sparse_lexical import VocabularyRepository, average_length
+from research_platform.search.sparse_lexical import (
+    VocabularyRepository,
+    average_length,
+    document_term_weights,
+    lucene_idf,
+    query_term_weights,
+)
 
 TEST_DATABASE_URL = os.environ.get("RESEARCH_PLATFORM_TEST_DATABASE_URL")
 TEST_QDRANT_URL = os.environ.get("RESEARCH_PLATFORM_TEST_QDRANT_URL")
@@ -59,7 +64,7 @@ pytestmark = [
 ]
 
 ROOT = Path(__file__).resolve().parents[2]
-PROFILE = load_frozen_profile(ROOT / "benchmarks/phase2/frozen-profile-v10.toml")
+PROFILE = load_frozen_profile(ROOT / "benchmarks/phase2/frozen-profile-v10-qdrant.toml")
 PAPERS = ("W1001", "W1002", "W1003", "W1004", "W1005", "W1006")
 YEARS = (2020, 2021, 2022, 2023, 2024, 2025)
 TITLES = (
@@ -121,6 +126,55 @@ QUERIES = (
 )
 
 
+@dataclass(frozen=True)
+class _Document:
+    stable_id: str
+    paper_id: str
+    text: str
+    year: int = 0
+    kind: str = "text"
+
+
+def _expected(
+    corpus: Sequence[_Document],
+    query: str,
+    *,
+    limit: int,
+    eligible: Callable[[_Document], bool] = lambda _document: True,
+    filters: SearchFilters = SearchFilters(),
+) -> LexicalSearchResult:
+    """Exact Lucene BM25 over the corpus, restricted to the eligible documents."""
+    tokenized = [tokenize_scientific_english(document.text) for document in corpus]
+    frequencies = Counter(term for tokens in tokenized for term in set(tokens))
+    query_weights = query_term_weights(tokenize_scientific_english(query))
+    average = average_length(tokenized)
+    scored = []
+    for document, tokens in zip(corpus, tokenized, strict=True):
+        weights = document_term_weights(
+            tokens, k1=BM25_K1, b=BM25_B, average_length=average
+        )
+        score = sum(
+            lucene_idf(frequencies[term], len(corpus)) * weight * query_weights[term]
+            for term, weight in weights.items()
+            if term in query_weights
+        )
+        if score > 0 and eligible(document):
+            scored.append((document, score))
+    # Scores are compared as float32 in Qdrant, so equal scores must tie here too.
+    scored.sort(key=lambda item: (-round(item[1], 6), item[0].stable_id))
+    return LexicalSearchResult(
+        hits=tuple(
+            LexicalHit(document.stable_id, document.paper_id, row, score)
+            for row, (document, score) in enumerate(scored[:limit])
+        ),
+        available_count=len(scored),
+        eligible_count=sum(eligible(document) for document in corpus),
+        limit=limit,
+        truncated=len(scored) > limit,
+        applied_filters=filters,
+    )
+
+
 def _evidence_id(text: str, index: int) -> str:
     return "sha256:" + hashlib.sha256(f"{index}:{text}".encode()).hexdigest()
 
@@ -146,8 +200,8 @@ def _settings(vocabulary_id: str) -> SparseLexicalSettings:
         analyzer=ANALYZER_ID,
         analyzer_revision=ANALYZER_REVISION,
         vocabulary_id=vocabulary_id,
-        k1=BM25_SCORING_SETTINGS.k1,
-        b=BM25_SCORING_SETTINGS.b,
+        k1=BM25_K1,
+        b=BM25_B,
         evidence_average_length=average_length(
             [tokenize_scientific_english(text) for text in GENERATION_1]
         ),
@@ -223,29 +277,19 @@ async def _collection(
     return collection
 
 
-def test_qdrant_scores_equal_bm25s_scores() -> None:
+def test_qdrant_scores_equal_exact_bm25() -> None:
     texts = [(text, 1) for text in GENERATION_1] + [(t, 2) for t in GENERATION_2]
     documents = [
-        EvidenceLexicalDocument(
-            evidence_id=_evidence_id(text, index),
+        _Document(
+            stable_id=_evidence_id(text, index),
             paper_id=PAPERS[index % len(PAPERS)],
-            document_id=uuid4(),
-            extraction_id=uuid4(),
-            source_artifact_sha256="0" * 64,
             text=text,
-            publication_year=YEARS[index % len(YEARS)],
-            evidence_kind="table" if text.startswith("Table") else "text",
-            document_version_kind="published",
+            year=YEARS[index % len(YEARS)],
+            kind="table" if text.startswith("Table") else "text",
         )
         for index, (text, _generation) in enumerate(texts)
     ]
-    bm25s = LexicalRetriever(
-        build_evidence_index(
-            tuple(documents[: len(GENERATION_1)]),
-            PROFILE,
-            snapshot_status="finalized",
-        )
-    )
+    first_generation = documents[: len(GENERATION_1)]
 
     async def exercise(
         vocabulary: VocabularyRepository,
@@ -257,17 +301,17 @@ def test_qdrant_scores_equal_bm25s_scores() -> None:
         points = [
             GenerationPoint(
                 point_id=passage_point_id(
-                    document.evidence_id, configuration.configuration_id
+                    document.stable_id, configuration.configuration_id
                 ),
                 dense=(1.0, 0.5),
                 sparse=sparse,
                 payload={
-                    "evidence_id": document.evidence_id,
+                    "evidence_id": document.stable_id,
                     "paper_id": document.paper_id,
                     "added_generation": generation,
-                    "publication_year": document.publication_year,
-                    "evidence_kind": document.evidence_kind,
-                    "document_version_kind": document.document_version_kind,
+                    "publication_year": document.year,
+                    "evidence_kind": document.kind,
+                    "document_version_kind": "published",
                     "lexical_terms": list(terms),
                 },
             )
@@ -284,15 +328,30 @@ def test_qdrant_scores_equal_bm25s_scores() -> None:
             generation=1,
             candidate_limit=50,
         )
-        for filters in (
-            SearchFilters(),
-            SearchFilters(year_from=2022, year_to=2024),
-            SearchFilters(paper_ids=("W1001", "W1004"), evidence_kinds=("text",)),
-        ):
+        cases: tuple[tuple[SearchFilters, Callable[[_Document], bool]], ...] = (
+            (SearchFilters(), lambda _document: True),
+            (
+                SearchFilters(year_from=2022, year_to=2024),
+                lambda document: 2022 <= document.year <= 2024,
+            ),
+            (
+                SearchFilters(paper_ids=("W1001", "W1004"), evidence_kinds=("text",)),
+                lambda document: (
+                    document.paper_id in {"W1001", "W1004"} and document.kind == "text"
+                ),
+            ),
+        )
+        for filters, eligible in cases:
             for query in QUERIES:
                 for limit in (3, 20):
                     _assert_same(
-                        bm25s.search_with_stats(query, limit=limit, filters=filters),
+                        _expected(
+                            first_generation,
+                            query,
+                            limit=limit,
+                            eligible=eligible,
+                            filters=filters,
+                        ),
                         await branch.search_with_stats(
                             query, limit=limit, filters=filters
                         ),
@@ -301,17 +360,11 @@ def test_qdrant_scores_equal_bm25s_scores() -> None:
     _with_services(exercise)
 
 
-def test_qdrant_paper_scores_equal_bm25s_scores() -> None:
-    bm25s = LexicalRetriever(
-        build_paper_index(
-            tuple(
-                PaperLexicalDocument(paper_id, title, None)
-                for paper_id, title in zip(PAPERS, TITLES, strict=True)
-            ),
-            PROFILE,
-            snapshot_status="finalized",
-        )
-    )
+def test_qdrant_paper_scores_equal_exact_bm25() -> None:
+    corpus = [
+        _Document(paper_id, paper_id, title)
+        for paper_id, title in zip(PAPERS, TITLES, strict=True)
+    ]
     metadata_only = ("W1007", "BM25 reranking survey without ingested evidence")
 
     async def exercise(
@@ -351,7 +404,14 @@ def test_qdrant_paper_scores_equal_bm25s_scores() -> None:
         for eligible in (set(PAPERS), {"W1001", "W1002", "W1004"}):
             for query in QUERIES:
                 _assert_same(
-                    bm25s.search_with_stats(query, eligible_ids=eligible, limit=20),
+                    _expected(
+                        corpus,
+                        query,
+                        limit=20,
+                        eligible=lambda document, ids=eligible: (  # type: ignore[misc]
+                            document.paper_id in ids
+                        ),
+                    ),
                     await branch.search_with_stats(
                         query, eligible_ids=eligible, limit=20
                     ),

@@ -30,7 +30,7 @@ docker compose up -d
 
 ## Migrations
 
-Migrations are plain SQL files in `migrations/` (001 to 028), applied in order by `research-migrate`, which records each applied version. They are forward-only, so **back up PostgreSQL before upgrading**. Qdrant is not migrated; it is derived and can be rebuilt.
+Migrations are plain SQL files in `migrations/` (001 to 030), applied in order by `research-migrate`, which records each applied version. They are forward-only, so **back up PostgreSQL before upgrading**. Qdrant is not migrated; it is derived and can be rebuilt.
 
 ## Backup and restore
 

@@ -96,12 +96,11 @@ The project uses Conda for its environment and an editable install of the packag
 ```bash
 conda env create --file environment.yaml
 conda activate sci_research_agent
-python -m pip install --no-deps --require-hashes -r requirements-bm25s.txt
 python -m pip install --no-deps --require-hashes -r requirements-langgraph.txt
 python -m pip install --no-build-isolation --no-deps -e .
 ```
 
-To reproduce CI exactly, build from the lock instead: `conda create --name sci_research_agent --file environment-linux-64.lock`, then the same three `pip` lines. The lock contains no PyTorch; tests that need models are skipped or use fakes.
+To reproduce CI exactly, build from the lock instead: `conda create --name sci_research_agent --file environment-linux-64.lock`, then the same two `pip` lines. The lock contains no PyTorch; tests that need models are skipped or use fakes.
 
 Run the checks:
 

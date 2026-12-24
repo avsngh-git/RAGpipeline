@@ -19,11 +19,13 @@ from research_platform.search.hybrid_search import (
     HybridSearchFailure,
 )
 from research_platform.search.lexical import (
-    SCIENTIFIC_BM25_IDENTITY,
     LexicalHit,
     LexicalSearchResult,
 )
-from research_platform.search.lexical_branches import LexicalBranchIdentity
+from research_platform.search.lexical_branches import (
+    QDRANT_SCIENTIFIC_BM25_IDENTITY,
+    LexicalBranchIdentity,
+)
 from research_platform.search.profiles import (
     CandidateLimits,
     DenseIndexIdentity,
@@ -44,7 +46,7 @@ def _profile() -> RetrievalProfile:
             snapshot_configuration_id=SNAPSHOT_CONFIG_ID,
             chunk_selection_id=CHUNK_SELECTION_ID,
         ),
-        lexical_index=SCIENTIFIC_BM25_IDENTITY,
+        lexical_index=QDRANT_SCIENTIFIC_BM25_IDENTITY,
         dense_index=DenseIndexIdentity(
             model="test-model",
             revision="revision-a",
@@ -86,7 +88,6 @@ class _LexicalBranch:
         self.profile = profile
         self.identity = LexicalBranchIdentity(
             role="evidence",
-            snapshot_status="finalized",
             profile_id=profile.profile_id,
             snapshot=profile.snapshot,
             candidate_limit=profile.candidate_limits.lexical_top_k,
@@ -124,7 +125,7 @@ class _DenseBranch:
         self.hits = hits
         self.available_count = available_count
         self.error: Exception | None = None
-        self.calls: list[tuple[RetrievalProfile, str, int, SearchFilters, bool]] = []
+        self.calls: list[tuple[RetrievalProfile, str, int, SearchFilters]] = []
 
     def _response(
         self,
@@ -132,9 +133,8 @@ class _DenseBranch:
         query: str,
         limit: int,
         filters: SearchFilters,
-        evaluation: bool,
     ) -> DenseSearchResponse:
-        self.calls.append((profile, query, limit, filters, evaluation))
+        self.calls.append((profile, query, limit, filters))
         if self.error is not None:
             raise self.error
         selected_hits = self.hits if filters == SearchFilters() else ()
@@ -162,17 +162,7 @@ class _DenseBranch:
         limit: int,
         filters: SearchFilters = SearchFilters(),
     ) -> DenseSearchResponse:
-        return self._response(profile, query, limit, filters, False)
-
-    async def evaluate_hybrid_component_query(
-        self,
-        profile: RetrievalProfile,
-        query: str,
-        *,
-        limit: int,
-        filters: SearchFilters = SearchFilters(),
-    ) -> DenseSearchResponse:
-        return self._response(profile, query, limit, filters, True)
+        return self._response(profile, query, limit, filters)
 
 
 def _service(
@@ -200,7 +190,7 @@ def test_hybrid_search_caps_each_branch_and_fused_union_with_exact_stats() -> No
     result = asyncio.run(service.search_query(profile, "query"))
 
     assert lexical.calls == [("query", 2, SearchFilters())]
-    assert dense.calls == [(profile, "query", 3, SearchFilters(), False)]
+    assert dense.calls == [(profile, "query", 3, SearchFilters())]
     assert [hit.evidence_id for hit in result.hits] == ["b", "a"]
     assert result.snapshot_id == SNAPSHOT_ID
     assert result.profile_id == profile.profile_id
@@ -259,7 +249,7 @@ def test_hybrid_search_applies_and_records_filters_in_both_branches() -> None:
     result = asyncio.run(service.search_query(profile, "query", filters=filters))
 
     assert lexical.calls == [("query", 2, filters)]
-    assert dense.calls == [(profile, "query", 3, filters, False)]
+    assert dense.calls == [(profile, "query", 3, filters)]
     assert result.applied_filters == filters
 
 
@@ -279,16 +269,7 @@ def test_hybrid_search_returns_empty_when_filters_have_no_eligible_evidence() ->
     assert result.fused_pool.available_count == 0
     assert result.applied_filters == filters
     assert lexical.calls == [("query", 2, filters)]
-    assert dense.calls == [(profile, "query", 3, filters, False)]
-
-
-def test_hybrid_evaluation_uses_the_explicit_evaluation_branch() -> None:
-    profile = _profile()
-    service, _lexical, dense = _service(profile)
-
-    asyncio.run(service.evaluate_query(profile, "query"))
-
-    assert dense.calls[0] == (profile, "query", 3, SearchFilters(), True)
+    assert dense.calls == [(profile, "query", 3, filters)]
 
 
 def test_hybrid_search_reports_lexical_failure_without_partial_results() -> None:

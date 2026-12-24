@@ -5,7 +5,6 @@ from __future__ import annotations
 import asyncio
 from collections.abc import Collection, Mapping
 from pathlib import Path
-from types import SimpleNamespace
 from typing import Any, cast
 from uuid import uuid4
 
@@ -22,7 +21,6 @@ from research_platform.ingestion.generation_index import (
 from research_platform.search.contracts import SearchFilters
 from research_platform.search.lexical import LexicalSearchResult
 from research_platform.search.lexical_branches import (
-    BM25SEvidenceBranch,
     QdrantEvidenceLexicalBranch,
     QdrantPaperLexicalBranch,
 )
@@ -110,28 +108,6 @@ def _search(
     branch, query="bm25", limit=3, filters=SearchFilters()
 ) -> LexicalSearchResult:
     return asyncio.run(branch.search_with_stats(query, limit=limit, filters=filters))
-
-
-def test_bm25s_adapter_returns_identical_results() -> None:
-    expected = LexicalSearchResult(
-        hits=(), available_count=0, eligible_count=4, limit=5, truncated=False
-    )
-    retriever = SimpleNamespace(
-        profile=PROFILE,
-        manifest=SimpleNamespace(
-            role="evidence",
-            profile_id=PROFILE.profile_id,
-            snapshot=PROFILE.snapshot,
-            snapshot_status="finalized",
-            candidate_limit=50,
-        ),
-        search_with_stats=lambda query, *, limit, filters: expected,
-    )
-    branch = BM25SEvidenceBranch(cast(Any, retriever))
-
-    assert asyncio.run(branch.search_with_stats("q", limit=5)) is expected
-    assert branch.identity.candidate_limit == 50
-    assert branch.profile is PROFILE
 
 
 def test_empty_eligibility_and_unknown_terms() -> None:

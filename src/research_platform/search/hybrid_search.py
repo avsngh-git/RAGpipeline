@@ -7,7 +7,6 @@ from time import perf_counter
 from typing import Literal, Protocol
 from uuid import UUID
 
-from research_platform.ingestion.indexing import ReadySnapshotIndex
 from research_platform.observability.tracing import (
     ATTR_SEARCH_CANDIDATES,
     SPAN_SEARCH_DENSE,
@@ -140,16 +139,6 @@ class DenseEvidenceBranch(Protocol):
         *,
         limit: int,
         filters: SearchFilters = SearchFilters(),
-        ready_index: ReadySnapshotIndex | None = None,
-    ) -> DenseSearchResponse: ...
-
-    async def evaluate_hybrid_component_query(
-        self,
-        profile: RetrievalProfile,
-        query: str,
-        *,
-        limit: int,
-        filters: SearchFilters = SearchFilters(),
     ) -> DenseSearchResponse: ...
 
 
@@ -170,38 +159,8 @@ class HybridEvidenceSearch:
         query: str,
         *,
         filters: SearchFilters = SearchFilters(),
-        ready_index: ReadySnapshotIndex | None = None,
     ) -> HybridEvidenceSearchResponse:
-        """Serve both branches, reusing a caller-held exact index lease if supplied."""
-        return await self._search_query(
-            profile,
-            query,
-            filters=filters,
-            evaluation=False,
-            ready_index=ready_index,
-        )
-
-    async def evaluate_query(
-        self,
-        profile: RetrievalProfile,
-        query: str,
-        *,
-        filters: SearchFilters = SearchFilters(),
-    ) -> HybridEvidenceSearchResponse:
-        """Evaluate one named snapshot, including a permitted draft snapshot."""
-        return await self._search_query(
-            profile, query, filters=filters, evaluation=True
-        )
-
-    async def _search_query(
-        self,
-        profile: RetrievalProfile,
-        query: str,
-        *,
-        filters: SearchFilters,
-        evaluation: bool,
-        ready_index: ReadySnapshotIndex | None = None,
-    ) -> HybridEvidenceSearchResponse:
+        """Search one published snapshot with both branches and fuse the results."""
         if not isinstance(profile, RetrievalProfile):
             raise ValueError("profile must be a RetrievalProfile")
         if not isinstance(query, str) or not query.strip():
@@ -237,8 +196,6 @@ class HybridEvidenceSearch:
             raise HybridProfileMismatch(
                 "lexical artifact does not match the requested evidence profile"
             )
-        if not evaluation and identity.snapshot_status != "finalized":
-            raise PermissionError("serving search requires a finalized lexical index")
 
         lexical_limit = profile.candidate_limits.lexical_top_k
         dense_limit = profile.candidate_limits.dense_top_k
@@ -278,23 +235,9 @@ class HybridEvidenceSearch:
         with get_tracer().start_as_current_span(SPAN_SEARCH_DENSE) as span:
             dense_started = perf_counter()
             try:
-                if not evaluation and ready_index is not None:
-                    dense_result = await self._dense.search_hybrid_component_query(
-                        profile,
-                        query,
-                        limit=dense_limit,
-                        filters=filters,
-                        ready_index=ready_index,
-                    )
-                else:
-                    dense_method = (
-                        self._dense.evaluate_hybrid_component_query
-                        if evaluation
-                        else self._dense.search_hybrid_component_query
-                    )
-                    dense_result = await dense_method(
-                        profile, query, limit=dense_limit, filters=filters
-                    )
+                dense_result = await self._dense.search_hybrid_component_query(
+                    profile, query, limit=dense_limit, filters=filters
+                )
                 _validate_dense_branch_response(
                     dense_result,
                     profile=profile,

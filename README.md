@@ -156,7 +156,6 @@ Create the Conda environment and install the package in editable mode ([environm
 ```bash
 conda env create --file environment.yaml
 conda activate sci_research_agent
-python -m pip install --no-deps --require-hashes -r requirements-bm25s.txt
 python -m pip install --no-deps --require-hashes -r requirements-langgraph.txt
 python -m pip install --no-build-isolation --no-deps -e .
 python -m playwright install --with-deps chromium

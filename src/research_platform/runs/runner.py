@@ -151,13 +151,8 @@ def load_serving_identity(path: Path | None = None) -> ServingIdentity:
 async def resolve_serving_identity(
     settings: Settings, pool: asyncpg.Pool, path: Path | None = None
 ) -> ServingIdentity:
-    """The serving identity; with Qdrant content, the published generation's snapshot."""
+    """The active profile and the snapshot of the published generation it serves."""
     profile = load_frozen_profile(resolve_frozen_profile_path(path))
-    if settings.content_source != "qdrant":
-        return ServingIdentity(
-            snapshot_id=profile.snapshot.snapshot_id,
-            retrieval_profile_id=profile.profile_id,
-        )
     raw = json.loads(settings.generation_configuration.read_text(encoding="utf-8"))
     configuration = GenerationIndexConfiguration.from_dict(raw)
     registry = GenerationRegistry(pool)

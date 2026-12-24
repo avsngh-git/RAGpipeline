@@ -41,5 +41,4 @@ dependencies:
   - langgraph-sdk>=0.4.17
   - langsmith>=0.18.2
   - pip:
-      - bm25s==0.3.11
       - huggingface_hub==1.33.0

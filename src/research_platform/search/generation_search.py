@@ -28,7 +28,6 @@ from research_platform.ingestion.indexing import (
     IndexInput,
     IndexMatch,
     IndexReconciliationRequired,
-    ReadySnapshotIndex,
     SnapshotAccessDenied,
     SnapshotIndexMismatch,
     SnapshotIndexNotReady,
@@ -234,22 +233,9 @@ class GenerationDenseSearch:
         *,
         limit: int,
         filters: SearchFilters = SearchFilters(),
-        ready_index: ReadySnapshotIndex | None = None,
     ) -> DenseSearchResponse:
         return await self._search(
             profile, query, limit=limit, filters=filters, hybrid_component=True
-        )
-
-    async def evaluate_hybrid_component_query(
-        self,
-        profile: RetrievalProfile,
-        query: str,
-        *,
-        limit: int,
-        filters: SearchFilters = SearchFilters(),
-    ) -> DenseSearchResponse:
-        raise SnapshotAccessDenied(
-            "generation search serves published generations only"
         )
 
     async def _search(

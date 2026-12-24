@@ -3,14 +3,13 @@
 from __future__ import annotations
 
 import asyncio
-import contextlib
 import json
 import logging
-from collections.abc import Callable, Mapping, Sequence
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass, replace
 from pathlib import Path
 from time import perf_counter
-from typing import Any, Literal, cast
+from typing import Any, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
@@ -18,7 +17,6 @@ import httpx
 
 from research_platform.config import Settings
 from research_platform.ingestion.embeddings import (
-    E5_SMALL_V2_MODEL,
     EmbeddingModelError,
     create_embedder_for_configuration,
     index_configuration_for_model,
@@ -38,12 +36,8 @@ from research_platform.ingestion.generation_registry import GenerationRegistry
 from research_platform.ingestion.identity import DocumentVersionKind
 from research_platform.ingestion.indexing import (
     IndexConfiguration,
-    IndexMatch,
     IndexRepository,
-    QdrantIndex,
-    SnapshotIndexNotReady,
 )
-from research_platform.ingestion.snapshot_selection import SnapshotSelection
 from research_platform.observability.metrics import (
     SEARCH_FALLBACKS,
     SEARCH_STAGE_LATENCY,
@@ -88,7 +82,6 @@ from research_platform.search.contracts import (
     SearchRequest,
     SearchResponse,
 )
-from research_platform.search.dense_search import SnapshotDenseSearch
 from research_platform.search.evidence_budgets import (
     apply_evidence_budgets_to_paper_support,
     select_evidence_results,
@@ -104,14 +97,9 @@ from research_platform.search.generation_search import (
 from research_platform.search.hybrid_search import (
     HybridEvidenceSearch,
 )
-from research_platform.search.lexical import LexicalRetriever
-from research_platform.search.lexical_artifacts import load_lexical_index
 from research_platform.search.lexical_branches import (
     QDRANT_SCIENTIFIC_BM25_IDENTITY,
-    AsyncLexicalEvidenceBranch,
     AsyncLexicalPaperBranch,
-    BM25SEvidenceBranch,
-    BM25SPaperBranch,
     QdrantLexicalBranches,
 )
 from research_platform.search.paper_fusion import fuse_paper_candidates
@@ -219,37 +207,26 @@ class Phase2SearchExecutor:
         self,
         *,
         pool: asyncpg.Pool,
-        index_configuration: IndexConfiguration,
         repository: IndexRepository,
         eligibility_reader: SnapshotEligibilityReader,
         profiles_by_id: Mapping[str, RetrievalProfile],
         modes_by_profile_id: Mapping[str, RetrievalMode],
-        lexical_evidence: Mapping[str, AsyncLexicalEvidenceBranch],
-        lexical_papers: Mapping[str, AsyncLexicalPaperBranch],
         hybrid_profile: RetrievalProfile,
-        hybrid_search: HybridEvidenceSearch,
-        dense_search: SnapshotDenseSearch | GenerationDenseSearch,
+        lexical: QdrantLexicalBranches,
+        dense: GenerationDenseSearch,
         reranker: CrossEncoderReranker,
         evidence_repository: EvidenceRepository,
-        qdrant_lexical: QdrantLexicalBranches | None = None,
     ) -> None:
         self._pool = pool
-        self._configuration = index_configuration
         self._repository = repository
         self._eligibility = eligibility_reader
         self._profiles = dict(profiles_by_id)
         self._modes = dict(modes_by_profile_id)
-        self._lexical_evidence = dict(lexical_evidence)
-        self._lexical_papers = dict(lexical_papers)
         self._hybrid_profile = hybrid_profile
-        self._hybrid = hybrid_search
-        self._dense = dense_search
+        self._lexical = lexical
+        self._dense = dense
         self._reranker = reranker
         self._evidence_repository = evidence_repository
-        self._qdrant_lexical = qdrant_lexical
-        self._generation_search = (
-            dense_search if isinstance(dense_search, GenerationDenseSearch) else None
-        )
 
     async def execute(
         self, request: SearchRequest, *, request_id: str
@@ -456,52 +433,13 @@ class Phase2SearchExecutor:
             )
         if not exists:
             raise SnapshotNotFound("snapshot does not exist")
-        if self._generation_search is None or not (
-            await self._generation_search.is_published(request.snapshot_id)
-        ):
+        if not await self._dense.is_published(request.snapshot_id):
             raise IncompatibleRetrievalProfile(
                 "retrieval profile is bound to a different snapshot"
-            )
-        if request.mode is not RetrievalMode.DENSE and self._qdrant_lexical is None:
-            raise SearchDependencyUnavailable(
-                "lexical index is not available for this generation"
             )
         return profile.with_snapshot(
             await self._repository.snapshot_selection_for(request.snapshot_id)
         )
-
-    async def _evidence_branch(
-        self, profile: RetrievalProfile
-    ) -> AsyncLexicalEvidenceBranch | None:
-        """The serving branch, or a Qdrant branch for another published generation."""
-        branch = self._lexical_evidence.get(profile.profile_id)
-        if branch is None and self._qdrant_lexical is not None:
-            if profile.lexical_index is not None:
-                return await self._qdrant_lexical.evidence(profile)
-        return branch
-
-    async def _paper_branch(
-        self, profile: RetrievalProfile
-    ) -> AsyncLexicalPaperBranch | None:
-        branch = self._lexical_papers.get(profile.profile_id)
-        if branch is None and self._qdrant_lexical is not None:
-            if profile.lexical_index is not None:
-                return await self._qdrant_lexical.paper(profile)
-        return branch
-
-    async def _hybrid_for(
-        self, snapshot: SnapshotSelection
-    ) -> tuple[RetrievalProfile, HybridEvidenceSearch]:
-        """The hybrid profile and search bound to the request's generation."""
-        if snapshot == self._hybrid_profile.snapshot:
-            return self._hybrid_profile, self._hybrid
-        profile = self._hybrid_profile.with_snapshot(snapshot)
-        branch = await self._evidence_branch(profile)
-        if branch is None:
-            raise SearchDependencyUnavailable(
-                "lexical index is not available for this generation"
-            )
-        return profile, HybridEvidenceSearch(branch, self._dense)
 
     async def _evidence_candidates(
         self, profile: RetrievalProfile, request: SearchRequest
@@ -514,11 +452,11 @@ class Phase2SearchExecutor:
     ]:
         mode = request.mode
         if mode is RetrievalMode.LEXICAL:
-            retriever = await self._evidence_branch(profile)
-            if retriever is None or profile.candidate_limits.lexical_top_k is None:
+            if profile.candidate_limits.lexical_top_k is None:
                 raise SearchDependencyUnavailable(
                     "lexical evidence profile is unavailable"
                 )
+            retriever = await self._lexical.evidence(profile)
             lexical_started = perf_counter()
             with get_tracer().start_as_current_span(SPAN_SEARCH_LEXICAL):
                 result = await retriever.search_with_stats(
@@ -609,47 +547,38 @@ class Phase2SearchExecutor:
 
         if mode not in {RetrievalMode.HYBRID, RetrievalMode.RERANKED}:
             raise IncompatibleRetrievalProfile("unsupported retrieval mode")
-        hybrid_profile, hybrid_search = await self._hybrid_for(profile.snapshot)
-        lease = (
-            contextlib.nullcontext(None)
-            if self._generation_search is not None
-            else self._repository.serving_index(
-                hybrid_profile.snapshot, self._configuration
-            )
+        hybrid_profile = self._hybrid_profile.with_snapshot(profile.snapshot)
+        hybrid_search = HybridEvidenceSearch(
+            await self._lexical.evidence(hybrid_profile), self._dense
         )
-        async with lease as ready_index:
-            try:
-                hybrid = await hybrid_search.search_query(
-                    hybrid_profile,
-                    request.query,
-                    filters=request.filters,
-                    ready_index=ready_index,
-                )
-            except Exception as error:
-                from research_platform.search.hybrid_search import HybridSearchFailure
-
-                if isinstance(error, HybridSearchFailure):
-                    logger.error(
-                        "retrieval_component_failed",
-                        extra={
-                            "snapshot_id": str(request.snapshot_id),
-                            "retrieval_profile_id": hybrid_profile.profile_id,
-                            "failure_stage": error.details.stage,
-                            "failure_type": error.details.error_type,
-                        },
-                    )
-                    raise RetrievalExecutionFailure(
-                        "a required hybrid stage failed"
-                    ) from None
-                raise
-            ranked_fused = tuple(
-                (hit.evidence_id, hit.score, hit.component_scores)
-                for hit in hybrid.hits
+        try:
+            hybrid = await hybrid_search.search_query(
+                hybrid_profile,
+                request.query,
+                filters=request.filters,
             )
-            with get_tracer().start_as_current_span(SPAN_SEARCH_HYDRATE):
-                candidates, source_units = await self._hydrate(
-                    hybrid_profile, ranked_fused
+        except Exception as error:
+            from research_platform.search.hybrid_search import HybridSearchFailure
+
+            if isinstance(error, HybridSearchFailure):
+                logger.error(
+                    "retrieval_component_failed",
+                    extra={
+                        "snapshot_id": str(request.snapshot_id),
+                        "retrieval_profile_id": hybrid_profile.profile_id,
+                        "failure_stage": error.details.stage,
+                        "failure_type": error.details.error_type,
+                    },
                 )
+                raise RetrievalExecutionFailure(
+                    "a required hybrid stage failed"
+                ) from None
+            raise
+        ranked_fused = tuple(
+            (hit.evidence_id, hit.score, hit.component_scores) for hit in hybrid.hits
+        )
+        with get_tracer().start_as_current_span(SPAN_SEARCH_HYDRATE):
+            candidates, source_units = await self._hydrate(hybrid_profile, ranked_fused)
         counts: dict[str, int | float | str] = {
             "lexical": hybrid.lexical_pool.available_count,
             "dense": hybrid.dense_pool.available_count,
@@ -710,19 +639,10 @@ class Phase2SearchExecutor:
         profile: RetrievalProfile,
         ranked: Sequence[tuple[str, float, ComponentScores]],
     ) -> tuple[tuple[EvidenceHit, ...], dict[str, EvidenceUnit]]:
-        matches = tuple(
-            IndexMatch(evidence_id=identity, score=score, payload={})
-            for identity, score, _scores in ranked
+        hydrated = await self._dense.read_evidence(
+            profile.snapshot.snapshot_id,
+            [identity for identity, _score, _scores in ranked],
         )
-        if self._generation_search is not None:
-            hydrated = await self._generation_search.read_evidence(
-                profile.snapshot.snapshot_id,
-                [identity for identity, _score, _scores in ranked],
-            )
-        else:
-            hydrated = await self._repository.hydrate_snapshot_matches(
-                profile.snapshot, self._configuration, matches
-            )
         if tuple(item.evidence_id for item in hydrated) != tuple(
             identity for identity, _score, _scores in ranked
         ):
@@ -800,7 +720,11 @@ class Phase2SearchExecutor:
                 evidence_hits, selection_rules=profile.selection_rules
             )
         )
-        paper_retriever = await self._paper_branch(profile)
+        paper_retriever: AsyncLexicalPaperBranch | None = (
+            await self._lexical.paper(profile)
+            if profile.lexical_index is not None
+            else None
+        )
         metadata_hits: tuple[PaperMetadataHit, ...] = ()
         metadata_truncated = False
         if paper_retriever is not None:
@@ -887,13 +811,12 @@ async def _warm_phase2_embedder(
 
 @dataclass(frozen=True)
 class _ServingProfiles:
-    """Profiles, dense configuration and lexical source derived from one freeze."""
+    """The four search modes' profiles and the dense configuration of one freeze."""
 
     frozen: RetrievalProfile
     bm25: RetrievalProfile
     hybrid: RetrievalProfile
     dense: RetrievalProfile
-    lexical_source: RetrievalProfile
     configuration: IndexConfiguration
 
 
@@ -902,55 +825,34 @@ def _resolve_serving_profiles(frozen_profile_path: Path | None) -> _ServingProfi
     frozen_profile_path = resolve_frozen_profile_path(frozen_profile_path)
     manifest_dir = frozen_profile_path.parent
     frozen = load_frozen_profile(frozen_profile_path)
-    legacy_hybrid = load_retrieval_profile_manifest(
-        manifest_dir / "hybrid-e5-profile-v1.toml"
-    )
-    bm25_profile = load_retrieval_profile_manifest(
-        manifest_dir / "bm25-profile-v1.toml"
-    )
     dense_identity = frozen.dense_index
     if dense_identity is None or frozen.lexical_index is None:
         raise SearchDependencyUnavailable("frozen serving profile is not hybrid")
-    is_e5 = dense_identity.model == E5_SMALL_V2_MODEL
-    if is_e5:
-        hybrid_profile = legacy_hybrid
-        configuration = _load_phase2_dense_configuration(manifest_dir)
-        expected_names = ("bm25_lexical", "dense_e5", "hybrid_e5")
-        frozen_name = "reranked_minilm_hybrid"
-    else:
-        if frozen.lexical_index == QDRANT_SCIENTIFIC_BM25_IDENTITY:
-            # Qdrant serves lexical search; only the lexical identity changes.
-            bm25_profile = replace(bm25_profile, lexical_index=frozen.lexical_index)
-        elif frozen.lexical_index != legacy_hybrid.lexical_index:
-            raise SearchDependencyUnavailable(
-                "frozen lexical index differs from the reusable BM25 artifacts"
-            )
-        if (
-            frozen.candidate_limits.lexical_top_k
-            != legacy_hybrid.candidate_limits.lexical_top_k
-        ):
-            raise SearchDependencyUnavailable(
-                "frozen lexical index differs from the reusable BM25 artifacts"
-            )
-        hybrid_profile = replace(
-            frozen,
-            reranker=None,
-            candidate_limits=replace(frozen.candidate_limits, rerank_top_k=None),
+    if frozen.lexical_index != QDRANT_SCIENTIFIC_BM25_IDENTITY:
+        raise SearchDependencyUnavailable(
+            "the profile needs a lexical index that Qdrant does not serve"
         )
-        try:
-            configuration = index_configuration_for_model(
-                model=dense_identity.model,
-                revision=dense_identity.revision,
-                preprocessing_revision=dense_identity.preprocessing_revision,
-                dimensions=dense_identity.dimensions,
-                maximum_input_tokens=dense_identity.maximum_input_tokens,
-            )
-        except ValueError:
-            raise SearchDependencyUnavailable(
-                "frozen dense model has no pinned local adapter"
-            ) from None
-        expected_names = ("bm25_lexical", "dense_gte", "hybrid_gte")
-        frozen_name = "reranked_gte_ettin_hybrid"
+    bm25_profile = replace(
+        load_retrieval_profile_manifest(manifest_dir / "bm25-profile-v1.toml"),
+        lexical_index=frozen.lexical_index,
+    )
+    hybrid_profile = replace(
+        frozen,
+        reranker=None,
+        candidate_limits=replace(frozen.candidate_limits, rerank_top_k=None),
+    )
+    try:
+        configuration = index_configuration_for_model(
+            model=dense_identity.model,
+            revision=dense_identity.revision,
+            preprocessing_revision=dense_identity.preprocessing_revision,
+            dimensions=dense_identity.dimensions,
+            maximum_input_tokens=dense_identity.maximum_input_tokens,
+        )
+    except ValueError:
+        raise SearchDependencyUnavailable(
+            "frozen dense model has no pinned local adapter"
+        ) from None
     dense_profile = replace(
         hybrid_profile,
         lexical_index=None,
@@ -962,28 +864,18 @@ def _resolve_serving_profiles(frozen_profile_path: Path | None) -> _ServingProfi
             rerank_top_k=None,
         ),
     )
-    expected_ids = dict(
-        zip(
-            expected_names,
-            (
-                bm25_profile.profile_id,
-                dense_profile.profile_id,
-                hybrid_profile.profile_id,
-            ),
-            strict=True,
-        )
-    )
-    expected_ids[frozen_name] = frozen.profile_id
+    expected_ids = {
+        "bm25_lexical": bm25_profile.profile_id,
+        "dense_gte": dense_profile.profile_id,
+        "hybrid_gte": hybrid_profile.profile_id,
+        "reranked_gte_ettin_hybrid": frozen.profile_id,
+    }
     comparison_ids = _comparison_profiles(frozen_profile_path)
     if any(comparison_ids.get(name) != value for name, value in expected_ids.items()):
         raise SearchDependencyUnavailable(
             "frozen retrieval profile identities disagree"
         )
-    if (
-        frozen.snapshot != hybrid_profile.snapshot
-        or frozen.snapshot != bm25_profile.snapshot
-        or frozen.snapshot != legacy_hybrid.snapshot
-    ):
+    if frozen.snapshot != bm25_profile.snapshot:
         raise SearchDependencyUnavailable("serving profiles target different snapshots")
     if configuration.configuration_id != dense_identity.index_configuration_id:
         raise SearchDependencyUnavailable(
@@ -994,42 +886,7 @@ def _resolve_serving_profiles(frozen_profile_path: Path | None) -> _ServingProfi
         bm25_profile,
         hybrid_profile,
         dense_profile,
-        legacy_hybrid,
         configuration,
-    )
-
-
-def _bind_lexical_to_profile(index: Any, profile: RetrievalProfile) -> Any:
-    """Rebind a dense-independent BM25 artifact to the serving profile identity."""
-    return replace(
-        index,
-        profile=profile,
-        manifest=replace(index.manifest, profile_id=profile.profile_id),
-    )
-
-
-def _build_lexical_retrievers(
-    serving: _ServingProfiles,
-    load: Callable[[RetrievalProfile, Literal["evidence", "paper"]], Any],
-) -> tuple[dict[str, LexicalRetriever], dict[str, LexicalRetriever]]:
-    """Map serving profile ids to retrievers, reusing the legacy BM25 artifacts."""
-    hybrid, frozen, bm25 = serving.hybrid, serving.frozen, serving.bm25
-    evidence = load(serving.lexical_source, "evidence")
-    paper = load(serving.lexical_source, "paper")
-    if hybrid is not serving.lexical_source:
-        # Hybrid checks the retriever profile and manifest id against the request.
-        evidence = _bind_lexical_to_profile(evidence, hybrid)
-        paper = _bind_lexical_to_profile(paper, hybrid)
-    return (
-        {
-            bm25.profile_id: LexicalRetriever(load(bm25, "evidence")),
-            hybrid.profile_id: LexicalRetriever(evidence),
-        },
-        {
-            bm25.profile_id: LexicalRetriever(load(bm25, "paper")),
-            hybrid.profile_id: LexicalRetriever(paper),
-            frozen.profile_id: LexicalRetriever(paper),
-        },
     )
 
 
@@ -1043,12 +900,8 @@ async def create_phase2_runtime(
     bm25_profile = serving.bm25
     dense_profile = serving.dense
     configuration = serving.configuration
-    generation_configuration = (
-        _load_generation_configuration(settings)
-        if settings.content_source == "qdrant"
-        else None
-    )
-    _require_lexical_engine(settings, frozen, generation_configuration)
+    generation_configuration = _load_generation_configuration(settings)
+    assert generation_configuration.lexical is not None  # checked on load
 
     pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=10)
     if pool is None:
@@ -1078,77 +931,32 @@ async def create_phase2_runtime(
         embedder = create_embedder_for_configuration(
             configuration, device=cast(Any, settings.model_device)
         )
-        dense: SnapshotDenseSearch | GenerationDenseSearch
-        qdrant_lexical: QdrantLexicalBranches | None = None
-        lexical_evidence: dict[str, AsyncLexicalEvidenceBranch]
-        lexical_papers: dict[str, AsyncLexicalPaperBranch]
-        if generation_configuration is not None:
-            dense = await _generation_dense_search(
-                generation_configuration,
-                pool,
-                http,
-                embedder,
-                frozen.snapshot.snapshot_id,
-                allow_other_generation=settings.lexical_engine == "qdrant",
+        registry = GenerationRegistry(pool)
+        passages = GenerationQdrantCollection(
+            generation_configuration, "passages", http
+        )
+        dense = GenerationDenseSearch(
+            passages=passages,
+            reader=QdrantContentReader(
+                passages, PassageAuthorizer(pool), generation_configuration
+            ),
+            registry=registry,
+            configuration=generation_configuration,
+            query_embedder=embedder,
+        )
+        if not await dense.is_published(frozen.snapshot.snapshot_id):
+            # Another published generation, e.g. one with imported papers, may be
+            # served instead; requests bind the profiles to its snapshot.
+            await _require_published_generation(
+                settings, registry, generation_configuration
             )
-        else:
-            dense = SnapshotDenseSearch(
-                repository,
-                QdrantIndex(configuration, http),
-                query_embedder=embedder,
-                evidence_hydrator=repository,
-            )
-        branch_bm25, branch_hybrid, branch_frozen = bm25_profile, hybrid_profile, frozen
-        if settings.lexical_engine == "qdrant":
-            assert isinstance(dense, GenerationDenseSearch)
-            assert generation_configuration is not None
-            assert generation_configuration.lexical is not None
-            if not await dense.is_published(frozen.snapshot.snapshot_id):
-                # Serve the configured collection's published generation, e.g. a
-                # leave-out corpus; requests bind profiles to it per generation.
-                served = await _published_snapshot(
-                    settings, pool, generation_configuration
-                )
-                selection = await repository.snapshot_selection_for(served)
-                branch_bm25 = bm25_profile.with_snapshot(selection)
-                branch_hybrid = hybrid_profile.with_snapshot(selection)
-                branch_frozen = frozen.with_snapshot(selection)
-            qdrant_lexical = QdrantLexicalBranches(
-                passages=GenerationQdrantCollection(
-                    generation_configuration, "passages", http
-                ),
-                papers=GenerationQdrantCollection(
-                    generation_configuration, "papers", http
-                ),
-                vocabulary=VocabularyRepository(pool),
-                settings=generation_configuration.lexical,
-                generation_for=dense.generation_for,
-            )
-            lexical_evidence = {
-                profile.profile_id: await qdrant_lexical.evidence(profile)
-                for profile in (branch_bm25, branch_hybrid)
-            }
-            lexical_papers = {
-                profile.profile_id: await qdrant_lexical.paper(profile)
-                for profile in (branch_bm25, branch_hybrid, branch_frozen)
-            }
-        else:
-            root = settings.lexical_index_root
-            evidence_retrievers, paper_retrievers = _build_lexical_retrievers(
-                serving,
-                lambda profile, role: _load_lexical_artifact(
-                    root, profile, role, mmap=True
-                ),
-            )
-            lexical_evidence = {
-                profile_id: BM25SEvidenceBranch(retriever)
-                for profile_id, retriever in evidence_retrievers.items()
-            }
-            lexical_papers = {
-                profile_id: BM25SPaperBranch(retriever)
-                for profile_id, retriever in paper_retrievers.items()
-            }
-        hybrid = HybridEvidenceSearch(lexical_evidence[branch_hybrid.profile_id], dense)
+        lexical = QdrantLexicalBranches(
+            passages=passages,
+            papers=GenerationQdrantCollection(generation_configuration, "papers", http),
+            vocabulary=VocabularyRepository(pool),
+            settings=generation_configuration.lexical,
+            generation_for=dense.generation_for,
+        )
         reranker_identity = frozen.reranker
         if reranker_identity is None:
             raise SearchDependencyUnavailable("frozen serving profile has no reranker")
@@ -1183,7 +991,6 @@ async def create_phase2_runtime(
             )
         executor = Phase2SearchExecutor(
             pool=pool,
-            index_configuration=configuration,
             repository=repository,
             eligibility_reader=SnapshotEligibilityReader(pool),
             profiles_by_id={
@@ -1198,14 +1005,11 @@ async def create_phase2_runtime(
                 hybrid_profile.profile_id: RetrievalMode.HYBRID,
                 frozen.profile_id: RetrievalMode.RERANKED,
             },
-            lexical_evidence=lexical_evidence,
-            lexical_papers=lexical_papers,
-            hybrid_profile=branch_hybrid,
-            hybrid_search=hybrid,
-            dense_search=dense,
+            hybrid_profile=hybrid_profile,
+            lexical=lexical,
+            dense=dense,
             reranker=reranker,
             evidence_repository=EvidenceRepository(pool),
-            qdrant_lexical=qdrant_lexical,
         )
         from research_platform.api.routes import Phase2APIServices
         from research_platform.search.paper_graph import CitationGraphReader
@@ -1239,130 +1043,28 @@ async def create_phase2_runtime(
 def _load_generation_configuration(settings: Settings) -> GenerationIndexConfiguration:
     try:
         raw = json.loads(settings.generation_configuration.read_text(encoding="utf-8"))
-        return GenerationIndexConfiguration.from_dict(raw)
+        configuration = GenerationIndexConfiguration.from_dict(raw)
     except (OSError, json.JSONDecodeError, TypeError, ValueError):
         raise SearchDependencyUnavailable(
             "generation index configuration is unavailable or invalid"
         ) from None
+    if configuration.lexical is None:
+        raise SearchDependencyUnavailable(
+            "search needs a generation index configuration with lexical settings"
+        )
+    return configuration
 
 
-def _require_lexical_engine(
+async def _require_published_generation(
     settings: Settings,
-    profile: RetrievalProfile,
-    configuration: GenerationIndexConfiguration | None,
+    registry: GenerationRegistry,
+    configuration: GenerationIndexConfiguration,
 ) -> None:
-    """The lexical engine, content source, generation index and profile must agree."""
-    qdrant_profile = profile.lexical_index == QDRANT_SCIENTIFIC_BM25_IDENTITY
-    if settings.lexical_engine == "bm25s":
-        if qdrant_profile:
-            raise SearchDependencyUnavailable(
-                "the profile needs RESEARCH_PLATFORM_LEXICAL_ENGINE=qdrant"
-            )
-        return
-    if settings.content_source != "qdrant":
-        raise SearchDependencyUnavailable(
-            "Qdrant lexical search needs RESEARCH_PLATFORM_CONTENT_SOURCE=qdrant"
-        )
-    if configuration is None or configuration.lexical is None:
-        raise SearchDependencyUnavailable(
-            "Qdrant lexical search needs a generation configuration with lexical "
-            "settings"
-        )
-    if not qdrant_profile:
-        raise SearchDependencyUnavailable(
-            "Qdrant lexical search needs a profile with the Qdrant lexical identity"
-        )
-
-
-async def _generation_dense_search(
-    configuration: GenerationIndexConfiguration,
-    pool: asyncpg.Pool,
-    http: httpx.AsyncClient,
-    embedder: Any,
-    snapshot_id: UUID,
-    *,
-    allow_other_generation: bool = False,
-) -> GenerationDenseSearch:
-    """Dense search and content over the configured collection's generations."""
-    registry = GenerationRegistry(pool)
-    passages = GenerationQdrantCollection(configuration, "passages", http)
-    search = GenerationDenseSearch(
-        passages=passages,
-        reader=QdrantContentReader(passages, PassageAuthorizer(pool), configuration),
-        registry=registry,
-        configuration=configuration,
-        query_embedder=embedder,
-    )
-    if not allow_other_generation:
-        try:
-            await search.generation_for(snapshot_id)
-        except SnapshotIndexNotReady:
-            raise SearchDependencyUnavailable(
-                "the serving snapshot has no published generation"
-            ) from None
-    return search
-
-
-async def _published_snapshot(
-    settings: Settings,
-    pool: asyncpg.Pool,
-    configuration: GenerationIndexConfiguration,
-) -> UUID:
-    """The snapshot of the configured collection's published generation."""
-    registry = GenerationRegistry(pool)
     collection_id = await registry.ensure_collection(settings.generation_collection)
-    published = await registry.published(collection_id, configuration.configuration_id)
-    if published is None:
+    if await registry.published(collection_id, configuration.configuration_id) is None:
         raise SearchDependencyUnavailable(
             "the generation collection has no published generation"
         )
-    return published.snapshot_id
-
-
-def _load_lexical_artifact(
-    root: Path,
-    profile: RetrievalProfile,
-    role: Literal["evidence", "paper"],
-    *,
-    mmap: bool,
-) -> Any:
-    artifact_root = Path(root) / profile.profile_id.removeprefix("sha256:") / role
-    if artifact_root.is_symlink() or not artifact_root.is_dir():
-        raise SearchDependencyUnavailable(f"{role} lexical artifact is not built")
-    valid: list[Any] = []
-    for path in sorted(artifact_root.iterdir()):
-        if path.name.startswith(".") or not path.is_dir():
-            continue
-        try:
-            valid.append(
-                load_lexical_index(
-                    path,
-                    expected_profile=profile,
-                    expected_role=role,
-                    mmap=mmap,
-                )
-            )
-        except (OSError, ValueError, PermissionError):
-            continue
-    if len(valid) != 1:
-        raise SearchDependencyUnavailable(
-            f"{role} lexical artifact is missing, invalid or ambiguous"
-        )
-    return valid[0]
-
-
-def _load_phase2_dense_configuration(manifest_dir: Path) -> IndexConfiguration:
-    """Load the isolated, filter-ready dense index bound by Phase 2 profiles."""
-    configuration_path = manifest_dir / "e5-small-v2-filtered-index-v1.json"
-    try:
-        raw = json.loads(configuration_path.read_text(encoding="utf-8"))
-        if not isinstance(raw, dict):
-            raise ValueError("dense index configuration must be an object")
-        return IndexConfiguration.from_dict(raw)
-    except (OSError, json.JSONDecodeError, TypeError, ValueError):
-        raise SearchDependencyUnavailable(
-            "frozen dense index configuration is unavailable or invalid"
-        ) from None
 
 
 def _comparison_profiles(path: Path) -> dict[str, str]:

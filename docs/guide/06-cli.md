@@ -51,7 +51,7 @@ The corpus toolkit. [Corpus and ingestion](08-corpus-and-ingestion.md) explains 
 | `citations` | `enrich` | Fetch bounded metadata for unresolved cited works |
 | `jobs` | `start`, `resume`, `retry`, `status` | Run extraction and chunking for a draft snapshot, with checkpoints and targeted retries |
 | `snapshots` | `create`, `add`, `add-membership`, `remove`, `inspect`, `evidence`, `review-table`, `apply-corrections`, `validate`, `finalize` | Assemble, review, validate and freeze snapshots |
-| `index` | `rebuild`, `inspect`, `query`, `lexical-build`, `lexical-query` | Snapshot-scoped Qdrant collections and BM25S indexes (Phase 1–2 tooling) |
+| `index` | `rebuild`, `inspect`, `query` | Snapshot-scoped Qdrant collections, which a snapshot needs before it can be finalized. Search does not read them |
 | `generations` | `build`, `sync-papers`, `verify`, `publish`, `rebuild`, `purge`, `lexical-settings` | Index generations: the serving path since Phase 3.5 |
 | `storage` | `inspect`, `cleanup-preview`, `cleanup` | Artifact storage limits and safe cleanup (`cleanup` previews unless `--apply`) |
 
