@@ -98,7 +98,7 @@ def default_actions(question: str, filters: ResearchFilters) -> tuple[Action, ..
     )
 
 
-PLAN_POLICY: Final = "import-relevant-papers-v6"
+PLAN_POLICY: Final = "import-chosen-papers-v7"
 _DISCOVERY_MIN_YEAR: Final = 2020
 
 
@@ -229,7 +229,7 @@ def build_deep_graph(
             "registry": state["registry"],
             "observations": state["observations"],
             "model_calls": state["model_calls"],
-            "judged_paper_ids": state.get("judged_paper_ids", []),
+            "listed_paper_ids": state.get("listed_paper_ids", []),
         }
         pending_request = state.get("pending_ingestion_request_id")
         waits = state.get("ingestion_waits", 0)

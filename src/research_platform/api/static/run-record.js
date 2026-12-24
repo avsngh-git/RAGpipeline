@@ -103,7 +103,7 @@ export function renderStory(view, record, textCache, openSet, fetchText) {
     const failed = event.status === "failed" || event.status === "rejected";
     const item = h("li", { class: [isModel ? "model" : "tool", failed ? "fail" : ""].filter(Boolean).join(" ") });
     const title = isModel
-      ? ({ plan: "Planned the next searches", evaluate: "Judged whether the evidence was enough", select: "Read one passage", synthesize: "Wrote the answer", judge: "Judged a paper or claim", probe: "Checked the model" }[event.kind] || `Model call · ${event.kind}`)
+      ? ({ plan: "Planned the next searches", evaluate: "Judged whether the evidence was enough", select: "Read one passage", synthesize: "Wrote the answer", judge: "Chose papers to import", probe: "Checked the model" }[event.kind] || `Model call · ${event.kind}`)
       : "Tool call";
     item.append(h("div", { class: "spread" },
       h("strong", { text: title }), h("span", { class: "muted num", text: fmtMs(event.duration_ms || 0) })));

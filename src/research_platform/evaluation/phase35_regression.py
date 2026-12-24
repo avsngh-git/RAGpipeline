@@ -253,10 +253,9 @@ def _evaluation(
     )
 
 
-def _judgment(relevant: bool) -> ScriptedReply:
+def _chosen_papers(*numbers: int) -> ScriptedReply:
     return ScriptedReply(
-        kind=CallKind.JUDGE,
-        content=json.dumps({"reason": "synthetic", "relevant": relevant}),
+        kind=CallKind.JUDGE, content=json.dumps({"papers": list(numbers)})
     )
 
 
@@ -557,7 +556,7 @@ async def case_abstract_injection_is_bounded() -> CaseResult:
     run = await _deep_run(
         (
             _plan(_call("discover_papers", {"query": "reranking"})),
-            _judgment(False),
+            _chosen_papers(),
             _evaluation(False, obeying),
             _evaluation(False, obeying),
             _evaluation(True),
@@ -629,7 +628,7 @@ async def case_abstract_requests_unknown_paper() -> CaseResult:
     run = await _deep_run(
         (
             _plan(_call("discover_papers", {"query": "reranking"})),
-            _judgment(False),
+            _chosen_papers(),
             _evaluation(
                 False,
                 [
@@ -693,7 +692,7 @@ async def case_ingestion_targets_beyond_run_limit() -> CaseResult:
     run = await _deep_run(
         (
             _plan(_call("discover_papers", {"query": "reranking"})),
-            *(_judgment(False) for _ in discovered),
+            _chosen_papers(),
             _evaluation(
                 False,
                 [

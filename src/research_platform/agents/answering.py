@@ -12,7 +12,7 @@ import re
 from collections.abc import Awaitable, Callable, Mapping, Sequence
 from contextlib import AbstractAsyncContextManager
 from dataclasses import dataclass
-from typing import Annotated
+from typing import Annotated, TypeVar
 
 from pydantic import BaseModel, ConfigDict, Field
 
@@ -23,7 +23,7 @@ from research_platform.agents.prompts import (
     write_messages,
 )
 from research_platform.agents.verification import failed_checks
-from research_platform.llm.contracts import LLMClient, StructuredCall
+from research_platform.llm.contracts import LLMClient, StructuredCall, StructuredResult
 from research_platform.llm.types import CallKind
 from research_platform.observability.tracing import (
     ATTR_CLAIMS_DRAFTED,
@@ -58,6 +58,7 @@ _WRITE_OUTPUT_TOKENS = 1500
 # Table rows hold many digits, so a token there is nearer two characters than four.
 _FACT_CHARS_PER_TOKEN = 2
 
+T = TypeVar("T", bound=BaseModel)
 RankLines = Callable[[str, Sequence[str]], Awaitable[Sequence[float]]]
 WriterSlot = Callable[[], AbstractAsyncContextManager[None]]
 
@@ -119,6 +120,16 @@ class Fact:
         )
 
 
+async def generate_with_writer(
+    call: StructuredCall[T], writer: LLMClient, writer_slot: WriterSlot | None
+) -> StructuredResult[T]:
+    """Run one call on the larger model, holding its slot on the GPU if there is one."""
+    if writer_slot is None:
+        return await writer.generate(call)
+    async with writer_slot():
+        return await writer.generate(call)
+
+
 async def answer_question(
     llm: LLMClient,
     *,
@@ -168,11 +179,7 @@ async def answer_question(
             max_output_tokens=None if think else _WRITE_OUTPUT_TOKENS,
             max_repair_attempts=budgets.max_model_retries,
         )
-        if writer_slot is None:
-            reply = await (writer or llm).generate(call)
-        else:
-            async with writer_slot():
-                reply = await (writer or llm).generate(call)
+        reply = await generate_with_writer(call, writer or llm, writer_slot)
         drafts = reply.value.statements
         span.set_attribute(ATTR_CLAIMS_DRAFTED, len(drafts))
         return _verify(
