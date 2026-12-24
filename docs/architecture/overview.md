@@ -46,7 +46,7 @@ FastAPI serves the web page at `/`, versioned HTTP endpoints under `/v1`, and mo
 | Retrieval | Applies filters, runs lexical and dense retrieval, fuses ranks, reranks candidates, and selects evidence. | [`search/application.py`](../../src/research_platform/search/application.py), [`search/hybrid_search.py`](../../src/research_platform/search/hybrid_search.py), [`search/fusion.py`](../../src/research_platform/search/fusion.py), [`search/reranker.py`](../../src/research_platform/search/reranker.py) | [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md), [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md) |
 | PostgreSQL and run records | Stores authoritative metadata, permissions, snapshots, generations, run state, claims, and configuration provenance. | [`runs/repository.py`](../../src/research_platform/runs/repository.py), [`runs/runner.py`](../../src/research_platform/runs/runner.py), [`persistence/migrations.py`](../../src/research_platform/persistence/migrations.py) | [ADR-0023](../adr/0023-phase35-index-generations.md), [ADR-0026](../adr/0026-phase4-observability-and-run-records.md) |
 | Qdrant index | Serves dense and sparse search and source-linked evidence payloads; it can be rebuilt from authoritative records and artifacts. | [`search/dense_search.py`](../../src/research_platform/search/dense_search.py), [`search/sparse_lexical.py`](../../src/research_platform/search/sparse_lexical.py), [`ingestion/generation_index.py`](../../src/research_platform/ingestion/generation_index.py) | [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md), [ADR-0023](../adr/0023-phase35-index-generations.md) |
-| Generator | Produces structured answer drafts through the local Ollama adapter. | [`llm/ollama.py`](../../src/research_platform/llm/ollama.py), [`agents/answering.py`](../../src/research_platform/agents/answering.py) | [ADR-0021](../adr/0021-phase3-qwen35-2b-gpu.md), [ADR-0025](../adr/0025-verified-quote-synthesis-with-thinking.md) |
+| Generator | Selects source lines and writes claims through the local Ollama adapter. | [`llm/ollama.py`](../../src/research_platform/llm/ollama.py), [`agents/answering.py`](../../src/research_platform/agents/answering.py) | [ADR-0021](../adr/0021-phase3-qwen35-2b-gpu.md), [ADR-0036](../adr/0036-answers-from-selected-source-lines.md) |
 | Ingestion worker | Claims queued ingestion work and publishes validated index generations. | [`worker/main.py`](../../src/research_platform/worker/main.py), [`worker/handlers.py`](../../src/research_platform/worker/handlers.py) | [ADR-0024](../adr/0024-phase35-online-discovery-and-ingestion.md) |
 | Observability | Emits traces, structured logs, and metrics; Langfuse is an optional trace exporter. | [`observability/tracing.py`](../../src/research_platform/observability/tracing.py), [`observability/metrics.py`](../../src/research_platform/observability/metrics.py) | [ADR-0026](../adr/0026-phase4-observability-and-run-records.md) |
 
@@ -78,9 +78,11 @@ sequenceDiagram
     Tools->>Q: lexical + dense search and reranking
     Q-->>Tools: ranked papers and evidence
     Tools-->>Agent: bounded tool observations
-    Agent->>LLM: synthesize claims with quoted evidence
-    LLM-->>Agent: structured draft
-    Agent->>Agent: verify each quote and claim in code
+    Agent->>LLM: select lines, one call per passage
+    LLM-->>Agent: line numbers
+    Agent->>LLM: write claims from the best lines (larger model)
+    LLM-->>Agent: claims with the lines they cite
+    Agent->>Agent: check each claim against its lines in code
     Agent->>PG: persist answer, claims, evidence links, outcome, and provenance
     Client->>API: GET /v1/research/{run_id}
     API->>Cap: read run for its principal
@@ -88,9 +90,9 @@ sequenceDiagram
     PG-->>Client: status, answer, claims, and provenance
 ```
 
-`RunBudgets` records and enforces limits for planning rounds, actions per plan, tool calls, citation depth, evidence passages, synthesis tokens, model retries, active run time, resumes, ingestion waits, and synthesis attempts. `ToolLedger` caches repeated identical actions so they do not repeat backend work; the code has a total tool-call cap but no separate duplicate-call quota. Validated settings cap the model context. The quick graph requests up to 10 paper hits, selects up to five candidate IDs, and requests up to 20 evidence results. Run provenance stores the effective run budgets. See [`runs/contracts.py`](../../src/research_platform/runs/contracts.py), [`tools/research_tools.py`](../../src/research_platform/tools/research_tools.py), [`config.py`](../../src/research_platform/config.py), [`runs/runner.py`](../../src/research_platform/runs/runner.py), and [`agents/graph_quick.py`](../../src/research_platform/agents/graph_quick.py).
+`RunBudgets` records and enforces limits for planning rounds, actions per plan, tool calls, citation depth, evidence passages, synthesis tokens, model retries, active run time, resumes, and ingestion waits. `ToolLedger` caches repeated identical actions so they do not repeat backend work; the code has a total tool-call cap but no separate duplicate-call quota. Validated settings cap the model context. The quick graph requests up to 10 paper hits, selects up to five candidate IDs, and requests up to 20 evidence results. Run provenance stores the effective run budgets. See [`runs/contracts.py`](../../src/research_platform/runs/contracts.py), [`tools/research_tools.py`](../../src/research_platform/tools/research_tools.py), [`config.py`](../../src/research_platform/config.py), [`runs/runner.py`](../../src/research_platform/runs/runner.py), and [`agents/graph_quick.py`](../../src/research_platform/agents/graph_quick.py).
 
-Quote verification occurs after the model returns a structured draft. Code resolves each evidence handle, confirms that the quote occurs in the cited passage, checks the claim against the quote, and drops claims that fail. If the quote itself passes, code may keep the quote as the claim. See [`agents/answering.py`](../../src/research_platform/agents/answering.py), [`agents/verification.py`](../../src/research_platform/agents/verification.py), and [ADR-0025](../adr/0025-verified-quote-synthesis-with-thinking.md).
+Claims are checked after the writer replies. Code maps each cited line number to its passage, checks that the claim takes its words, numbers and names from those lines, and drops claims that fail. The kept claims are stored with the exact lines. See [`agents/answering.py`](../../src/research_platform/agents/answering.py), [`agents/verification.py`](../../src/research_platform/agents/verification.py), and [ADR-0036](../adr/0036-answers-from-selected-source-lines.md).
 
 ## Search pipeline
 

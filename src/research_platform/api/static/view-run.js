@@ -7,6 +7,12 @@ const ACTIVE = ["queued", "running", "waiting_for_ingestion"];
 const viewState = new Map();
 const citationPattern = /\[([A-Za-z][A-Za-z0-9]*(?:,\s*[A-Za-z][A-Za-z0-9]*)*)\]/g;
 const CHECK_REASONS = {
+  is_a_statement: "the text is not a full statement",
+  words_from_source: "fewer than half of the claim's content words come from the lines it cites",
+  numbers_from_source: "the claim has a number its lines do not",
+  scope_words_from_source: "the claim uses a scope word (such as both, all, best) its lines do not",
+  names_from_source: "the claim names a method or dataset its lines do not",
+  // Runs from before ADR-0036.
   quote_found: "the quote was not found in the cited passage",
   words_from_quote: "fewer than half of the claim's content words come from its quote",
   numbers_from_quote: "the claim has a number its quote does not",
@@ -20,7 +26,7 @@ const DIAGNOSIS_LABELS = {
   planner_never_discovered: "The planner never chose discover_papers; tools it used",
   tool_rejections: "Rejected tool calls",
   llm_repairs: "Model output repairs",
-  model_declared_insufficient: "The model said the evidence was insufficient",
+  model_declared_insufficient: "No source line answered the question",
   no_evidence_collected: "No evidence was collected",
   omitted_evidence: "Evidence left out of synthesis",
   ingestion_wait_cap: "Ingestion wait limit reached",
@@ -108,11 +114,17 @@ function renderClaims(claims, papers) {
   const items = claims.map((claim, index) => h("li", { id: `claim-${index + 1}`, class: "claim" },
     h("p", { class: "claim-text", text: claim.text }),
     claim.quote ? h("blockquote", { class: "quote" }, h("mark", { text: claim.quote })) : null,
-    (claim.evidence || []).map((evidence) => h("p", { class: "crumbs" },
-      h("a", { href: `#/papers/${encodeURIComponent(evidence.paper_id)}`, text: paperLabel(papers, evidence.paper_id) }),
-      ` · ${evidence.handle}`)),
+    (claim.evidence || []).map((evidence) => [
+      evidence.quote ? h("blockquote", { class: "quote source-lines", text: evidence.quote }) : null,
+      h("p", { class: "crumbs" },
+        h("a", { href: `#/papers/${encodeURIComponent(evidence.paper_id)}`, text: paperLabel(papers, evidence.paper_id) }),
+        ` · ${evidence.handle}`),
+    ]),
     claim.support && claim.support !== "supported" ? pill(claim.support.replaceAll("_", " "), "warn") : null));
-  return h("section", null, h("h2", { text: "Claims and their sources" }), h("ol", { class: "notes" }, items));
+  const showsLines = claims.some((claim) => (claim.evidence || []).some((evidence) => evidence.quote));
+  return h("section", null, h("h2", { text: "Claims and their sources" }),
+    showsLines ? h("p", { class: "muted", text: "A small model wrote these claims and can misread a source. Under each claim are the exact lines it cites, so you can check it." }) : null,
+    h("ol", { class: "notes" }, items));
 }
 
 function renderDrafts(drafts) {
@@ -126,9 +138,9 @@ function renderDrafts(drafts) {
   const items = removed.map((draft) => {
     const replaced = draft.verdict === "kept_as_quote";
     let reason = "";
-    if (draft.verdict === "unknown_handle") reason = "It cited a handle that was never shown to the model.";
+    if (draft.verdict === "unknown_handle") reason = "It cited no source line that was shown to the model.";
     else if (draft.verdict === "not_shown") reason = "It cited a passage the model did not see.";
-    else if (draft.verdict === "failed_checks") reason = `It failed quote verification: ${(draft.failed_checks || []).map(checkReason).join("; ")}.`;
+    else if (draft.verdict === "failed_checks") reason = `It failed its checks: ${(draft.failed_checks || []).map(checkReason).join("; ")}.`;
     else if (replaced) reason = "It failed its checks, so its verified quote is shown as the claim instead.";
     return h("li", { class: "dropped" },
       h("div", { class: "row" }, pill(draft.verdict.replaceAll("_", " "), replaced ? "warn" : "bad"), h("span", { class: "mono", text: draft.handle })),
@@ -158,6 +170,7 @@ function provenanceRows(run, identity) {
     ["Run ID", run.run_id],
     ["Configuration", source.configuration_id],
     ["Model", [model.name, model.quantization, [model.runtime, model.runtime_version].filter(Boolean).join(" ")].filter(Boolean).join(" · ")],
+    ...(source.writer ? [["Answer written by", source.writer.model?.name]] : []),
     ["Prompts", Object.entries(source.prompt_versions || {}).map(([name, version]) => `${name}: ${version}`).join(" · ") || "—"],
     ["Retrieval profile", source.retrieval_profile_id],
     ["Snapshot and generation", `${source.snapshot_id || "—"}${source.generation ? ` · generation ${source.generation}` : ""}`],
@@ -288,7 +301,7 @@ export function renderRun(match, main) {
       h("p", { class: "eyebrow", text: `Research run · ${modeLabel} · ${localTime(run.created_at)}` }),
       h("h1", { class: "run-question", text: run.question }),
       h("div", { class: "row" }, statusPill(run),
-      h("span", { class: "muted", text: `${(run.claims || []).length} verified claims · ${clock(run.usage?.active_seconds || 0)} · ${run.usage?.tool_calls || 0} tool calls` })),
+      h("span", { class: "muted", text: `${(run.claims || []).length} claims · ${clock(run.usage?.active_seconds || 0)} · ${run.usage?.tool_calls || 0} tool calls` })),
       active ? (state.cancelled ? h("p", { class: "muted", text: "Cancelling run…" }) : state.confirmCancel
         ? h("div", { class: "row cancel-confirm" },
           h("span", { text: "Stop this run? It keeps what it has recorded." }),

@@ -10,6 +10,7 @@ class CallKind(StrEnum):
 
     PLAN = "plan"
     EVALUATE = "evaluate"
+    SELECT = "select"
     SYNTHESIZE = "synthesize"
     JUDGE = "judge"
     PROBE = "probe"

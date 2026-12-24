@@ -11,6 +11,11 @@ def test_run_view_explains_failed_checks_and_diagnosis_labels() -> None:
     source = (_STATIC / "view-run.js").read_text(encoding="utf-8")
 
     for name in (
+        "is_a_statement",
+        "words_from_source",
+        "numbers_from_source",
+        "scope_words_from_source",
+        "names_from_source",
         "quote_found",
         "words_from_quote",
         "numbers_from_quote",

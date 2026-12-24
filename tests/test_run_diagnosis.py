@@ -35,7 +35,7 @@ from research_platform.runs.diagnosis import (
 from research_platform.runs.llm_records import LLMCallRecord, StoredLLMCall
 from research_platform.runs.repository import ToolCallRecord
 
-_CASES_PATH = Path("benchmarks/phase3/regression-cases-v2.json")
+_CASES_PATH = Path("benchmarks/phase3/regression-cases-v3.json")
 _EXPECTED = {
     "route-01-search-path": DiagnosisStage.NONE,
     "failure-01-model-unavailable": DiagnosisStage.MODEL,
@@ -43,7 +43,7 @@ _EXPECTED = {
     "failure-03-retrieval-error": DiagnosisStage.RETRIEVAL,
     "budget-03-active-timeout": DiagnosisStage.BUDGET,
     "budget-04-recursion": DiagnosisStage.BUDGET,
-    "verify-01-quote-not-in-passage": DiagnosisStage.VERIFICATION,
+    "verify-01-scope-not-in-source": DiagnosisStage.VERIFICATION,
     "verify-02-invented-number": DiagnosisStage.VERIFICATION,
     "fabricated-01-unknown": DiagnosisStage.VERIFICATION,
 }

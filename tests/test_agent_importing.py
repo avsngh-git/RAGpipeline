@@ -43,18 +43,7 @@ from research_platform.worker.queue import IngestionRequest
 _OLD = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
 _NEW = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
 _SYNTHESIS = json.dumps(
-    {
-        "relevant_handles": ["E1"],
-        "insufficient_evidence": False,
-        "claims": [
-            {
-                "handle": "E1",
-                "quote": "retrieval improves ranking",
-                "text": "Retrieval improves ranking",
-            }
-        ],
-        "answer": "Retrieval improves ranking.",
-    }
+    {"statements": [{"facts": [1], "text": "Retrieval improves ranking"}]}
 )
 
 
@@ -251,9 +240,8 @@ async def test_imported_passages_lead_the_prompt_even_when_evidence_is_full() ->
         .messages[-1]
         .content
     )
-    evidence = prompt[prompt.rindex("\nEVIDENCE\n") :]
-    assert "imported retrieval result" in evidence
-    assert evidence.index("imported retrieval result") < evidence.index(
+    assert "imported retrieval result" in prompt
+    assert prompt.index("imported retrieval result") < prompt.index(
         "retrieval improves ranking"
     )
 

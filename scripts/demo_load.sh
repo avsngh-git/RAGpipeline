@@ -134,10 +134,13 @@ if (( with_llm )); then
   announce 'Starting the optional Ollama profile'
   docker compose --profile llm up -d ollama
   cat <<'EOF'
-Import the local model once with:
+Import the two local models once with:
   scripts/phase3_fetch_generator.sh 2b
   docker compose --profile llm exec -T ollama ollama create qwen3.5-2b-text:q4_k_m \
     -f /dev/stdin < configs/ollama/qwen3.5-2b-text.Modelfile
+  scripts/phase3_fetch_generator.sh 4b
+  docker compose --profile llm exec -T ollama ollama create qwen3.5-4b-text:q4_k_m \
+    -f /dev/stdin < configs/ollama/qwen3.5-4b-text.Modelfile
 EOF
 fi
 

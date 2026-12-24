@@ -73,7 +73,7 @@ from research_platform.search.reranker import CrossEncoderReranker
 from research_platform.tools.fakes import FakeCorpus
 
 ROOT = Path(__file__).resolve().parents[1]
-CASES_PATH = ROOT / "benchmarks/phase3/regression-cases-v2.json"
+CASES_PATH = ROOT / "benchmarks/phase3/regression-cases-v3.json"
 QUESTION_MARKER = "zq7731 private question marker"
 PASSAGE_TEXT = "retrieval improves ranking with evidence and citations"
 SNAPSHOT_ID = UUID("4b11fab3-d4a5-4e7a-a58e-8654accf2c6c")

@@ -37,6 +37,7 @@ def _run_view() -> ResearchRunView:
                         handle="E1",
                         chunk_id="chunk-1",
                         paper_id="paper-1",
+                        quote="zq7731 cited lines",
                     ),
                 ),
                 support=SupportLabel.SUPPORTED,
@@ -82,9 +83,11 @@ def test_redact_removes_every_claim_quote() -> None:
     assert tuple(claim.text for claim in result.claims) == tuple(
         claim.text for claim in view.claims
     )
-    assert tuple(claim.evidence for claim in result.claims) == tuple(
-        claim.evidence for claim in view.claims
-    )
+    assert [
+        (citation.handle, citation.quote)
+        for claim in result.claims
+        for citation in claim.evidence
+    ] == [("E1", None), ("E2", None)]
     assert result.answer == view.answer
 
 

@@ -53,7 +53,7 @@ The system assumes that retrieved documents can contain malicious instructions. 
 - Tools accept only typed arguments; there is no SQL, URL, file or code access.
 - Budgets, repetition, citation depth and ingestion permission are checked outside the model.
 - The model sees run-local handles, and unknown or unshown handles are rejected, so a passage cannot inject a fabricated citation.
-- Claims survive only if code finds their quotes in the cited passages.
+- Claims survive only if their words, numbers and names occur in the source lines they cite.
 - Ingestion decisions are made by policy code with exact-file permission checks and spend caps.
 
 Tests cover these in `tests/security/`:

@@ -60,13 +60,16 @@ Measured on 2026-10-29, the parts add up to 9.2 GB: the API image (4.2 GB), the 
 
 ## Live research runs (GPU)
 
-Generating answers needs the local model, Qwen3.5-2B `Q4_K_M`, on Ollama with all layers on an NVIDIA GPU. It needs about 1.8 GB of GPU memory at the default 32K context.
+Generating answers needs two local models, Qwen3.5-2B and 4B `Q4_K_M`, on Ollama with all layers on an NVIDIA GPU with 4 GB of memory. They run one after the other.
 
 ```bash
 scripts/demo_load.sh --with-llm
 scripts/phase3_fetch_generator.sh 2b          # downloads and checks the pinned GGUF
 docker compose --profile llm exec -T ollama ollama create qwen3.5-2b-text:q4_k_m \
   -f /dev/stdin < configs/ollama/qwen3.5-2b-text.Modelfile
+scripts/phase3_fetch_generator.sh 4b
+docker compose --profile llm exec -T ollama ollama create qwen3.5-4b-text:q4_k_m \
+  -f /dev/stdin < configs/ollama/qwen3.5-4b-text.Modelfile
 ```
 
 Then start a run:

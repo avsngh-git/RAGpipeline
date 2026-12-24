@@ -14,6 +14,7 @@ from research_platform.runs.contracts import (
     RerankerRuntimeRecord,
     ResearchRequest,
     RunBudgets,
+    WriterRecord,
     configuration_id,
 )
 from research_platform.runs.repository import ConfigurationNotFound
@@ -38,6 +39,7 @@ class ReproductionInputs:
     decoding: DecodingSettings | None
     code_revision: str
     reranker_runtime: RerankerRuntimeRecord | None = None
+    writer: WriterRecord | None = None
 
 
 @dataclass(frozen=True)
@@ -137,6 +139,10 @@ def inputs_from_configuration(
             configuration["reranker_runtime"],
         )
 
+    writer = None
+    if "writer" in configuration:
+        writer = _model_value("writer", WriterRecord, configuration["writer"])
+
     return ReproductionInputs(
         request=request,
         budgets=budgets,
@@ -146,6 +152,7 @@ def inputs_from_configuration(
         decoding=decoding,
         code_revision=code_revision,
         reranker_runtime=reranker_runtime,
+        writer=writer,
     )
 
 
@@ -211,6 +218,7 @@ async def check_run(store: RunStore, run_id: UUID) -> ReproductionCheck:
         code_revision=inputs.code_revision,
         decoding=inputs.decoding,
         reranker_runtime=inputs.reranker_runtime,
+        writer=inputs.writer,
     )
     rebuilt_matches = rebuilt.provenance.configuration_id == expected_id
     return ReproductionCheck(
@@ -242,6 +250,8 @@ def reproduction_recipe(inputs: ReproductionInputs) -> dict[str, object]:
                 ),
             }
         )
+    if inputs.writer is not None:
+        environment["RESEARCH_PLATFORM_LLM_WRITER_MODEL"] = inputs.writer.model.name
     if inputs.reranker_runtime is not None:
         environment["RESEARCH_PLATFORM_MODEL_DEVICE"] = inputs.reranker_runtime.device
     recipe: dict[str, object] = {

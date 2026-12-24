@@ -257,6 +257,7 @@ def test_response_has_no_passage_text() -> None:
         "handle": "E1",
         "chunk_id": "chunk-1",
         "paper_id": "W123",
+        "quote": None,
     }
 
 

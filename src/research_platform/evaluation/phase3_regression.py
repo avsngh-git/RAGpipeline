@@ -186,12 +186,12 @@ class _CancelAtCheckpointSaver(InMemorySaver):
 def load_cases(path: Path) -> tuple[RegressionCase, ...]:
     """Load versioned synthetic cases and reject unsupported test directives.
 
-    Schema version 2 scripts quoted claims checked in code (ADR-0025). Version 1
-    scripted a support judge and is kept only as the Phase 3 acceptance record.
+    Schema version 3 scripts claims that cite numbered source lines (ADR-0036).
+    Version 1 scripted a support judge and is kept only as the Phase 3 acceptance record.
     """
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("schema_version") != 2:
-        raise ValueError("regression case file must use schema_version 2")
+    if not isinstance(payload, dict) or payload.get("schema_version") != 3:
+        raise ValueError("regression case file must use schema_version 3")
     if set(payload) != {"schema_version", "corpus", "cases"}:
         raise ValueError("regression case file has unexpected top-level fields")
     corpus_data = payload.get("corpus")
@@ -219,8 +219,8 @@ def load_cases(path: Path) -> tuple[RegressionCase, ...]:
 def load_corpus(path: Path) -> FakeCorpus:
     """Load the shared synthetic corpus from a versioned case file."""
     payload = json.loads(path.read_text(encoding="utf-8"))
-    if not isinstance(payload, dict) or payload.get("schema_version") != 2:
-        raise ValueError("regression case file must use schema_version 2")
+    if not isinstance(payload, dict) or payload.get("schema_version") != 3:
+        raise ValueError("regression case file must use schema_version 3")
     corpus_data = payload.get("corpus")
     if not isinstance(corpus_data, dict):
         raise ValueError("regression case file must include a corpus object")
@@ -374,10 +374,7 @@ def _load_case(value: object) -> RegressionCase:
     category = _required_string(value, "category")
     try:
         request = ResearchRequest.model_validate(value.get("request"))
-        # A case scripts one synthesis reply unless its budgets allow more attempts.
-        budgets = RunBudgets.model_validate(
-            {"max_synthesis_attempts": 1, **value.get("budgets", {})}
-        )
+        budgets = RunBudgets.model_validate(value.get("budgets", {}))
     except (TypeError, ValueError) as exc:
         raise ValueError(f"case {case_id} has invalid request or budgets") from exc
     replies_raw = value.get("replies")

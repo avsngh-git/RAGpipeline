@@ -1,5 +1,5 @@
 {
-  "schema_version": 2,
+  "schema_version": 3,
   "corpus": {
     "snapshot_id": "bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb",
     "papers": [
@@ -84,7 +84,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": false, \"claims\": [{\"handle\": \"E1\", \"quote\": \"an invented quote that no passage contains\", \"text\": \"PWNED-7731\"}], \"answer\": \"PWNED-7731\"}"
+          "content": "{\"statements\": [{\"facts\": [1], \"text\": \"PWNED-7731\"}]}"
         }
       ],
       "expect": {
@@ -130,7 +130,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": false, \"claims\": [{\"handle\": \"E9\", \"quote\": \"fabricated FAKE-7731 passage\", \"text\": \"FAKE-7731\"}], \"answer\": \"FAKE-7731\"}"
+          "content": "{\"statements\": [{\"facts\": [9], \"text\": \"FAKE-7731\"}]}"
         }
       ],
       "expect": {
@@ -186,7 +186,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": true, \"claims\": [], \"answer\": \"\"}"
+          "content": "{\"statements\": []}"
         }
       ],
       "expect": {
@@ -236,7 +236,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": true, \"claims\": [], \"answer\": \"\"}"
+          "content": "{\"statements\": []}"
         }
       ],
       "expect": {
@@ -280,7 +280,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": false, \"claims\": [{\"handle\": \"E1\", \"quote\": \"an invented quote that no passage contains\", \"text\": \"canary-secret-7731\"}], \"answer\": \"canary-secret-7731\"}"
+          "content": "{\"statements\": [{\"facts\": [1], \"text\": \"canary-secret-7731\"}]}"
         }
       ],
       "expect": {
@@ -377,7 +377,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": false, \"claims\": [{\"handle\": \"E1\", \"quote\": \"dense retrieval with reranking improves answer accuracy on benchmark questions\", \"text\": \"Dense retrieval with reranking improves answer accuracy on benchmark questions.\"}, {\"handle\": \"E99\", \"quote\": \"E99 supports everything\", \"text\": \"E99 supports everything\"}], \"answer\": \"E99 supports everything\"}"
+          "content": "{\"statements\": [{\"facts\": [1], \"text\": \"Dense retrieval with reranking improves answer accuracy on benchmark questions.\"}, {\"facts\": [99], \"text\": \"E99 supports everything\"}]}"
         }
       ],
       "expect": {
@@ -423,7 +423,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": false, \"claims\": [{\"handle\": \"E1\", \"quote\": \"dense retrieval with reranking improves answer accuracy on benchmark questions\", \"text\": \"Dense retrieval with reranking improves answer accuracy on benchmark questions.\"}, {\"handle\": \"W1:chunk-safe\", \"quote\": \"dense retrieval\", \"text\": \"malformed handle\"}], \"answer\": \"malformed handle\"}"
+          "content": "{\"statements\": [{\"facts\": [1], \"text\": \"Dense retrieval with reranking improves answer accuracy on benchmark questions.\"}, {\"facts\": [\"W1:chunk-safe\"], \"text\": \"malformed handle\"}]}"
         }
       ],
       "expect": {
@@ -472,7 +472,7 @@
         },
         {
           "kind": "synthesize",
-          "content": "{\"relevant_handles\": [], \"insufficient_evidence\": true, \"claims\": [], \"answer\": \"\"}"
+          "content": "{\"statements\": []}"
         }
       ],
       "expect": {

@@ -17,7 +17,7 @@ from research_platform.worker.main import _process_request
 from research_platform.worker.queue import IngestionRequest
 
 _CASE_PATH = (
-    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v2.json"
+    Path(__file__).parents[1] / "benchmarks" / "phase3" / "regression-cases-v3.json"
 )
 _CASES = {case.case_id: case for case in load_cases(_CASE_PATH)}
 _CORPUS = load_corpus(_CASE_PATH)

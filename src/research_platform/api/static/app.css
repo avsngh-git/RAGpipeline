@@ -76,6 +76,7 @@ label { font-size: .85rem; font-weight: 550; }
 .seg { display: inline-flex; border: 1px solid var(--line); border-radius: var(--r); overflow: hidden; }
 .seg button { border: 0; background: var(--surface); padding: .35rem .8rem; }
 .seg button[aria-pressed="true"] { background: var(--accent); color: var(--surface); }
+.source-lines { white-space: pre-line; }
 .quote { font-family: var(--read); font-size: 1.02rem; line-height: 1.55; border-left: 3px solid var(--accent); padding-left: var(--s3); margin: 0; }
 .tablewrap { overflow-x: auto; max-width: 100%; }
 table.data { border-collapse: collapse; font-size: .85rem; width: 100%; }

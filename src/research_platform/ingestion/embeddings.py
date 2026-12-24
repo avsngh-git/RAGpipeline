@@ -13,6 +13,7 @@ from typing import Any, ClassVar, Literal
 
 from research_platform.ingestion.evidence import TokenSpan
 from research_platform.ingestion.indexing import IndexConfiguration
+from research_platform.ingestion.model_device import move_model
 
 E5_SMALL_V2_MODEL = "intfloat/e5-small-v2"
 E5_SMALL_V2_REVISION = "e8b23a92af33fd81c865283d505f8f058a570cc8"
@@ -293,6 +294,16 @@ class _SentenceTransformerEmbedder:
             raise EmbeddingInferenceBusy(
                 "query embedding worker stayed busy past the query timeout"
             )
+
+    async def move(self, device: Literal["cpu", "cuda"]) -> None:
+        """Move the loaded model, after any query that is running."""
+        await asyncio.wrap_future(self._query_executor.submit(self._move, device))
+
+    def _move(self, device: Literal["cpu", "cuda"]) -> None:
+        torch = importlib.import_module("torch")
+        half = device == "cuda" and self.precision == "fp16"
+        dtype = torch.float16 if half else torch.float32
+        move_model(self._ensure_model(), device, dtype)
 
     def close(self) -> None:
         """Reject new query work and cancel queued work while the active call finishes."""

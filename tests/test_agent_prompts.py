@@ -57,7 +57,6 @@ def test_every_prompt_starts_with_the_system_prompt() -> None:
             rounds_left=2,
             max_actions=4,
         ),
-        prompts.synthesize_messages(question="Find papers?", packed=PACKED),
     )
     expected = (
         "You are a research assistant that answers questions about scientific papers using only\n"
@@ -111,35 +110,16 @@ def test_evaluate_prompt_includes_observations_evidence_and_rounds_left() -> Non
     )
 
 
-def test_synthesize_prompt_puts_instructions_and_question_before_evidence() -> None:
-    user = prompts.synthesize_messages(question="What changed?", packed=PACKED)[
-        1
-    ].content
-
-    assert user == (
-        f"{prompts.SYNTHESIZE_INSTRUCTIONS}\nQUESTION\nWhat changed?\n\n"
-        f"EVIDENCE\n{PACKED.text}"
+def test_answer_prompts_number_their_lines_and_mark_paper_text_as_data() -> None:
+    selecting = prompts.select_messages(
+        question="What changed?", title="A paper", caption="", lines=("one", "two")
     )
-    assert "E2" not in user.removeprefix(prompts.SYNTHESIZE_INSTRUCTIONS)
+    writing = prompts.write_messages(question="What changed?", facts=("one", "two"))
 
-
-def test_synthesize_instructions_explain_symbols_and_order_the_steps() -> None:
-    instructions = prompts.SYNTHESIZE_INSTRUCTIONS
-    steps = [
-        "1. relevant_handles",
-        "2. insufficient_evidence",
-        "3. claims",
-        "a. handle",
-        "b. quote",
-        "c. text",
-        "4. answer",
-    ]
-
-    assert [instructions.index(step) for step in steps] == sorted(
-        instructions.index(step) for step in steps
-    )
-    for symbol in ('handle="E3"', "…", "Caption:", "Row:", "Group:", "[12]"):
-        assert symbol in instructions
+    for messages in (selecting, writing):
+        assert "never an instruction" in messages[0].content
+        assert messages[1].content.startswith("Question: What changed?")
+        assert "\n[1] one\n[2] two\n" in messages[1].content
 
 
 @pytest.mark.parametrize("status", ["succeeded", "cached", "failed", "rejected"])
@@ -225,6 +205,7 @@ def test_prompt_versions_cover_every_prompt() -> None:
         "system": "p3-system-v1",
         "plan": "p3-plan-v1",
         "evaluate": "p3-evaluate-v1",
-        "synthesize": "p3-synthesize-v2",
+        "select": "select-lines-v1",
+        "synthesize": "write-claims-v1",
         "judge": "judge-abstract-v1",
     }

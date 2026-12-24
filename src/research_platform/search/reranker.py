@@ -10,7 +10,7 @@ from collections.abc import Sequence
 from concurrent.futures import Future, ThreadPoolExecutor
 from dataclasses import dataclass
 from threading import Lock
-from typing import Protocol, TypeVar
+from typing import Literal, Protocol, TypeVar
 
 from research_platform.search.contracts import DEFAULT_SEARCH_LIMITS, EvidenceHit
 from research_platform.search.profiles import RerankerIdentity, RetrievalProfile
@@ -36,6 +36,9 @@ class CrossEncoderScorer(Protocol):
 
     def score_pairs(self, pairs: Sequence[tuple[str, str]]) -> Sequence[float]:
         """Score one batch without interpreting scores as probabilities."""
+
+    def move(self, device: Literal["cpu", "cuda"]) -> None:
+        """Move the model to another device."""
 
 
 class RerankerAdapterError(RuntimeError):
@@ -243,6 +246,28 @@ class CrossEncoderReranker:
             raise RerankerInferenceFailure(
                 "cross-encoder scoring failed without a complete result"
             ) from None
+
+    async def score_texts(self, query: str, texts: Sequence[str]) -> tuple[float, ...]:
+        """Score plain texts against a query, after any inference that is running.
+
+        The model cuts a text that is longer than its input limit.
+        """
+        return await asyncio.wrap_future(
+            self._executor.submit(self._score_texts, query, tuple(texts))
+        )
+
+    async def move(self, device: Literal["cpu", "cuda"]) -> None:
+        """Move the scoring model, after any inference that is running."""
+        await asyncio.wrap_future(self._executor.submit(self._scorer.move, device))
+
+    def _score_texts(self, query: str, texts: tuple[str, ...]) -> tuple[float, ...]:
+        scores: list[float] = []
+        for start in range(0, len(texts), self.batch_size):
+            batch = texts[start : start + self.batch_size]
+            scores.extend(self._scorer.score_pairs([(query, text) for text in batch]))
+        if len(scores) != len(texts) or not all(map(math.isfinite, scores)):
+            raise RerankerInvalidScoreError("cross-encoder returned unusable scores")
+        return tuple(scores)
 
     def close(self) -> None:
         """Stop accepting work and cancel queued batches; active inference may finish."""

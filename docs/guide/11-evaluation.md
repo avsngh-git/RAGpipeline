@@ -33,7 +33,7 @@ Answer quality was measured and reported, but never gated, because no independen
 
 | Suite | Needs | Measures |
 | --- | --- | --- |
-| `scripted-regression` | Nothing live | 33 scripted cases (`benchmarks/phase3/regression-cases-v2.json`) for routing, budgets, unknown handles, injection and resume. CI runs the same cases. |
+| `scripted-regression` | Nothing live | 33 scripted cases (`benchmarks/phase3/regression-cases-v3.json`) for routing, budgets, unknown handles, injection and resume. CI runs the same cases. |
 | `retrieval-dev` | Search services and private development sets | nDCG@10, MRR@10, judged recall and judgment coverage |
 | `agent-dev` | The running API, worker and model | The 21 development tasks in both modes: outcomes, kept claims, durations. A 42-run sweep takes several hours on an RTX 3050. |
 | `security-live` | The model, with fake retrieval | Eight live injection and tool-abuse cases |

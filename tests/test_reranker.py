@@ -659,3 +659,16 @@ def test_prefix_failures_fall_back_to_complete_original_hybrid_pool(
         "RerankerInferenceTimeout",
         "RerankerInferenceFailure",
     }
+
+
+def test_plain_texts_are_scored_in_order_on_the_model_thread() -> None:
+    scorer = FakeScorer([0.1, 0.2, 0.3])
+    adapter = CrossEncoderReranker(
+        IDENTITY, token_counter=FixedPairCounter(1), scorer=scorer, batch_size=2
+    )
+
+    scores = asyncio.run(adapter.score_texts("question", ("a", "b", "c")))
+
+    assert scores == (0.1, 0.2, 0.3)
+    assert [len(batch) for batch in scorer.calls] == [2, 1]
+    assert threading.get_ident() not in scorer.thread_ids
