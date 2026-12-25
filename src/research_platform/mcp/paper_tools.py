@@ -104,7 +104,7 @@ def register_paper_tools(server: MCPServer, state: Any) -> None:
         paper_id: PaperId, snapshot_id: SnapshotArg = None
     ) -> PaperReadResponse:
         async def operation(call: McpCall) -> PaperReadResponse:
-            serving = call.capabilities.resolve_snapshot(snapshot_id)
+            serving = await call.capabilities.resolve_snapshot(snapshot_id)
             paper = await call.capabilities.read_paper(serving.snapshot_id, paper_id)
             return PaperReadResponse.from_contract(paper)
 
@@ -128,7 +128,7 @@ def register_paper_tools(server: MCPServer, state: Any) -> None:
         snapshot_id: SnapshotArg = None,
     ) -> CitationGraphResponse:
         async def operation(call: McpCall) -> CitationGraphResponse:
-            serving = call.capabilities.resolve_snapshot(snapshot_id)
+            serving = await call.capabilities.resolve_snapshot(snapshot_id)
             page, next_cursor = await call.capabilities.citation_page(
                 serving.snapshot_id,
                 paper_id,
@@ -158,7 +158,7 @@ def register_paper_tools(server: MCPServer, state: Any) -> None:
         snapshot_id: SnapshotArg = None,
     ) -> CitationGraphResponse:
         async def operation(call: McpCall) -> CitationGraphResponse:
-            serving = call.capabilities.resolve_snapshot(snapshot_id)
+            serving = await call.capabilities.resolve_snapshot(snapshot_id)
             page, next_cursor = await call.capabilities.citation_page(
                 serving.snapshot_id,
                 paper_id,
@@ -184,7 +184,7 @@ def register_paper_tools(server: MCPServer, state: Any) -> None:
         snapshot_id: SnapshotArg = None,
     ) -> RelatedPapersResult:
         async def operation(call: McpCall) -> RelatedPapersResult:
-            serving = call.capabilities.resolve_snapshot(snapshot_id)
+            serving = await call.capabilities.resolve_snapshot(snapshot_id)
             page = await call.capabilities.related_papers(
                 serving.snapshot_id, paper_id, limit=limit
             )
@@ -206,7 +206,7 @@ def register_paper_tools(server: MCPServer, state: Any) -> None:
                     "paper_id must be an OpenAlex work ID such as W2741809807.",
                     422,
                 )
-            serving = call.capabilities.serving()
+            serving = await call.capabilities.serving()
             paper = await call.capabilities.read_paper(serving.snapshot_id, paper_id)
             return PaperReadResponse.from_contract(paper).model_dump_json()
 

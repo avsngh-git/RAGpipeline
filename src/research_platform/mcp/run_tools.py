@@ -112,7 +112,7 @@ def register_run_tools(server: MCPServer, state: Any) -> None:
         ] = None,
     ) -> ResearchRunResult:
         async def operation(call: McpCall) -> ResearchRunResult:
-            call.capabilities.resolve_snapshot(snapshot_id)
+            await call.capabilities.resolve_snapshot(snapshot_id)
             try:
                 request = ResearchRequest(
                     question=question,
