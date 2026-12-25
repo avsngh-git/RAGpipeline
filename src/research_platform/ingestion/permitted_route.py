@@ -6,8 +6,9 @@ uses it to download the copy, so both follow the same rule (ADR-0007, ADR-0035).
 
 from __future__ import annotations
 
+import asyncio
 import re
-from collections.abc import Mapping
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass, replace
 from typing import Final, Literal
 from urllib.parse import urlsplit
@@ -33,6 +34,10 @@ _ARXIV_PDF: Final = re.compile(
     r"(?P<paper>\d{4}\.\d{4,5}|[A-Za-z.-]+/\d{7})(?P<version>v\d+)?"
 )
 _ARXIV_API: Final = "https://export.arxiv.org/api/query"
+# https://info.arxiv.org/help/api/tou.html allows one request every three seconds.
+_ARXIV_INTERVAL_SECONDS: Final = 3.0
+# A copy whose version OpenAlex does not state is not imported.
+_UNKNOWN: Final = "unknown"
 
 
 @dataclass(frozen=True)
@@ -64,12 +69,17 @@ def permitted_route(
         return None
     best_location = metadata.get("best_oa_location")
     license_id = availability.license_id
+    version = (
+        _location_version(best_location)
+        if isinstance(best_location, Mapping)
+        else _UNKNOWN
+    )
     if (
         isinstance(best_location, Mapping)
         and license_id in LICENSE_TERMS
         and availability.pdf_available
+        and version != _UNKNOWN
     ):
-        version = _location_version(best_location)
         return PermittedRoute(
             "openalex-content-api",
             f"https://content.openalex.org/works/{openalex_id}.pdf",
@@ -96,7 +106,12 @@ def permitted_route(
     return None
 
 
-async def pin_version(route: PermittedRoute, http: httpx.AsyncClient) -> PermittedRoute:
+async def pin_version(
+    route: PermittedRoute,
+    http: httpx.AsyncClient,
+    *,
+    sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+) -> PermittedRoute:
     """Give an arXiv route its exact version, so the stored file can be identified."""
     match = _ARXIV_PDF.fullmatch(route.source_url)
     if match is None or match["version"] is not None:
@@ -105,6 +120,8 @@ async def pin_version(route: PermittedRoute, http: httpx.AsyncClient) -> Permitt
     response = await http.get(
         _ARXIV_API, params={"id_list": paper, "max_results": "1"}, timeout=30.0
     )
+    # The download that follows also goes to arXiv.
+    await sleep(_ARXIV_INTERVAL_SECONDS)
     if response.status_code != 200:
         raise AcquisitionError(f"arXiv returned HTTP {response.status_code}")
     found = re.search(
@@ -152,7 +169,7 @@ def _location_version(location: Mapping[str, object]) -> str:
     version = location.get("version")
     if isinstance(version, str) and version.strip():
         return version.strip()
-    return "publishedVersion" if location.get("is_published") is True else "unknown"
+    return "publishedVersion" if location.get("is_published") is True else _UNKNOWN
 
 
 def _version_kind(

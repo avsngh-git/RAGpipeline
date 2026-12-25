@@ -46,6 +46,7 @@ async function updateHeader() {
 }
 
 window.addEventListener("hashchange", () => void updateHeader());
+window.addEventListener("ui-serving-checked", () => void updateHeader());
 
 window.addEventListener("ui-key-required", (event) => {
   renderKey(event.detail.main, rerender);

@@ -122,7 +122,8 @@ class OnlineIngestionService:
             )
         try:
             route = await pin_version(route, self._http)
-        except (AcquisitionError, httpx.HTTPError):
+        except (AcquisitionError, httpx.HTTPError) as error:
+            _log_download_failure(paper_id, error)
             return self._outcome(
                 PaperIngestOutcome(paper_id, "metadata_only", "download_failed")
             )
@@ -182,7 +183,8 @@ class OnlineIngestionService:
                 )
             try:
                 stored = await self._download(route, metadata, permission)
-            except (AcquisitionError, httpx.HTTPError, ValueError):
+            except (AcquisitionError, httpx.HTTPError, ValueError) as error:
+                _log_download_failure(paper_id, error)
                 return self._outcome(
                     PaperIngestOutcome(
                         paper_id,
@@ -409,6 +411,19 @@ class OnlineIngestionService:
             },
         )
         return outcome
+
+
+def _log_download_failure(paper_id: str, error: Exception) -> None:
+    # Only this project's own messages are known to hold no URL or key.
+    reason = str(error) if isinstance(error, AcquisitionError) else "request failed"
+    _LOG.warning(
+        "paper download failed",
+        extra={
+            "paper_id": paper_id,
+            "error_type": type(error).__name__,
+            "reason": reason,
+        },
+    )
 
 
 def _openalex_id(raw_id: object, metadata: Mapping[str, object]) -> str:

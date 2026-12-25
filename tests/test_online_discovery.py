@@ -76,7 +76,10 @@ def _work(
             "relevance_score": 1.0,
             "abstract_inverted_index": {"Abstract": [0], "text": [1]},
             "has_content": {"pdf": True},
-            "best_oa_location": {"license": license_id},
+            "best_oa_location": {
+                "license": license_id,
+                "version": "publishedVersion",
+            },
         }
     )
 

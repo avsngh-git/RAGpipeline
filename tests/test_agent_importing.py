@@ -275,6 +275,20 @@ async def test_only_papers_that_can_be_imported_are_listed_and_each_once() -> No
 
 
 @pytest.mark.anyio
+async def test_at_most_three_papers_are_imported() -> None:
+    calls, _, policy = await _run(
+        tuple(_paper(f"W50{index}") for index in range(1, 6)), _choose(1, 2, 3, 4, 5)
+    )
+
+    assert [call["paper_ids"] for call in policy.calls] == [("W501", "W502", "W503")]
+    assert _summary(calls, "choose_papers")["chosen_paper_ids"] == [
+        "W501",
+        "W502",
+        "W503",
+    ]
+
+
+@pytest.mark.anyio
 async def test_imported_passages_lead_the_prompt_even_when_evidence_is_full() -> None:
     _, llm, _ = await _run((_paper("W501"),), _choose(1), max_evidence_passages=1)
 

@@ -31,8 +31,10 @@ from research_platform.llm.contracts import LLMInvalidOutput, StructuredCall
 from research_platform.llm.types import CallKind
 from research_platform.tools.research_tools import CollectedEvidence, ToolObservation
 
-# RequestIngestionAction accepts at most five papers.
-_MAX_IMPORTS: Final = 5
+# The model picks up to five papers and the first three are imported: each one takes
+# about a minute, and five did not give better answers than fewer (ADR-0035).
+_MAX_CHOSEN: Final = 5
+_MAX_IMPORTS: Final = 3
 _MAX_LISTED: Final = 10
 IMPORTED_PASSAGE_LIMIT: Final = 10
 
@@ -52,7 +54,7 @@ class ChosenPapers(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    papers: tuple[int, ...] = Field(max_length=_MAX_IMPORTS)
+    papers: tuple[int, ...] = Field(max_length=_MAX_CHOSEN)
 
 
 def _new_papers(

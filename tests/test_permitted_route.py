@@ -31,10 +31,13 @@ def _route(
 
 
 def _pin(route: PermittedRoute, response: httpx.Response) -> PermittedRoute:
+    async def no_wait(_seconds: float) -> None:
+        return None
+
     async def run() -> PermittedRoute:
         transport = httpx.MockTransport(lambda _request: response)
         async with httpx.AsyncClient(transport=transport) as http:
-            return await pin_version(route, http)
+            return await pin_version(route, http, sleep=no_wait)
 
     return asyncio.run(run())
 
@@ -43,6 +46,12 @@ def test_the_openalex_copy_is_used_when_the_best_copy_is_open() -> None:
     route = _route({"license": "cc-by", "pdf_url": ARXIV}, best="cc-by")
 
     assert route is not None and route.openalex_content
+
+
+def test_a_copy_without_a_stated_version_is_refused() -> None:
+    metadata = {"has_content": {"pdf": True}, "best_oa_location": {"license": "cc-by"}}
+
+    assert permitted_route("W1", metadata) is None
 
 
 def test_an_open_arxiv_copy_is_used_when_the_best_copy_has_no_licence() -> None:

@@ -36,8 +36,8 @@ then they come back.
 ## A run
 
 1. Search the library for papers, then for passages.
-2. Deep research only: judge whether the passages are enough. If not, search OpenAlex, choose up to five
-   papers, import those with a permitted copy and search them.
+2. Deep research only: judge whether the passages are enough. If not, search OpenAlex, choose papers with a
+   permitted copy, import at most three and search them.
 3. Pick up to three lines from each passage and rank them.
 4. Write one to six claims, each naming its lines.
 5. Code drops a claim that cites no shown line, or has a number, a name or most of its words from elsewhere.

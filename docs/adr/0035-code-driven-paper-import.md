@@ -29,7 +29,8 @@ plan in [owner decision 9](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0
    for the model to decide (2026-12-24); before, every run searched online.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
    similar papers that are not in the library and can be imported (since 2026-12-25), in one list with title and the first 600 characters of
-   the abstract. It gives the numbers of up to five whose subject matches the question, or none. A
+   the abstract. It gives the numbers of up to five whose subject matches the question, or none, and the
+   first three are imported. A
    paper is listed once per run. The choice is recorded as `choose_papers`. For this call the search
    models leave the GPU, as they do for writing ([ADR-0036](0036-answers-from-selected-source-lines.md)).
 3. **Import.** Code sends the chosen papers to `request_ingestion`. The membership policy, budgets and
@@ -94,6 +95,11 @@ missed it by one paper and the third met it. One changed label would change eith
   exact one ([ADR-0007](0007-bounded-direct-source-pdf-downloads.md)).
 - The abstracts of the closest papers stay evidence, also when a paper cannot be imported.
 - A paper that OpenAlex holds twice under one title is listed once.
+- A copy whose version OpenAlex does not state is not imported.
+
+In the real app, on 8 new questions (one run each, AI-reviewed), up to five papers per run gave 38 imports
+instead of 16, but 31 useful points against 30 and a median of 339 seconds against 215. So the model still
+picks up to five, and only the first three are imported.
 
 ## How the keyword search was tested
 
