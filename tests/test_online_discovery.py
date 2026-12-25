@@ -53,7 +53,11 @@ CONFIGURATION = GenerationIndexConfiguration(
 
 
 def _work(
-    openalex_id: str, *, title: str | None = None, field: str | None = "17"
+    openalex_id: str,
+    *,
+    title: str | None = None,
+    field: str | None = "17",
+    license_id: str | None = None,
 ) -> OpenAlexWork:
     return OpenAlexWork.from_payload(
         {
@@ -71,6 +75,8 @@ def _work(
             "cited_by_count": 3,
             "relevance_score": 1.0,
             "abstract_inverted_index": {"Abstract": [0], "text": [1]},
+            "has_content": {"pdf": True},
+            "best_oa_location": {"license": license_id},
         }
     )
 
@@ -485,6 +491,37 @@ def test_existing_ingested_paper_keeps_status() -> None:
     assert results[0].catalog_status == "ingested"
     assert papers.payloads[point_id]["catalog_status"] == "ingested"
     assert papers.payloads[point_id]["indexed_generation"] == 3
+
+
+def test_importable_papers_follow_the_closest_ones() -> None:
+    papers = _FakePapers()
+    papers.scores = {"paper-W1": 0.9, "paper-W2": 0.8, "paper-W3": 0.7, "paper-W4": 0.6}
+    service, *_ = _service(
+        [
+            _page(
+                [
+                    _work("W1"),
+                    _work("W2", license_id="cc-by"),
+                    _work("W3"),
+                    _work("W4", license_id="cc-by"),
+                ],
+                None,
+            )
+        ],
+        papers=papers,
+    )
+
+    results = asyncio.run(
+        service.discover(
+            run_id=uuid4(), question="Research question", query="retrieval", limit=1
+        )
+    )
+
+    assert [(paper.paper_id, paper.importable) for paper in results] == [
+        ("paper-W1", False),
+        ("paper-W2", True),
+        ("paper-W4", True),
+    ]
 
 
 def test_ranked_by_question_similarity() -> None:

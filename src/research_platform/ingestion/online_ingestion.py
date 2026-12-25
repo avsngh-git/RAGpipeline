@@ -12,7 +12,6 @@ from dataclasses import dataclass
 from datetime import UTC, datetime
 from pathlib import Path
 from typing import Literal, cast
-from urllib.parse import urlsplit
 from uuid import UUID, uuid5
 
 import asyncpg  # type: ignore[import-untyped]
@@ -44,6 +43,12 @@ from research_platform.ingestion.artifacts import (
 from research_platform.ingestion.embeddings import E5SmallV2Embedder
 from research_platform.ingestion.evidence import ChunkingConfig
 from research_platform.ingestion.pdf_extraction import DoclingPdfConfig
+from research_platform.ingestion.permitted_route import (
+    LICENSE_TERMS,
+    PermittedRoute,
+    permitted_route,
+    pin_version,
+)
 from research_platform.ingestion.processing import PdfEvidenceProcessor
 from research_platform.ingestion.provenance import code_revision
 from research_platform.ingestion.runner import (
@@ -57,18 +62,6 @@ from research_platform.ingestion.stage_repository import IngestionJobRepository
 PaperOutcomeStatus = Literal["ingested", "metadata_only", "failed"]
 _LOG = logging.getLogger(__name__)
 _OPENALEX_ID = re.compile(r"^W[0-9]+$")
-_LICENSE_TERMS = {
-    "cc-by": "https://creativecommons.org/licenses/by/4.0/",
-    "public-domain": "https://creativecommons.org/publicdomain/zero/1.0/",
-}
-_DIRECT_SOURCE_NAMES = {
-    "link.springer.com": "springer-nature",
-    "arxiv.org": "arxiv",
-    "eprints.gla.ac.uk": "university-of-glasgow-eprints",
-}
-_ARXIV_VERSIONED_PDF = re.compile(
-    r"^https://arxiv\.org/pdf/(?:\d{4}\.\d{4,5}|[A-Za-z.-]+/\d{7})v\d+$"
-)
 
 
 @dataclass(frozen=True)
@@ -79,18 +72,6 @@ class PaperIngestOutcome:
     document_id: UUID | None = None
     extraction_id: UUID | None = None
     chunking_configuration_id: str | None = None
-
-
-@dataclass(frozen=True)
-class _PermittedRoute:
-    source_name: str
-    source_url: str
-    version: str
-    license_id: str
-    terms_url: str
-    version_kind: Literal["published", "preprint", "other", "unknown"]
-    permission_basis: str
-    openalex_content: bool
 
 
 class OnlineIngestionService:
@@ -134,13 +115,16 @@ class OnlineIngestionService:
             return self._outcome(
                 PaperIngestOutcome(paper_id, "metadata_only", "metadata_unavailable")
             )
-        try:
-            route = _resolve_permitted_route(openalex_id, metadata)
-        except (TypeError, ValueError):
-            route = None
+        route = permitted_route(openalex_id, metadata)
         if route is None:
             return self._outcome(
                 PaperIngestOutcome(paper_id, "metadata_only", "no_permitted_source")
+            )
+        try:
+            route = await pin_version(route, self._http)
+        except (AcquisitionError, httpx.HTTPError):
+            return self._outcome(
+                PaperIngestOutcome(paper_id, "metadata_only", "download_failed")
             )
 
         document_id = await self._upsert_document(catalog_paper_id, route)
@@ -269,7 +253,7 @@ class OnlineIngestionService:
             raise ValueError("paper metadata is unavailable")
         return row, cast(Mapping[str, object], raw_metadata)
 
-    async def _upsert_document(self, paper_id: str, route: _PermittedRoute) -> UUID:
+    async def _upsert_document(self, paper_id: str, route: PermittedRoute) -> UUID:
         source_type = f"selected-source:{route.source_name}"
         metadata = json.dumps(
             {
@@ -307,7 +291,7 @@ class OnlineIngestionService:
 
     async def _download(
         self,
-        route: _PermittedRoute,
+        route: PermittedRoute,
         metadata: Mapping[str, object],
         permission: PermissionEvidence,
     ) -> StoredArtifact:
@@ -315,7 +299,7 @@ class OnlineIngestionService:
             maximum_documents=1,
             maximum_requests=4,
             maximum_retries=1,
-            permitted_licenses=tuple(_LICENSE_TERMS),
+            permitted_licenses=tuple(LICENSE_TERMS),
         )
         store = ArtifactStore(
             self._artifact_root,
@@ -438,118 +422,6 @@ def _openalex_id(raw_id: object, metadata: Mapping[str, object]) -> str:
     if not isinstance(candidate, str) or not _OPENALEX_ID.fullmatch(candidate):
         raise ValueError("catalog metadata has no valid OpenAlex ID")
     return candidate
-
-
-def _resolve_permitted_route(
-    openalex_id: str, metadata: Mapping[str, object]
-) -> _PermittedRoute | None:
-    availability = OpenAlexContentAvailability.from_work_metadata(openalex_id, metadata)
-    best_location = metadata.get("best_oa_location")
-    if not isinstance(best_location, Mapping):
-        return None
-    license_id = availability.license_id
-    if license_id not in _LICENSE_TERMS:
-        return None
-    version = _location_version(best_location)
-    if availability.pdf_available:
-        source_url = f"https://content.openalex.org/works/{openalex_id}.pdf"
-        return _PermittedRoute(
-            "openalex-content-api",
-            source_url,
-            version,
-            license_id,
-            _LICENSE_TERMS[license_id],
-            _version_kind(version, best_location),
-            (
-                f"OpenAlex best_oa_location records {version} under {license_id}; "
-                "the OpenAlex content API cache supplies this exact work PDF."
-            ),
-            True,
-        )
-
-    locations = metadata.get("locations")
-    if not isinstance(locations, list):
-        return None
-    for location in locations:
-        if not isinstance(location, Mapping):
-            continue
-        location_license = location.get("license")
-        if isinstance(location_license, str):
-            location_license = location_license.removeprefix(
-                "https://openalex.org/licenses/"
-            )
-        if location_license != license_id:
-            continue
-        pdf_url = location.get("pdf_url")
-        if not isinstance(pdf_url, str):
-            continue
-        parsed = urlsplit(pdf_url)
-        host = parsed.hostname or ""
-        source_name = _DIRECT_SOURCE_NAMES.get(host)
-        if source_name is None or not _is_supported_direct_url(pdf_url, host):
-            continue
-        route_version = (
-            urlsplit(pdf_url).path.rsplit("/", 1)[-1]
-            if host == "arxiv.org"
-            else _location_version(location)
-        )
-        return _PermittedRoute(
-            source_name,
-            pdf_url,
-            route_version,
-            license_id,
-            _LICENSE_TERMS[license_id],
-            _version_kind(route_version, location),
-            (
-                f"OpenAlex records the exact supported PDF location as {license_id}; "
-                "the download adapter enforces the fixed host and file-path allowlist."
-            ),
-            False,
-        )
-    return None
-
-
-def _location_version(location: Mapping[str, object]) -> str:
-    version = location.get("version")
-    if isinstance(version, str) and version.strip():
-        return version.strip()
-    return "publishedVersion" if location.get("is_published") is True else "unknown"
-
-
-def _version_kind(
-    version: str, location: Mapping[str, object]
-) -> Literal["published", "preprint", "other", "unknown"]:
-    normalized = version.lower()
-    if location.get("is_published") is True or normalized == "publishedversion":
-        return "published"
-    if normalized in {"submittedversion", "preprint"}:
-        return "preprint"
-    if normalized == "acceptedversion":
-        return "other"
-    return "unknown"
-
-
-def _is_supported_direct_url(url: str, host: str) -> bool:
-    try:
-        parsed = urlsplit(url)
-        port = parsed.port
-    except ValueError:
-        return False
-    if (
-        parsed.scheme != "https"
-        or parsed.hostname != host
-        or port not in {None, 443}
-        or parsed.username is not None
-        or parsed.password is not None
-        or parsed.query
-        or parsed.fragment
-    ):
-        return False
-    if host == "arxiv.org":
-        return _ARXIV_VERSIONED_PDF.fullmatch(url) is not None
-    if host == "link.springer.com":
-        return parsed.path.startswith("/content/pdf/") and parsed.path.endswith(".pdf")
-    return re.fullmatch(r"/\d+/\d+/\d+\.pdf", parsed.path) is not None
 
 
 async def _resolve_artifact(artifact_root: Path, artifact: PermittedSourcePdf) -> Path:

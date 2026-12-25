@@ -28,7 +28,7 @@ plan in [owner decision 9](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0
    2B model, which judged before, did exactly that, and the run went on to the answer. The owner asked
    for the model to decide (2026-12-24); before, every run searched online.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
-   similar papers that are not in the library, in one list with title and the first 600 characters of
+   similar papers that are not in the library and can be imported (since 2026-12-25), in one list with title and the first 600 characters of
    the abstract. It gives the numbers of up to five whose subject matches the question, or none. A
    paper is listed once per run. The choice is recorded as `choose_papers`. For this call the search
    models leave the GPU, as they do for writing ([ADR-0036](0036-answers-from-selected-source-lines.md)).
@@ -69,6 +69,31 @@ questions, of which 6 were labelled useful, 16 maybe and 38 not.
 The rule was set before the test: find as many known papers as the 5 most similar, with at most half of
 the online picks not useful. Only the 4B list passed. For the two questions that the library cannot
 answer it picked no papers for one and five for the other.
+
+## Listing only papers that can be imported (2026-12-25)
+
+In saved runs 21 of 51 different chosen papers could not be imported, because no copy may be stored.
+The model was not told. Of 207 papers that were found and not chosen, 101 could have been imported.
+
+A replay on 24 questions that the library does not cover compared three lists of up to 10 papers, using
+the same searches (AI-reviewed from title and abstract, one run):
+
+| List | Useful papers imported | Not useful papers imported | Questions with a useful import |
+|---|---|---|---|
+| 10 closest papers (before) | 35 | 7 | 16 |
+| 10 closest that can be imported | 55 | 13 | 19 |
+| **The same, plus open arXiv copies** | **61** | **12** | **18** |
+
+The rule, set before the test, allowed at most 5 more not useful papers than before. The second list
+missed it by one paper and the third met it. One changed label would change either result.
+
+- A copy on arXiv, Springer or the Glasgow repository now counts when that copy itself is CC BY or public
+  domain, even if the publisher's copy is not. It is downloaded from that host, because OpenAlex does not
+  say which copy its own cache holds. The accepted licences did not change.
+- OpenAlex gives arXiv links without a version. Code asks arXiv for the current version and stores that
+  exact one ([ADR-0007](0007-bounded-direct-source-pdf-downloads.md)).
+- The abstracts of the closest papers stay evidence, also when a paper cannot be imported.
+- A paper that OpenAlex holds twice under one title is listed once.
 
 ## How the keyword search was tested
 

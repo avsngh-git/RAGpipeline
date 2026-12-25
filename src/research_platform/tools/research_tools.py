@@ -212,6 +212,8 @@ class ToolObservation(BaseModel):
     status: Literal["succeeded", "failed", "rejected", "cached"]
     summary: dict[str, Any]
     evidence: tuple[CollectedEvidence, ...] = ()
+    importable: tuple[CollectedEvidence, ...] = ()
+    """Abstracts of papers found online that can be imported, closest first."""
     error_category: str | None = None
     retryable: bool = False
     duration_ms: float = Field(default=0.0, ge=0)
@@ -468,6 +470,14 @@ class ResearchTools:
             )
             return observation, updated
 
+        importable: tuple[CollectedEvidence, ...] = ()
+        if isinstance(action, _DISCOVERY):
+            # Only the closest papers' abstracts are evidence; the rest can be imported.
+            papers = summary["papers"]
+            offered = {paper["paper_id"] for paper in papers if paper["importable"]}
+            closest = {paper["paper_id"] for paper in papers[: action.limit]}
+            importable = tuple(item for item in evidence if item.paper_id in offered)
+            evidence = tuple(item for item in evidence if item.paper_id in closest)
         observation = ToolObservation(
             ordinal=ordinal,
             tool=action.tool,
@@ -475,6 +485,7 @@ class ResearchTools:
             status="succeeded",
             summary=summary,
             evidence=evidence,
+            importable=importable,
             duration_ms=_duration_ms(started),
         )
         depths = dict(ledger.paper_depths)
@@ -546,6 +557,7 @@ class ResearchTools:
                         "publication_year": paper.publication_year,
                         "catalog_status": paper.catalog_status,
                         "similarity": paper.similarity,
+                        "importable": paper.importable,
                     }
                     for paper in discovered_papers
                 ]
