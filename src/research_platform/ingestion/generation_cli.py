@@ -18,7 +18,6 @@ from research_platform.ingestion.generation_build import (
     DenseVectorSource,
     GenerationDenseVectorSource,
     GenerationInputRepository,
-    QdrantDenseVectorSource,
     build_generation_passages,
 )
 from research_platform.ingestion.generation_index import (
@@ -32,7 +31,6 @@ from research_platform.ingestion.generation_publication import (
 )
 from research_platform.ingestion.generation_rebuild import rebuild_generations
 from research_platform.ingestion.generation_registry import GenerationRegistry
-from research_platform.ingestion.indexing import IndexConfiguration
 from research_platform.ingestion.paper_index import PaperIndexRepository, sync_papers
 from research_platform.ingestion.sparse_build import (
     SparseEncoder,
@@ -89,16 +87,6 @@ def add_generation_commands(commands: Any) -> None:
     lexical.add_argument("--snapshot-id", type=UUID, required=True)
     for command in (build, rebuild):
         command.add_argument(
-            "--reuse-dense-configuration",
-            type=Path,
-            help="per-snapshot index configuration whose stored vectors are reused",
-        )
-        command.add_argument(
-            "--reuse-dense-snapshot-id",
-            type=UUID,
-            help="snapshot whose per-snapshot points hold the vectors",
-        )
-        command.add_argument(
             "--reuse-dense-generation-configuration",
             type=Path,
             help="generation configuration whose passage vectors are reused",
@@ -122,27 +110,12 @@ def _vector_source(
     configuration: GenerationIndexConfiguration,
     http: httpx.AsyncClient,
 ) -> DenseVectorSource | None:
-    per_snapshot = args.reuse_dense_configuration
     generation = args.reuse_dense_generation_configuration
-    if per_snapshot is not None and generation is not None:
-        raise ValueError("choose one dense vector source")
     if generation is not None:
         source = load_generation_configuration(generation)
         return GenerationDenseVectorSource(
             GenerationQdrantCollection(source, "passages", http),
             expected=configuration.dense_configuration(),
-        )
-    if per_snapshot is not None:
-        snapshot_id = args.reuse_dense_snapshot_id or getattr(args, "snapshot_id", None)
-        if snapshot_id is None:
-            raise ValueError("--reuse-dense-snapshot-id is required for reuse")
-        return QdrantDenseVectorSource(
-            http,
-            stored=IndexConfiguration.from_dict(
-                json.loads(per_snapshot.read_text("utf-8"))
-            ),
-            expected=configuration.dense_configuration(),
-            snapshot_id=snapshot_id,
         )
     return None
 

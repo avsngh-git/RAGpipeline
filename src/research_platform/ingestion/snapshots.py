@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import hashlib
 import json
 import re
 from collections.abc import Mapping
@@ -38,7 +37,6 @@ class SnapshotValidationReport:
     snapshot_status: str
     member_count: int
     expected_chunk_count: int
-    index_configuration_id: str | None
     issues: tuple[SnapshotIssue, ...]
 
     @property
@@ -54,7 +52,6 @@ class FinalizedSnapshot:
     finalized_at: datetime
     finalized_by: str
     member_count: int
-    index_configuration_id: str
 
 
 @dataclass(frozen=True)
@@ -915,10 +912,8 @@ class SnapshotRepository:
         snapshot_id: UUID,
         *,
         minimum_papers: int = 100,
-        require_snapshot_index: bool = True,
     ) -> SnapshotValidationReport:
-        """Check a snapshot; without ``require_snapshot_index`` the legacy index is
-        not required, because generation verification checks the index instead."""
+        """Check members, evidence and rights; the index is checked per generation."""
         _validate_minimum(minimum_papers)
         async with self._pool.acquire() as connection:
             snapshot = await connection.fetchrow(
@@ -931,7 +926,6 @@ class SnapshotRepository:
                 connection,
                 snapshot,
                 minimum_papers=minimum_papers,
-                require_snapshot_index=require_snapshot_index,
             )
 
     async def finalize(
@@ -940,7 +934,6 @@ class SnapshotRepository:
         *,
         reviewer: str,
         minimum_papers: int = 100,
-        require_snapshot_index: bool = True,
     ) -> FinalizedSnapshot:
         _validate_minimum(minimum_papers)
         if not isinstance(reviewer, str) or not reviewer.strip():
@@ -962,7 +955,6 @@ class SnapshotRepository:
                     connection,
                     snapshot,
                     minimum_papers=minimum_papers,
-                    require_snapshot_index=require_snapshot_index,
                 )
                 if not report.valid:
                     raise SnapshotValidationError(report)
@@ -987,37 +979,7 @@ class SnapshotRepository:
                     finalized_at=row["finalized_at"],
                     finalized_by=reviewer.strip(),
                     member_count=report.member_count,
-                    index_configuration_id=report.index_configuration_id or "",
                 )
-
-    async def require_finalized(self, snapshot_id: UUID) -> FinalizedSnapshot:
-        async with self._pool.acquire() as connection:
-            row = await connection.fetchrow(
-                """
-                SELECT id, name, status, configuration_id, configuration,
-                       finalized_at, finalized_by
-                FROM snapshots WHERE id = $1
-                """,
-                snapshot_id,
-            )
-        if row is None or row["status"] != "finalized":
-            raise ValueError("research requires a finalized snapshot")
-        config = _json_object(row["configuration"])
-        index_configuration_id = config.get("index_configuration_id")
-        if not isinstance(index_configuration_id, str):
-            raise ValueError("finalized snapshot has no index configuration identity")
-        member_count = await self._pool.fetchval(
-            "SELECT count(*) FROM snapshot_items WHERE snapshot_id = $1", snapshot_id
-        )
-        return FinalizedSnapshot(
-            id=row["id"],
-            name=row["name"],
-            configuration_id=row["configuration_id"],
-            finalized_at=row["finalized_at"],
-            finalized_by=row["finalized_by"],
-            member_count=member_count,
-            index_configuration_id=index_configuration_id,
-        )
 
     async def _require_draft(
         self, connection: asyncpg.Connection, snapshot_id: UUID
@@ -1036,7 +998,6 @@ class SnapshotRepository:
         snapshot: Mapping[str, object],
         *,
         minimum_papers: int,
-        require_snapshot_index: bool = True,
     ) -> SnapshotValidationReport:
         snapshot_id = snapshot["id"]
         if not isinstance(snapshot_id, UUID):
@@ -1134,89 +1095,11 @@ class SnapshotRepository:
             else:
                 expected_chunks += chunk_count
 
-        snapshot_configuration = _json_object(snapshot["configuration"])
-        index_configuration_id = snapshot_configuration.get("index_configuration_id")
-        if not isinstance(index_configuration_id, str) or not _SHA256_ID.fullmatch(
-            index_configuration_id
-        ):
-            index_configuration_id = None
-            issues.append(
-                SnapshotIssue(
-                    "missing_index_configuration",
-                    "snapshot configuration must name an index_configuration_id",
-                )
-            )
-        elif require_snapshot_index:
-            index_state = await connection.fetchrow(
-                """
-                SELECT status, expected_count, indexed_count
-                FROM snapshot_index_states
-                WHERE snapshot_id = $1 AND configuration_id = $2
-                """,
-                snapshot_id,
-                index_configuration_id,
-            )
-            if index_state is None:
-                issues.append(
-                    SnapshotIssue(
-                        "index_not_built", "snapshot has no recorded Qdrant index state"
-                    )
-                )
-            elif index_state["status"] != "ready":
-                issues.append(
-                    SnapshotIssue(
-                        "index_not_ready",
-                        f"snapshot index state is {index_state['status']}",
-                    )
-                )
-            elif (
-                index_state["expected_count"] != expected_chunks
-                or index_state["indexed_count"] != expected_chunks
-            ):
-                issues.append(
-                    SnapshotIssue(
-                        "index_count_mismatch",
-                        "PostgreSQL evidence count and reconciled Qdrant count differ",
-                    )
-                )
-            else:
-                evidence_ids = await connection.fetch(
-                    """
-                    SELECT selected.chunk_id AS id
-                    FROM snapshot_item_chunks selected
-                    WHERE selected.snapshot_id = $1
-                    ORDER BY selected.chunk_id
-                    """,
-                    snapshot_id,
-                )
-                expected_ids_sha256 = hashlib.sha256(
-                    "\n".join(row["id"] for row in evidence_ids).encode("utf-8")
-                ).hexdigest()
-                index_state_details = await connection.fetchval(
-                    """
-                    SELECT details FROM snapshot_index_states
-                    WHERE snapshot_id = $1 AND configuration_id = $2
-                    """,
-                    snapshot_id,
-                    index_configuration_id,
-                )
-                details = _json_object(index_state_details)
-                if (
-                    details.get("evidence_ids_sha256") != expected_ids_sha256
-                    or details.get("qdrant_evidence_ids_sha256") != expected_ids_sha256
-                ):
-                    issues.append(
-                        SnapshotIssue(
-                            "index_identity_mismatch",
-                            "recorded Qdrant evidence identities do not match PostgreSQL",
-                        )
-                    )
         return SnapshotValidationReport(
             snapshot_id=snapshot_id,
             snapshot_status=str(snapshot["status"]),
             member_count=member_count,
             expected_chunk_count=expected_chunks,
-            index_configuration_id=index_configuration_id,
             issues=tuple(issues),
         )
 

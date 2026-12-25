@@ -6,14 +6,15 @@ import asyncio
 import hashlib
 from collections.abc import AsyncIterator, Mapping, Sequence
 from contextlib import asynccontextmanager
+from types import SimpleNamespace
 from typing import Any, cast
 from uuid import UUID, uuid4
 
 import pytest
 
 from research_platform.ingestion.generation_build import (
+    GenerationDenseVectorSource,
     PassageInput,
-    QdrantDenseVectorSource,
     build_generation_passages,
     passage_manifest_sha256,
 )
@@ -262,11 +263,8 @@ def test_vector_source_rejects_different_dense_configuration() -> None:
         maximum_input_tokens=512,
     )
     with pytest.raises(ValueError, match="different dense configuration"):
-        QdrantDenseVectorSource(
-            cast(Any, None),
-            stored=other,
-            expected=CONFIGURATION.dense_configuration(),
-            snapshot_id=uuid4(),
+        GenerationDenseVectorSource(
+            cast(Any, SimpleNamespace(configuration=CONFIGURATION)), expected=other
         )
 
 

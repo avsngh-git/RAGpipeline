@@ -2,8 +2,7 @@
 
 A child snapshot copies the published generation's snapshot exactly, adds the newly
 ingested papers, and is finalized automatically by policy. Its index integrity is
-checked by generation verification before the published pointer moves, so the legacy
-per-snapshot index is not required.
+checked by generation verification before the published pointer moves.
 """
 
 from __future__ import annotations
@@ -237,7 +236,6 @@ class GenerationAppender:
         report = await self._snapshots.validate(
             snapshot_id,
             minimum_papers=len(members) + len(added),
-            require_snapshot_index=False,
         )
         rejected = {
             issue.paper_id: issue.code
@@ -259,7 +257,6 @@ class GenerationAppender:
                 snapshot_id,
                 reviewer=ONLINE_REVIEWER,
                 minimum_papers=len(members) + len(added),
-                require_snapshot_index=False,
             )
         except ValueError as error:
             raise AppendValidationError(

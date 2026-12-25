@@ -121,7 +121,7 @@ class _Snapshots:
 
     async def validate(self, snapshot_id: UUID, **kwargs: object):
         self.validated.append(kwargs)
-        return SnapshotValidationReport(CHILD, "draft", 0, 0, None, self.issues)
+        return SnapshotValidationReport(CHILD, "draft", 0, 0, self.issues)
 
     async def finalize(self, snapshot_id: UUID, **kwargs: object) -> None:
         self.finalized = kwargs
@@ -229,9 +229,7 @@ def test_child_copies_parent_members_and_adds_new(
     assert snapshots.finalized == {
         "reviewer": ONLINE_REVIEWER,
         "minimum_papers": 3,
-        "require_snapshot_index": False,
     }
-    assert snapshots.validated[0]["require_snapshot_index"] is False
     assert calls == ["build", "sync", "verify", "publish:2"]
     assert (report.generation, report.snapshot_id, report.added_papers) == (
         2,

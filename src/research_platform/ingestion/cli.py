@@ -51,19 +51,12 @@ from research_platform.ingestion.discovery_repository import (
 )
 from research_platform.ingestion.embeddings import (
     E5SmallV2Embedder,
-    create_embedder_for_configuration,
 )
 from research_platform.ingestion.evidence import ChunkingConfig
 from research_platform.ingestion.evidence_repository import EvidenceRepository
 from research_platform.ingestion.generation_cli import (
     add_generation_commands,
     execute_generation_command,
-)
-from research_platform.ingestion.indexing import (
-    IndexConfiguration,
-    IndexRepository,
-    QdrantIndex,
-    rebuild_snapshot_index,
 )
 from research_platform.ingestion.manifest_report import build_manifest_review_report
 from research_platform.ingestion.membership import MembershipDecision
@@ -267,40 +260,6 @@ def build_parser() -> argparse.ArgumentParser:
     apply_corrections.add_argument("--snapshot-id", type=UUID, required=True)
     apply_corrections.add_argument("--corrections", type=Path, required=True)
 
-    index_commands = commands.add_parser(
-        "index", help="inspect a snapshot's rebuildable Qdrant index"
-    )
-    index_subcommands = index_commands.add_subparsers(
-        dest="index_command", required=True
-    )
-    inspect_index = index_subcommands.add_parser(
-        "inspect",
-        help="show the exact snapshot point count without printing evidence IDs",
-    )
-    inspect_index.add_argument("--snapshot-id", type=UUID, required=True)
-    inspect_index.add_argument("--configuration", type=Path, required=True)
-
-    rebuild_index = index_subcommands.add_parser(
-        "rebuild", help="embed permitted snapshot evidence and reconcile Qdrant"
-    )
-    rebuild_index.add_argument("--snapshot-id", type=UUID, required=True)
-    rebuild_index.add_argument("--configuration", type=Path, required=True)
-    rebuild_index.add_argument(
-        "--device", choices=("auto", "cpu", "cuda"), default="auto"
-    )
-    rebuild_index.add_argument("--precision", choices=("fp32", "fp16"), default="fp32")
-
-    query_index = index_subcommands.add_parser(
-        "query", help="search one snapshot with its configured local embedding model"
-    )
-    query_index.add_argument("--snapshot-id", type=UUID, required=True)
-    query_index.add_argument("--configuration", type=Path, required=True)
-    query_index.add_argument("--query", required=True)
-    query_index.add_argument("--limit", type=int, default=10)
-    query_index.add_argument(
-        "--device", choices=("auto", "cpu", "cuda"), default="auto"
-    )
-
     jobs = commands.add_parser("jobs", help="run and inspect ingestion jobs")
     job_commands = jobs.add_subparsers(dest="job_command", required=True)
     job_start = job_commands.add_parser(
@@ -493,9 +452,6 @@ async def _execute(args: argparse.Namespace) -> None:
     if args.command == "storage" and args.storage_command == "inspect":
         await _execute_storage_inspect(args)
         return
-    if args.command == "index" and args.index_command == "inspect":
-        await _execute_index_inspect(args, Settings())
-        return
     settings = Settings()
     await apply_migrations(settings.database_url)
     pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=2)
@@ -522,8 +478,6 @@ async def _execute(args: argparse.Namespace) -> None:
             await _execute_snapshots(args, SnapshotRepository(pool))
         elif args.command == "jobs":
             await _execute_jobs(args, settings, pool)
-        elif args.command == "index":
-            await _execute_index_operation(args, settings, pool)
         elif args.command == "generations":
             await execute_generation_command(args, settings, pool)
         elif args.command == "storage" and args.storage_command == "cleanup":
@@ -532,39 +486,6 @@ async def _execute(args: argparse.Namespace) -> None:
             await _execute_cleanup_preview(args, ArtifactRepository(pool))
     finally:
         await pool.close()
-
-
-async def _execute_index_inspect(args: argparse.Namespace, settings: Settings) -> None:
-    configuration = _load_index_configuration(args.configuration)
-    async with httpx.AsyncClient(
-        base_url=settings.qdrant_url.rstrip("/"), timeout=5
-    ) as http:
-        index = QdrantIndex(configuration, http)
-        if await index.collection_exists():
-            await index.ensure_collection()
-            count = await index.count_snapshot(args.snapshot_id)
-            evidence_ids = await index.scroll_snapshot_ids(
-                args.snapshot_id, page_size=100
-            )
-        else:
-            count = 0
-            evidence_ids = ()
-    if len(evidence_ids) != count:
-        raise RuntimeError(
-            f"Qdrant exact count is {count}, but scroll returned {len(evidence_ids)} IDs"
-        )
-    print(
-        json.dumps(
-            {
-                "snapshot_id": str(args.snapshot_id),
-                "configuration_id": configuration.configuration_id,
-                "collection_name": configuration.collection_name,
-                "point_count": count,
-                "reconciled_evidence_id_count": len(evidence_ids),
-            },
-            indent=2,
-        )
-    )
 
 
 def _load_retrieval_profile(path: Path) -> RetrievalProfile:
@@ -583,11 +504,6 @@ def _load_retrieval_profile(path: Path) -> RetrievalProfile:
     return RetrievalProfile.from_dict(_mapping(raw, "retrieval profile"))
 
 
-def _load_index_configuration(path: Path) -> IndexConfiguration:
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    return IndexConfiguration.from_dict(_mapping(raw, "index configuration"))
-
-
 def _load_chunking_configuration(path: Path) -> ChunkingConfig:
     contents = path.read_text(encoding="utf-8")
     raw = (
@@ -596,51 +512,6 @@ def _load_chunking_configuration(path: Path) -> ChunkingConfig:
         else json.loads(contents)
     )
     return ChunkingConfig.from_dict(_mapping(raw, "chunking configuration"))
-
-
-async def _execute_index_operation(
-    args: argparse.Namespace,
-    settings: Settings,
-    pool: asyncpg.Pool,
-) -> None:
-    configuration = _load_index_configuration(args.configuration)
-    embedder = create_embedder_for_configuration(
-        configuration,
-        device=args.device,
-        precision=getattr(args, "precision", "fp32"),
-    )
-    async with httpx.AsyncClient(
-        base_url=settings.qdrant_url.rstrip("/"), timeout=30
-    ) as http:
-        index = QdrantIndex(configuration, http)
-        if args.index_command == "rebuild":
-            report = await rebuild_snapshot_index(
-                IndexRepository(pool), index, embedder, args.snapshot_id
-            )
-            print(json.dumps(asdict(report), indent=2, default=str))
-            return
-        if args.index_command == "query":
-            if args.limit <= 0:
-                raise ValueError("query limit must be positive")
-            query_vector = await embedder.embed_query(
-                args.query, configuration=configuration
-            )
-            matches = await index.query_snapshot(
-                query_vector, args.snapshot_id, limit=args.limit
-            )
-            print(
-                json.dumps(
-                    {
-                        "snapshot_id": str(args.snapshot_id),
-                        "configuration_id": configuration.configuration_id,
-                        "matches": [asdict(match) for match in matches],
-                    },
-                    indent=2,
-                    default=str,
-                )
-            )
-            return
-        raise ValueError("unsupported index operation")
 
 
 async def _execute_jobs(
@@ -1238,7 +1109,7 @@ async def _execute_reviewed_corrections(
                 "corrections_sha256": correction_hash,
                 "reviewer": reviewer.strip(),
                 "results": results,
-                "index_rebuild_required": True,
+                "generation_build_required": True,
             },
             indent=2,
         )

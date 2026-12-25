@@ -47,14 +47,6 @@ from research_platform.ingestion.evidence_repository import (
     EvidenceConflict,
     EvidenceRepository,
 )
-from research_platform.ingestion.indexing import (
-    IndexConfiguration,
-    IndexConfigurationMismatch,
-    IndexRepository,
-    QdrantIndex,
-    VectorEmbedder,
-    rebuild_snapshot_index,
-)
 from research_platform.ingestion.manifest_report import build_manifest_review_report
 from research_platform.ingestion.openalex import (
     OpenAlexClient,
@@ -1509,316 +1501,7 @@ def test_chunks_with_new_configuration_reuse_persisted_extraction(
             assert parent_member.extraction_id == variant_member.extraction_id
             assert parent_member.chunk_count == len(parent_chunk_ids)
             assert variant_member.chunk_count == len(variant_chunk_ids)
-            variant_index_configuration = IndexConfiguration(
-                collection_name=f"phase1-{uuid4().hex}",
-                embedding_model="integration-fixture",
-                embedding_revision="v1",
-                preprocessing_revision="raw-text-v1",
-                vector_size=2,
-                distance="Cosine",
-                batch_size=1,
-                maximum_input_tokens=32,
-            )
-            index_repository = IndexRepository(pool)
-            index_inputs = await index_repository.load_snapshot_inputs(
-                variant_snapshot_id, variant_index_configuration
-            )
-            assert len(index_inputs) == len(variant_chunk_ids)
-            assert {item.evidence_id for item in index_inputs} == variant_chunk_ids
-            parent_index_configuration = IndexConfiguration(
-                collection_name=f"phase2-parent-{uuid4().hex}",
-                embedding_model="integration-fixture",
-                embedding_revision="v1",
-                preprocessing_revision="raw-text-v1",
-                vector_size=2,
-                distance="Cosine",
-                batch_size=2,
-                maximum_input_tokens=32,
-            )
-            variant_index_configuration = IndexConfiguration(
-                collection_name=f"phase2-variant-{uuid4().hex}",
-                embedding_model="integration-fixture",
-                embedding_revision="v1",
-                preprocessing_revision="raw-text-v1",
-                vector_size=2,
-                distance="Cosine",
-                batch_size=2,
-                maximum_input_tokens=32,
-            )
-            async with httpx.AsyncClient(
-                base_url=TEST_QDRANT_URL.rstrip("/"), timeout=10
-            ) as qdrant_http:
-                try:
-                    parent_index = QdrantIndex(parent_index_configuration, qdrant_http)
-                    variant_index = QdrantIndex(
-                        variant_index_configuration, qdrant_http
-                    )
-                    await rebuild_snapshot_index(
-                        IndexRepository(pool),
-                        parent_index,
-                        _IntegrationEmbedder(),
-                        snapshot_id,
-                    )
-                    await rebuild_snapshot_index(
-                        IndexRepository(pool),
-                        variant_index,
-                        _IntegrationEmbedder(),
-                        variant_snapshot_id,
-                    )
-                    parent_hits = await parent_index.query_snapshot(
-                        (1.0, 0.0), snapshot_id, limit=10
-                    )
-                    variant_hits = await variant_index.query_snapshot(
-                        (1.0, 0.0), variant_snapshot_id, limit=10
-                    )
-                    assert {hit.evidence_id for hit in parent_hits} == parent_chunk_ids
-                    assert {
-                        hit.evidence_id for hit in variant_hits
-                    } == variant_chunk_ids
-                finally:
-                    for collection_name in (
-                        parent_index_configuration.collection_name,
-                        variant_index_configuration.collection_name,
-                    ):
-                        response = await qdrant_http.delete(
-                            f"/collections/{collection_name}"
-                        )
-                        if response.status_code not in {200, 404}:
-                            response.raise_for_status()
         finally:
-            await pool.close()
-
-    asyncio.run(exercise())
-
-
-class _IntegrationEmbedder(VectorEmbedder):
-    async def embed(
-        self, texts: tuple[str, ...] | list[str], *, configuration: IndexConfiguration
-    ) -> tuple[tuple[float, ...], ...]:
-        return tuple((1.0, 0.0) for _text in texts)
-
-
-def test_permitted_evidence_rebuilds_and_queries_a_snapshot_index(
-    tmp_path: Path, monkeypatch: pytest.MonkeyPatch
-) -> None:
-    assert TEST_DATABASE_URL is not None
-    assert TEST_QDRANT_URL is not None
-
-    async def exercise() -> None:
-        await apply_migrations(TEST_DATABASE_URL)
-        pool = await asyncpg.create_pool(TEST_DATABASE_URL, min_size=1, max_size=2)
-        assert pool is not None
-        paper_id = f"W{uuid4().int}"
-        snapshot_id: UUID | None = None
-        configuration = IndexConfiguration(
-            collection_name=f"phase1-{uuid4().hex}",
-            embedding_model="integration-fixture",
-            embedding_revision="v1",
-            preprocessing_revision="raw-text-v1",
-            vector_size=2,
-            distance="Cosine",
-            batch_size=1,
-            maximum_input_tokens=32,
-        )
-        try:
-            async with pool.acquire() as connection:
-                await connection.execute(
-                    "INSERT INTO papers (id, title, publication_year) VALUES ($1, 'Index fixture', 2024)",
-                    paper_id,
-                )
-                document_id = await connection.fetchval(
-                    """
-                    INSERT INTO documents
-                        (paper_id, source_type, version, status)
-                    VALUES ($1, 'integration-test', 'v1', 'acquired')
-                    RETURNING id
-                    """,
-                    paper_id,
-                )
-            assert isinstance(document_id, UUID)
-            content = b"%PDF-1.7\nindex integration fixture\n%%EOF\n"
-            artifact = await ArtifactStore(
-                tmp_path / "index-artifacts",
-                maximum_file_bytes=1024,
-                maximum_store_bytes=2048,
-            ).store_pdf(_byte_chunks(content))
-            permission = PermissionEvidence(
-                source_name="integration-test",
-                source_url=f"https://example.org/{paper_id}.pdf",
-                license_id="cc-by",
-                basis="Synthetic integration fixture permission.",
-                terms_url="https://creativecommons.org/licenses/by/4.0/",
-                checked_at=datetime.now(timezone.utc),
-                reviewer="integration-test-reviewer",
-                storage_permitted=True,
-                indexing_permitted=True,
-            )
-            artifact_association_id = await ArtifactRepository(pool).record_download(
-                document_id, artifact, permission
-            )
-            extraction_id = uuid4()
-            section = ExtractedSection(
-                ordinal=0,
-                heading_path=("Results",),
-                text="alpha beta gamma",
-                source_location=SourceLocation(page_index_zero_based=1),
-            )
-            extraction = ExtractionResult(
-                document_id=document_id,
-                extraction_id=extraction_id,
-                extractor_name="synthetic",
-                extractor_revision="fixture-1",
-                configuration_id="sha256:" + "c" * 64,
-                status="completed",
-                source_artifact_id=artifact_association_id,
-                sections=(section,),
-                configuration={"fixture": True},
-            )
-            units = chunk_section(
-                section,
-                document_id=document_id,
-                extraction_id=extraction_id,
-                config=ChunkingConfig(2, 0, 4),
-                tokenizer=_WordOffsetTokenizer(),
-            )
-            evidence_repository = EvidenceRepository(pool)
-            await evidence_repository.persist(extraction, units)
-            stored_extraction = await evidence_repository.load_for_correction(
-                extraction_id
-            )
-            assert stored_extraction.result.sections == (section,)
-            assert stored_extraction.source_pdf_sha256 == artifact.sha256
-            snapshot_id = await pool.fetchval(
-                """
-                INSERT INTO snapshots (name, configuration_id, configuration, code_revision)
-                VALUES ($1, $2, $3::jsonb, 'integration-test') RETURNING id
-                """,
-                f"index-snapshot-{uuid4().hex}",
-                "sha256:" + "d" * 64,
-                json.dumps({"fixture": True}),
-            )
-            assert isinstance(snapshot_id, UUID)
-            await pool.execute(
-                """
-                INSERT INTO snapshot_items
-                    (snapshot_id, paper_id, document_id, extraction_id, selection_reason)
-                VALUES ($1, $2, $3, $4, 'synthetic test membership')
-                """,
-                snapshot_id,
-                paper_id,
-                document_id,
-                extraction_id,
-            )
-            await pool.executemany(
-                """
-                INSERT INTO snapshot_item_chunks
-                    (snapshot_id, paper_id, document_id, extraction_id, chunk_id)
-                VALUES ($1, $2, $3, $4, $5)
-                """,
-                [
-                    (snapshot_id, paper_id, document_id, extraction_id, unit.id)
-                    for unit in units
-                ],
-            )
-            async with httpx.AsyncClient(
-                base_url=TEST_QDRANT_URL.rstrip("/"), timeout=10
-            ) as http:
-                index = QdrantIndex(configuration, http)
-                first = await rebuild_snapshot_index(
-                    IndexRepository(pool), index, _IntegrationEmbedder(), snapshot_id
-                )
-                repository = IndexRepository(pool)
-                repeated = await rebuild_snapshot_index(
-                    repository, index, _IntegrationEmbedder(), snapshot_id
-                )
-                concurrent = await asyncio.gather(
-                    rebuild_snapshot_index(
-                        repository, index, _IntegrationEmbedder(), snapshot_id
-                    ),
-                    rebuild_snapshot_index(
-                        repository, index, _IntegrationEmbedder(), snapshot_id
-                    ),
-                )
-                assert first.expected_count == repeated.expected_count == 2
-                assert first.indexed_count == repeated.indexed_count == 2
-                assert all(report.indexed_count == 2 for report in concurrent)
-                assert first.batch_count == 2
-                assert await index.count_snapshot(snapshot_id) == 2
-                evidence_ids = await index.scroll_snapshot_ids(snapshot_id)
-                assert set(evidence_ids) == {unit.id for unit in units}
-                matches = await index.query_snapshot((1.0, 0.0), snapshot_id, limit=5)
-                assert {match.evidence_id for match in matches} == {
-                    unit.id for unit in units
-                }
-                assert all(
-                    match.payload["index_configuration_id"]
-                    == configuration.configuration_id
-                    for match in matches
-                )
-                incompatible_configuration = IndexConfiguration(
-                    collection_name=configuration.collection_name,
-                    embedding_model="other-model",
-                    embedding_revision="v1",
-                    preprocessing_revision="raw-text-v1",
-                    vector_size=3,
-                    distance="Cosine",
-                    batch_size=1,
-                    maximum_input_tokens=32,
-                )
-                mismatch = QdrantIndex(incompatible_configuration, http)
-                with pytest.raises(IndexConfigurationMismatch, match="dimensions"):
-                    await mismatch.ensure_collection()
-                with pytest.raises(IndexConfigurationMismatch, match="assigned"):
-                    await IndexRepository(pool).set_index_state(
-                        snapshot_id,
-                        incompatible_configuration,
-                        status="building",
-                        expected_count=2,
-                        indexed_count=0,
-                        details={},
-                    )
-                state = await pool.fetchrow(
-                    """
-                    SELECT status, expected_count, indexed_count
-                    FROM snapshot_index_states
-                    WHERE snapshot_id = $1 AND configuration_id = $2
-                    """,
-                    snapshot_id,
-                    configuration.configuration_id,
-                )
-                assert state is not None
-                assert (
-                    state["status"],
-                    state["expected_count"],
-                    state["indexed_count"],
-                ) == (
-                    "ready",
-                    2,
-                    2,
-                )
-        finally:
-            async with httpx.AsyncClient(
-                base_url=TEST_QDRANT_URL.rstrip("/"), timeout=5
-            ) as http:
-                response = await http.delete(
-                    f"/collections/{configuration.collection_name}"
-                )
-                if response.status_code not in {200, 404}:
-                    response.raise_for_status()
-            if snapshot_id is not None:
-                async with pool.acquire() as connection:
-                    await connection.execute(
-                        "DELETE FROM snapshot_index_states WHERE snapshot_id = $1",
-                        snapshot_id,
-                    )
-                    await connection.execute(
-                        "DELETE FROM snapshot_items WHERE snapshot_id = $1", snapshot_id
-                    )
-                    await connection.execute(
-                        "DELETE FROM snapshots WHERE id = $1", snapshot_id
-                    )
-            # Permission evidence is intentionally immutable; the disposable test
-            # database owns cleanup for this fixture.
             await pool.close()
 
     asyncio.run(exercise())
@@ -1984,7 +1667,7 @@ def test_job_leases_recover_and_stage_attempts_checkpoint() -> None:
     asyncio.run(exercise())
 
 
-def test_snapshot_finalization_requires_100_indexed_permitted_papers() -> None:
+def test_snapshot_finalization_requires_100_permitted_papers() -> None:
     assert TEST_DATABASE_URL is not None
 
     async def exercise() -> None:
@@ -2001,20 +1684,7 @@ def test_snapshot_finalization_requires_100_indexed_permitted_papers() -> None:
         section_ids = [uuid4() for _ in paper_ids]
         artifact_id = uuid4()
         evidence_ids = [f"snapshot-evidence-{suffix}-{index}" for index in range(100)]
-        evidence_ids_sha256 = hashlib.sha256(
-            "\n".join(sorted(evidence_ids)).encode("utf-8")
-        ).hexdigest()
         snapshot_id: UUID | None = None
-        index_configuration = IndexConfiguration(
-            collection_name=f"snapshot-{suffix[:20]}",
-            embedding_model="fixture-model",
-            embedding_revision="fixture-v1",
-            preprocessing_revision="raw-v1",
-            vector_size=2,
-            distance="Cosine",
-            batch_size=10,
-            maximum_input_tokens=32,
-        )
         try:
             async with pool.acquire() as connection:
                 await connection.executemany(
@@ -2153,9 +1823,7 @@ def test_snapshot_finalization_requires_100_indexed_permitted_papers() -> None:
             snapshot_id = await repository.create_draft(
                 name=f"snapshot-{suffix}",
                 configuration_id="sha256:" + "7" * 64,
-                configuration={
-                    "index_configuration_id": index_configuration.configuration_id
-                },
+                configuration={"schema_version": 1},
                 code_revision="integration-test",
             )
             for paper_id, document_id, extraction_id in zip(
@@ -2168,29 +1836,6 @@ def test_snapshot_finalization_requires_100_indexed_permitted_papers() -> None:
                     extraction_id=extraction_id,
                     selection_reason="Synthetic finalization fixture",
                 )
-            await pool.execute(
-                "INSERT INTO index_configurations (configuration_id, configuration) VALUES ($1, $2::jsonb)",
-                index_configuration.configuration_id,
-                json.dumps(index_configuration.to_dict()),
-            )
-            await pool.execute(
-                """
-                INSERT INTO snapshot_index_states
-                    (snapshot_id, configuration_id, collection_name, status,
-                     expected_count, indexed_count, details)
-                VALUES ($1, $2, $3, 'ready', 100, 100, $4::jsonb)
-                """,
-                snapshot_id,
-                index_configuration.configuration_id,
-                index_configuration.collection_name,
-                json.dumps(
-                    {
-                        "evidence_ids_sha256": evidence_ids_sha256,
-                        "qdrant_evidence_ids_sha256": evidence_ids_sha256,
-                    }
-                ),
-            )
-
             report = await repository.validate(snapshot_id)
             assert report.valid is True
             assert report.member_count == 100
@@ -2204,35 +1849,15 @@ def test_snapshot_finalization_requires_100_indexed_permitted_papers() -> None:
             assert inspected_member.chunk_count == 1
             assert inspected_member.table_count == 0
             assert not hasattr(inspected_member, "text")
-            await pool.execute(
-                "UPDATE snapshot_index_states SET details = '{}'::jsonb WHERE snapshot_id = $1",
-                snapshot_id,
-            )
-            mismatch_report = await repository.validate(snapshot_id)
-            assert "index_identity_mismatch" in {
-                issue.code for issue in mismatch_report.issues
-            }
             with pytest.raises(SnapshotValidationError):
-                await repository.finalize(snapshot_id, reviewer="integration-reviewer")
-            await pool.execute(
-                """
-                UPDATE snapshot_index_states SET details = $2::jsonb
-                WHERE snapshot_id = $1
-                """,
-                snapshot_id,
-                json.dumps(
-                    {
-                        "evidence_ids_sha256": evidence_ids_sha256,
-                        "qdrant_evidence_ids_sha256": evidence_ids_sha256,
-                    }
-                ),
-            )
+                await repository.finalize(
+                    snapshot_id, reviewer="integration-reviewer", minimum_papers=101
+                )
             finalized = await repository.finalize(
                 snapshot_id, reviewer="integration-reviewer"
             )
             assert finalized.member_count == 100
             assert finalized.finalized_by == "integration-reviewer"
-            assert (await repository.require_finalized(snapshot_id)).id == snapshot_id
             with pytest.raises(ValueError, match="draft snapshots"):
                 await repository.add_member(
                     snapshot_id,

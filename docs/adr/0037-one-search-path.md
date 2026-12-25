@@ -37,5 +37,7 @@ Ends the fallback kept by [ADR-0022](0022-phase35-qdrant-search-and-content.md).
 - Ranking, results and the active profile do not change.
 - A profile that names the BM25S index is refused at startup. To replay Phase 2 measurements that used
   BM25S or E5, check out a commit from before this change.
-- `index rebuild` and its per-snapshot collections remain, because a snapshot can only be finalized once
-  that index is complete. Search does not read them. Removing that requirement is a separate change.
+- `index rebuild` and its per-snapshot collections stayed at first, because finalizing a snapshot required
+  them. Removed on 2026-12-25: finalizing checks evidence and rights only, and `generations verify` checks
+  the index before `publish` can serve it. The `snapshot_index_states` table stays, so that older library
+  bundles still load.
