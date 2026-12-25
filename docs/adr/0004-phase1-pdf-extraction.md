@@ -39,7 +39,7 @@ locations. It does not interpret figure pixels or create chart summaries. The
 original permitted PDF remains the source for visual inspection.
 
 Use the numerical and human-review acceptance gates in
-[the comparison report](../reference/phase-1-extraction-comparison.md). Revisit
+[the comparison report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-extraction-comparison.md). Revisit
 the heuristic, parser or threshold only with new measured evidence and a revised
 ADR.
 

@@ -4,9 +4,9 @@
 the selected profile passed warm p95 at 894.3 ms against the 2,000 ms gate, while six
 quality/source gates failed. Phase 2 remains open and the v12 set is sealed from
 tuning. Use development data for repairs, then prepare a new source-reviewed held-out
-set. See the [completion plan](../plans/phase-2-improvement-plan.md),
-[handoff](../plans/phase-2-agent-handoff.md), and
-[current acceptance report](../reference/phase-2-acceptance-report.md).
+set. See the [completion plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-improvement-plan.md),
+[handoff](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-agent-handoff.md), and
+[current acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md).
 
 ## Service boundary
 
@@ -147,7 +147,7 @@ Phase 3.5 cutover (P35-17, 2026-10-05). The default configuration is
 Qdrant serves evidence content, dense search and `scientific_bm25` lexical search from the
 published generation of that configuration (`research-passages-gte-bm25-v1`,
 `research-papers-gte-bm25-v1`). v10-qdrant inherits the Phase 2 acceptance through the
-[lexical parity report](../reference/phase-3.5-lexical-parity-report.md).
+[lexical parity report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-lexical-parity-report.md).
 
 This is the only search path. The in-process BM25S engine, evidence text read from PostgreSQL and the
 E5 profiles were removed ([ADR-0037](../adr/0037-one-search-path.md)). To replay a Phase 2
@@ -401,7 +401,7 @@ not assert answerability or claim support.
 ## Development evaluation and source review
 
 The tracked development decisions and sanitized metrics are in
-[the Phase 2 report](../research/phase-2-development-report.md). Full local result
+[the Phase 2 report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-report.md). Full local result
 records and the replay scripts are access-restricted under
 `local-reference/phase2-runs/p2-14-validation/`; they are intentionally excluded from
 Git with the raw query/passage/candidate provenance. On the original WSL workspace,
@@ -446,9 +446,9 @@ python local-reference/phase2-runs/p2-14-validation/inspect-source-only-table-co
 
 Those scripts depend on ignored local review inputs and the original workspace path.
 Their sanitized conclusions are in
-[the q12/q14 table audit](../research/phase-2-q12-q14-table-candidate-audit.md).
+[the q12/q14 table audit](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-q12-q14-table-candidate-audit.md).
 Source judgments and table checks follow the
-[Phase 2 evaluation protocol](../plans/phase-2-evaluation-protocol.md). Keep held-out
+[Phase 2 evaluation protocol](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-evaluation-protocol.md). Keep held-out
 query text, cards, labels, and all `*origins.json` files sealed until the local
 implementation/CI gate and freeze checks pass.
 

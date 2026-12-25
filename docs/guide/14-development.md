@@ -36,7 +36,7 @@ Other top-level directories:
 | `benchmarks/` | Frozen retrieval profiles, acceptance configurations, scripted regression cases |
 | `configs/` | Versioned JSON configurations and Ollama model files |
 | `scripts/` | Demo loader and smoke test, migration wrapper, index export and generator checks. Finished one-time assessment and experiment scripts are kept in the `v1.0.0` tag |
-| `docs/` | This guide, ADRs, operations guides, reports, plans and the specification |
+| `docs/` | The design, this guide, ADRs, operations guides and measured results |
 | `local-reference/`, `manifests/`, `data/` | Git-ignored private data: review files, indexes, model caches, artifacts, run outputs |
 
 ### Architectural rules enforced by tests
@@ -101,14 +101,14 @@ Regenerate a lock only after a deliberate environment change; see the [serving e
 
 ## How changes are decided
 
-The [project specification](../agents/scientific-research-platform-source-of-truth.md) is the authority. It marks decisions as **LOCKED** (change only through the decision process) or **OPEN**.
+The [design](../design.md) says what the project is for and which rules it keeps. The owner decides about changes to them.
 
-- A material change to scope, architecture, core technology, public API, data model, evaluation contract, deployment or security needs a short **ADR** in [`docs/adr/`](../adr/) (context, decision, alternatives, consequences). It also needs the owner's approval if it alters a LOCKED decision, and an update to the specification in the same change.
-- Changing a retrieval model or ranking setting needs new development evidence **and** a fresh held-out set. Spent held-out sets cannot be reused for tuning.
+- A material change to scope, architecture, core technology, public API, data model, deployment or security needs a short **ADR** in [`docs/adr/`](../adr/) (context, decision, evidence, consequences) and an update to the design in the same change.
+- Changing a retrieval model or ranking setting needs a comparison with the current version on questions that were not used for tuning, with the pass rule written down first.
 - Work is tracked in [GitHub Issues](https://github.com/avsngh-git/RAGpipeline/issues): one card per pull request, a branch named after the card, and `Closes #N` in the pull request. See [`docs/agents/issue-tracker.md`](../agents/issue-tracker.md).
 - Domain vocabulary lives in [`CONTEXT.md`](../../CONTEXT.md). Use its terms, and add new ones there.
 
-Before a material contribution, answer the specification's [agent operating checklist](../agents/scientific-research-platform-source-of-truth.md#24-agent-operating-checklist). Which phase does it serve? Does it duplicate logic across API, LangGraph and MCP? What tests prove it? What telemetry makes it diagnosable? Can it run in the small profile?
+Before a material contribution, ask: What should get better, and how will you measure it? Does it repeat logic that the API, LangGraph or MCP already has? What tests prove it?
 
 ## Private data
 

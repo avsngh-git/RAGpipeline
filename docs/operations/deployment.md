@@ -190,7 +190,7 @@ matching Qdrant snapshots or rebuild the derived index if needed. The release wo
 promotes images and creates releases; the repository has no automatic deployment step.
 See [ADR-0033](../adr/0033-phase6-delivery-without-hosting.md), the
 [release workflow](../../.github/workflows/release.yml), and the
-[rollback requirements](../agents/scientific-research-platform-source-of-truth.md).
+[rollback requirements](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md).
 
 ## Failure recovery
 

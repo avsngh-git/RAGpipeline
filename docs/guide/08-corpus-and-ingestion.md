@@ -13,11 +13,11 @@ The corpus is what every search and answer depends on, so building it is deliber
 | Source PDFs | 116,492,245 bytes |
 | Served as | Collection `research-corpus`, generation 1, Qdrant collections `research-passages-gte-bm25-v1` and `research-papers-gte-bm25-v1` |
 
-The acceptance evidence is in the [100-paper acceptance report](../reference/phase-1-100-paper-acceptance-report.md): 269 of 269 sampled numeric values were present, 102 table reviews were recorded, and 44,277 PostgreSQL and Qdrant evidence IDs reconciled.
+The acceptance evidence is in the [100-paper acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-100-paper-acceptance-report.md): 269 of 269 sampled numeric values were present, 102 table reviews were recorded, and 44,277 PostgreSQL and Qdrant evidence IDs reconciled.
 
 ## Rules that shape the workflow
 
-These come from the [corpus policy](../agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked):
+These come from the [corpus policy](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked):
 
 - **Permission before storage.** Downloadability is not permission. Each document version records its license, source URL, acquisition time, checksum, and separate decisions for storage, indexing and public display.
 - **One paper, many versions.** A paper is the logical work; a snapshot indexes one selected document version per paper, preferring the published version.
@@ -49,7 +49,7 @@ flowchart TD
 6. **Finalize.** `snapshots validate` checks evidence, rights and Qdrant reconciliation. `snapshots finalize --reviewer NAME` freezes the snapshot, requiring 100 papers by default.
 7. **Publish.** `generations build` embeds and indexes the snapshot into the generation's collections. `sync-papers` updates paper records, `verify` checks everything against PostgreSQL, and `publish` moves the serving pointer.
 
-The extraction choice (Docling's standard pipeline, with a Granite-Docling VLM used only as a review aid for hard tables) and its thresholds are in [ADR-0004](../adr/0004-phase1-pdf-extraction.md) and the [extraction comparison](../reference/phase-1-extraction-comparison.md).
+The extraction choice (Docling's standard pipeline, with a Granite-Docling VLM used only as a review aid for hard tables) and its thresholds are in [ADR-0004](../adr/0004-phase1-pdf-extraction.md) and the [extraction comparison](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-extraction-comparison.md).
 
 ## Index generations
 

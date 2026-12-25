@@ -6,7 +6,7 @@ date: 2026-10-12
 # Phase 5: which evidence text an external client may receive
 
 Accepted by the project owner on 2026-10-12 in the Phase 5 planning interview
-([owner decisions](../reference/phase-5-owner-decisions.md), Q6 and Q11). It is the first
+([owner decisions](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-5-owner-decisions.md), Q6 and Q11). It is the first
 decision on passage exposure since section 9.4 said "public passage exposure requires a
 separate decision".
 

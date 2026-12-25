@@ -40,7 +40,7 @@ follow-up work, and reported conclusions are limited accordingly.
 
 The Phase 2 profile and its accepted model, lexical, selection and ranking choices are
 recorded in [ADR-0012](0012-phase2-accepted-retrieval-profile.md). The
-[source of truth](../agents/scientific-research-platform-source-of-truth.md#94-phase-2-retrieval-and-evaluation-policy--locked)
-owns the approved policy. The [roadmap](../plans/phase-2-retrieval-evaluation.md)
-and [evaluation protocol](../plans/phase-2-evaluation-protocol.md) define execution.
+[source of truth](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md#94-phase-2-retrieval-and-evaluation-policy--locked)
+owns the approved policy. The [roadmap](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-retrieval-evaluation.md)
+and [evaluation protocol](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-evaluation-protocol.md) define execution.
 Exact persistence/schema changes require a separate implementation ADR when needed.

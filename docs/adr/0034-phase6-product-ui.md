@@ -6,7 +6,7 @@ date: 2026-10-23
 # Phase 6: a usable research UI over the run record
 
 Accepted by the project owner on 2026-10-23 in the Phase 6 UI interview
-([owner decisions](../reference/phase-6-owner-decisions.md), entry 2). It amends
+([owner decisions](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-owner-decisions.md), entry 2). It amends
 [ADR-0033](0033-phase6-delivery-without-hosting.md) decisions 4, 7 and 8. Section 3.2's LOCKED
 non-goal ("an elaborate frontend that competes with the retrieval and systems work") is unchanged:
 the owner and the assistant read this UI as within it, because it adds no framework, no build step

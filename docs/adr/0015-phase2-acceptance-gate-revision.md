@@ -12,7 +12,7 @@ none are human-verified.
 
 - **v13 result.** Under [ADR-0014](0014-phase2-acceptance-method.md), the enlarged v13 held-out set (30 families)
   failed 10 of 14 gates. The failures were paper nDCG@10 (0.686 against 0.80) and three evidence gates.
-- **Development diagnosis.** The [development diagnosis](../research/phase-2-development-diagnosis-post-v13.md)
+- **Development diagnosis.** The [development diagnosis](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-diagnosis-post-v13.md)
   rebuilt the 21 development families using the v13 pooling and judging method.
   - The selected profile clears the paper gate only on the ten calibration families (0.810).
   - On q11–q19 it scores 0.685 on paper nDCG and 0.414 on evidence nDCG, close to v13's paper score.
@@ -79,7 +79,7 @@ and evidence nDCG@10, with the paired family-bootstrap 95% lower bound above 0.
   its own gates, and these values apply only to a set frozen after this decision.
 - **Literature.** The literature review found no published absolute threshold for nDCG@10 or MRR@10. Retrieval
   evaluation normally judges systems against baselines on the same collection, with paired significance tests (see
-  [threshold literature](../research/phase-2-threshold-literature.md)). The absolute floors here are project-local
+  [threshold literature](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-threshold-literature.md)). The absolute floors here are project-local
   quality guards, not field standards; the relative check follows common IR practice.
 - **Other rules.** ADR-0014's other rules stay: the coverage pre-check, composition floors, single run,
   point-estimate judgment with intervals reported, and sealing after the run. A frozen profile change needs its own

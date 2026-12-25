@@ -2,11 +2,11 @@
 
 ## Read order
 
-1. Read `docs/agents/scientific-research-platform-source-of-truth.md`.
+1. Read `docs/design.md`.
 2. Read root `CONTEXT.md`, when present, for domain terminology.
 3. Read relevant accepted ADRs under `docs/adr/`.
 
-Follow the source-of-truth document's precedence and change-control rules.
+Follow "Changing something" in the design page.
 Surface conflicts explicitly; resolve them before implementing a conflicting
 decision.
 
@@ -23,5 +23,5 @@ are resolved.
 Use glossary terms consistently in code, tests, plans, and issues.
 Flag missing concepts for domain modeling.
 
-Keep the project specification authoritative. Domain documents elaborate
-terminology and decisions without duplicating the high-level plan.
+The design page has the overall picture. Domain documents add terminology and
+decisions without repeating it.

@@ -33,5 +33,5 @@ Published versions take preference, with eligible preprints as fallback and
 uncertain identity matches left separate. Source permissions and public passage
 display are recorded separately.
 
-Authoritative scope and constraints are in [Section 8.6 of the source of truth](../agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked).
-Execution and acceptance are in the [Phase 1 plan](../plans/phase-1-corpus-ingestion.md).
+Authoritative scope and constraints are in [Section 8.6 of the source of truth](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked).
+Execution and acceptance are in the [Phase 1 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-1-corpus-ingestion.md).

@@ -26,9 +26,9 @@ Read the chapters in order the first time; afterwards use them as reference.
 The guide summarizes and links to these; they hold the full detail.
 
 - [Architecture overview](../architecture/overview.md): component table and sequence diagrams.
-- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0033).
+- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0038).
 - [Benchmarks](../reference/benchmarks.md) and [failure analysis](../reference/failure-analysis.md): measured results.
 - [Operations guides](../operations/): procedures for deployment, search, the generator, MCP, authentication, observability, evaluation and retention.
-- [Project specification](../agents/scientific-research-platform-source-of-truth.md): requirements and the decision process. Where this guide and the specification disagree, the specification wins.
+- [Design](../design.md): purpose, how the parts fit together, rules and known limits. Where this guide and the design disagree, the design wins.
 - [Glossary](../../CONTEXT.md): the canonical domain vocabulary.
-- [Project history](../history.md): what each delivery phase produced.
+- [Earlier plans and reports](https://github.com/avsngh-git/RAGpipeline/tree/v1.0.0/docs): the specification, plans and reports of each phase, as of v1.0.0.

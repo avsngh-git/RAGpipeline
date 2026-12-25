@@ -109,7 +109,7 @@ segments with caption, units, footnotes, header associations and source evidence
 Its `text` field remains the bounded indexed chunk rendering; structured context
 does not replace or clip it. Complete units that exceed a page budget are omitted
 with source IDs and an explicit reason. See the
-[table evidence context policy](../reference/phase-2-table-evidence-context.md).
+[table evidence context policy](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-table-evidence-context.md).
 
 Each response includes `request_id`, resolved `snapshot_id`, retrieval profile and
 effective configuration identities, requested and effective modes, exact

@@ -6,10 +6,10 @@ date: 2026-10-12
 # Phase 5: one MCP server over the shared research capabilities
 
 Accepted by the project owner on 2026-10-12, after the Phase 5 planning interview
-([owner decisions](../reference/phase-5-owner-decisions.md), Q1–Q5, Q7–Q10, Q12). It
+([owner decisions](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-5-owner-decisions.md), Q1–Q5, Q7–Q10, Q12). It
 implements source-of-truth section 11 and resolves open decision 13 (MCP SDK and
 transport version). The SDK facts below were checked in a throwaway prototype
-([SDK spike](../reference/phase-5-mcp-sdk-spike.md)).
+([SDK spike](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-5-mcp-sdk-spike.md)).
 
 ## Context
 

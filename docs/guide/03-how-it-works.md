@@ -52,7 +52,7 @@ flowchart TB
 
 Everything except the worker and Ollama runs in one process: the FastAPI application. The API loads the embedding and reranker models once and shares them between HTTP search, the agent and MCP. On a 4 GB GPU, loading them a second time would not fit; that is why MCP runs inside the API instead of as a separate stdio server. The worker runs each import in a child process, because a process that has used CUDA keeps part of the GPU until it exits, and the 4B model needs that memory next.
 
-The layers follow the [specification's layering rule](../agents/scientific-research-platform-source-of-truth.md#71-layering). Routes, LangGraph nodes and MCP handlers never contain SQL, Qdrant queries or ranking logic. They call `ResearchCapabilities` (HTTP and MCP) or `ResearchTools` (the agent), which call the search, paper and run services. CI enforces this with an [import-boundary test](../../tests/test_phase5_gate_import_boundary.py).
+The layers follow the [design rules](../design.md#rules). Routes, LangGraph nodes and MCP handlers never contain SQL, Qdrant queries or ranking logic. They call `ResearchCapabilities` (HTTP and MCP) or `ResearchTools` (the agent), which call the search, paper and run services. CI enforces this with an [import-boundary test](../../tests/test_phase5_gate_import_boundary.py).
 
 ## Stage 1: building the corpus
 
@@ -79,7 +79,7 @@ Every step is idempotent and resumable. Extraction and chunking keep separate ch
 
 ## Stage 2: search
 
-The search pipeline follows the [locked retrieval contract](../agents/scientific-research-platform-source-of-truth.md#91-required-pipeline--locked):
+The search pipeline has fixed steps:
 
 1. **Validate** the query and filters, and resolve which records are eligible (snapshot membership, year range, paper IDs, evidence kinds, version kinds). Filters are applied before ranking, so they never depend on prompt text.
 2. **Lexical retrieval**: BM25 with the `scientific-en-v1` analyzer, executed by Qdrant as sparse vectors with an IDF modifier. Top 50.

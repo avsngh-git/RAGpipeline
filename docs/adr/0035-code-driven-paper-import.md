@@ -6,7 +6,7 @@ date: 2026-12-24
 # Code finds, judges and imports papers in deep research
 
 Amends [ADR-0024](0024-phase35-online-discovery-and-ingestion.md) decisions 2 and 3, and the first
-plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode is unchanged.
+plan in [owner decision 9](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-owner-decisions.md). Quick mode is unchanged.
 
 ## Context
 
@@ -14,7 +14,7 @@ plan in [owner decision 9](../reference/phase-4-owner-decisions.md). Quick mode 
   ones; quick mode uses only the papers already in the library.
 - The model never chose `request_ingestion` in 10 live runs, and 11 of 11 forced imports were refused
   because a table was flagged for manual review
-  ([evaluation report](../reference/phase-3.5-evaluation-report.md)). The flagging rule would also
+  ([evaluation report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md)). The flagging rule would also
   flag 40 of the 100 papers in the accepted library.
 - After an import, a new search ran only if the model asked for one, and its passages came after the
   earlier evidence, where a full prompt cuts them off.
