@@ -327,7 +327,7 @@ def _validate_profile(
 ) -> str:
     """Check the dense stage matches the generation model; return the profile's index ID.
 
-    Generation collections differ from the per-snapshot collection the profile names
+    Generation collections differ from the collection the profile names
     only in collection name and batch size, which do not change vectors.
     """
     if not isinstance(profile, RetrievalProfile):

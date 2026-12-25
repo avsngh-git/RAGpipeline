@@ -123,8 +123,8 @@ storage permission. Public passage display remains disabled. Document availabili
 (`metadata_only` or `acquired`) is recorded separately from per-job processing
 outcomes and snapshot lifecycle.
 
-The snapshot configuration JSON includes the chosen `index_configuration_id`.
-For the Phase 1 pilot, use the reversible E5-small-v2 configuration recorded in
+The snapshot configuration is a JSON object that you choose; its hash becomes part of the
+snapshot's identity. For the Phase 1 pilot, use the reversible E5-small-v2 configuration recorded in
 [ADR-0005](../adr/0005-phase1-embedding-pilot.md). Phase 2 evaluation later replaced it with gte-modernbert-base for retrieval
 ([ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)); the frozen profile and acceptance
 results are in the Phase 2 report. Install the optional parser and
@@ -214,17 +214,9 @@ is already complete; its single expired lease was
 recovered on the next attempt. Keep the job's recorded sources and configuration
 fixed. Source or configuration changes require a new draft/job with new identities.
 
-Then build or reconcile its local Qdrant collection and inspect IDs/counts without
-printing passages:
-
-```bash
-research-ingest index rebuild \
-  --snapshot-id SNAPSHOT_ID \
-  --configuration configs/phase1-e5-small-v2-index.example.json
-research-ingest index inspect \
-  --snapshot-id SNAPSHOT_ID \
-  --configuration configs/phase1-e5-small-v2-index.example.json
-```
+The search index is built later, from the finalized snapshot, with
+`research-ingest generations build`, `sync-papers`, `verify` and `publish`
+([Phase 2 operations](phase-2-search.md)). Finalization itself needs no index.
 
 For a new pilot, keep each flagged table pending until its headers and selected
 values have been checked against the source PDF. The 100-paper acceptance sample

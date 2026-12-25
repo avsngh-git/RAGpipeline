@@ -159,23 +159,6 @@ def test_storage_cleanup_requires_an_explicit_age_and_defaults_to_preview() -> N
         parser.parse_args(["storage", "cleanup"])
 
 
-def test_index_inspection_requires_snapshot_and_versioned_configuration() -> None:
-    snapshot_id = UUID("dddddddd-dddd-4ddd-8ddd-dddddddddddd")
-    args = build_parser().parse_args(
-        [
-            "index",
-            "inspect",
-            "--snapshot-id",
-            str(snapshot_id),
-            "--configuration",
-            "index.json",
-        ]
-    )
-
-    assert args.snapshot_id == snapshot_id
-    assert args.configuration == Path("index.json")
-
-
 def test_snapshot_inspection_command_requires_snapshot_id() -> None:
     snapshot_id = UUID("eeeeeeee-eeee-4eee-8eee-eeeeeeeeeeee")
     args = build_parser().parse_args(
@@ -208,7 +191,7 @@ def test_snapshot_evidence_inspection_is_bounded() -> None:
     assert limited.limit == 3
 
 
-def test_pdf_job_index_and_flagged_table_commands_parse_review_gates() -> None:
+def test_pdf_job_and_flagged_table_commands_parse_review_gates() -> None:
     snapshot_id = UUID("aaaaaaaa-aaaa-4aaa-8aaa-aaaaaaaaaaaa")
     job_id = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
     document_id = UUID("cccccccc-cccc-4ccc-8ccc-cccccccccccc")
@@ -241,28 +224,6 @@ def test_pdf_job_index_and_flagged_table_commands_parse_review_gates() -> None:
             "verified local file repair",
         ]
     )
-    rebuild = parser.parse_args(
-        [
-            "index",
-            "rebuild",
-            "--snapshot-id",
-            str(snapshot_id),
-            "--configuration",
-            "index.json",
-        ]
-    )
-    query = parser.parse_args(
-        [
-            "index",
-            "query",
-            "--snapshot-id",
-            str(snapshot_id),
-            "--configuration",
-            "index.json",
-            "--query",
-            "hybrid retrieval performance",
-        ]
-    )
     review = parser.parse_args(
         [
             "snapshots",
@@ -283,8 +244,6 @@ def test_pdf_job_index_and_flagged_table_commands_parse_review_gates() -> None:
     assert start.membership_decision == Path("membership.json")
     assert retry.from_stage == "extraction"
     assert retry.reason == "verified local file repair"
-    assert rebuild.index_command == "rebuild"
-    assert query.limit == 10
     assert review.table_ordinal == 4
 
 

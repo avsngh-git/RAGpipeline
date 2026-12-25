@@ -16,7 +16,6 @@ from typing import Protocol, cast
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
-import httpx
 
 from research_platform.ingestion.generation_index import (
     GenerationIndexConfiguration,
@@ -31,7 +30,6 @@ from research_platform.ingestion.indexing import (
     IndexConfiguration,
     VectorEmbedder,
     _evidence_locator_payload,
-    _qdrant_point_id,
 )
 
 _RETIRE_BATCH = 1000
@@ -181,71 +179,6 @@ class GenerationInputRepository:
                 "every snapshot paper must have indexing-permitted evidence"
             )
         return tuple(_passage_input(row) for row in rows)
-
-
-class QdrantDenseVectorSource:
-    """Read stored vectors from a per-snapshot collection with the same dense model."""
-
-    def __init__(
-        self,
-        http: httpx.AsyncClient,
-        *,
-        stored: IndexConfiguration,
-        expected: IndexConfiguration,
-        snapshot_id: UUID,
-    ) -> None:
-        if (
-            stored.embedding_model,
-            stored.embedding_revision,
-            stored.preprocessing_revision,
-            stored.vector_size,
-            stored.distance,
-            stored.maximum_input_tokens,
-        ) != (
-            expected.embedding_model,
-            expected.embedding_revision,
-            expected.preprocessing_revision,
-            expected.vector_size,
-            expected.distance,
-            expected.maximum_input_tokens,
-        ):
-            raise ValueError("stored vectors use a different dense configuration")
-        self._http = http
-        self._collection = stored.collection_name
-        self._size = stored.vector_size
-        self._snapshot_id = str(snapshot_id)
-
-    async def vectors_for(
-        self, evidence_ids: Sequence[str]
-    ) -> Mapping[str, Sequence[float]]:
-        """Return vectors found for ``evidence_ids``; missing ones are omitted."""
-        by_point = {
-            str(_qdrant_point_id(self._snapshot_id, evidence_id)): evidence_id
-            for evidence_id in evidence_ids
-        }
-        if not by_point:
-            return {}
-        response = await self._http.post(
-            f"/collections/{self._collection}/points",
-            json={"ids": list(by_point), "with_payload": False, "with_vector": True},
-        )
-        response.raise_for_status()
-        body = response.json()
-        points = body.get("result") if isinstance(body, dict) else None
-        if not isinstance(points, list):
-            raise RuntimeError("Qdrant returned an invalid retrieve response")
-        vectors: dict[str, Sequence[float]] = {}
-        for point in points:
-            vector = point.get("vector") if isinstance(point, dict) else None
-            evidence_id = by_point.get(str(point.get("id")))
-            if (
-                evidence_id is None
-                or not isinstance(vector, list)
-                or len(vector) != self._size
-            ):
-                raise RuntimeError("stored vector does not match its requested point")
-            vectors[evidence_id] = [float(value) for value in vector]
-        return vectors
 
 
 class GenerationDenseVectorSource:

@@ -46,7 +46,7 @@ flowchart TD
 3. **Acquire.** Downloads come from a fixed set of hosts with request bounds and a storage cap (2 GiB), and only with permission evidence ([ADR-0007](../adr/0007-bounded-direct-source-pdf-downloads.md)). Files are content-addressed and stored once.
 4. **Extract and chunk.** `jobs start` runs Docling over each document and chunks the result. Extraction and chunking keep separate checkpoints. A paper-specific failure does not stop the others. `jobs resume` continues after an interruption, and `jobs retry --from-stage extraction|chunking --reason ...` retries one document.
 5. **Review.** Flagged tables are checked against the PDF with `snapshots review-table`. Corrections become new, source-linked extraction versions (`apply-corrections`); the original output is never edited in place.
-6. **Finalize.** `snapshots validate` checks evidence, rights and Qdrant reconciliation. `snapshots finalize --reviewer NAME` freezes the snapshot, requiring 100 papers by default.
+6. **Finalize.** `snapshots validate` checks evidence and rights. `snapshots finalize --reviewer NAME` freezes the snapshot, requiring 100 papers by default.
 7. **Publish.** `generations build` embeds and indexes the snapshot into the generation's collections. `sync-papers` updates paper records, `verify` checks everything against PostgreSQL, and `publish` moves the serving pointer.
 
 The extraction choice (Docling's standard pipeline, with a Granite-Docling VLM used only as a review aid for hard tables) and its thresholds are in [ADR-0004](../adr/0004-phase1-pdf-extraction.md) and the [extraction comparison](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-extraction-comparison.md).
