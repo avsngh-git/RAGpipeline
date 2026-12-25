@@ -18,7 +18,7 @@ and snapshot binding carry over unchanged.
   ten-family v11 set. Later sets did not converge: v12 failed 6 of 14 gates and the
   30-family v13 set, run under [ADR-0014](0014-phase2-acceptance-method.md), failed 10 of 14.
 - **Development diagnosis.** The
-  [post-v13 diagnosis](../research/phase-2-development-diagnosis-post-v13.md) re-judged the
+  [post-v13 diagnosis](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-diagnosis-post-v13.md) re-judged the
   21 development families with the v13 method. It found that the small models limit ranking:
   the E5-small embedder misses answer passages, and the 512-token MiniLM reranker hits its
   pair budget and falls back on about 23% of requests. Ten development-only paper-ordering
@@ -29,8 +29,8 @@ and snapshot binding carry over unchanged.
   models fit the 4 GB RTX 3050.
 - **Candidates.** No separate model-candidates note exists (`docs/research/phase-2-model-candidates-2026.md`
   was not written). The choice rests on ADR-0015, the diagnosis, the
-  [development report](../research/phase-2-development-report.md) and the earlier
-  [reranker candidate research](../research/phase-2-reranker-candidate-research.md). The
+  [development report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-report.md) and the earlier
+  [reranker candidate research](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-reranker-candidate-research.md). The
   development report records the gte-hybrid + Ettin configuration at paper nDCG@10 0.729
   and evidence nDCG@10 0.489 on the re-judged 21 development families, both above the new
   gates (0.65, 0.40). A dense-only gte profile scored 0.757 paper nDCG there. The private
@@ -55,7 +55,7 @@ Serve the finalized 100-paper snapshot with
 Acceptance evidence is the one-time R8 v14 assessment (30 families, freeze commit `82694aa`,
 hosted CI run 36740163129), which passed all 16 acceptance-v14 gates on 2026-09-30. Gate
 values, intervals, baselines and caveats are in the
-[acceptance report](../reference/phase-2-acceptance-report.md).
+[acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md).
 
 ## Why this profile
 

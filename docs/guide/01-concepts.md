@@ -14,7 +14,7 @@ It is a backend system first. It exposes a versioned HTTP API, an MCP server for
 
 ## Design principles
 
-These come from the [project specification](../agents/scientific-research-platform-source-of-truth.md#4-architectural-principles) and explain most of the structure:
+These come from the [design](../design.md) and the decision records, and explain most of the structure:
 
 - **Evidence before prose.** The system gathers and validates evidence before it writes anything.
 - **The agent decides; tools act.** The model chooses the next action. Typed tools perform it, and code enforces budgets and permissions. Prompts alone are never trusted to do this.
@@ -76,6 +76,6 @@ The canonical definitions are in the [glossary](../../CONTEXT.md). These are the
 
 ## What is deliberately not here
 
-Generator fine-tuning, multi-agent personas, a graph database, Spark, Kubernetes, a hosted demo and a chat-style frontend are all out of scope. The [specification's non-goals](../agents/scientific-research-platform-source-of-truth.md#32-non-goals--locked) explain why: each component must have a technical reason to exist.
+Generator fine-tuning, multi-agent personas, a graph database, Spark, Kubernetes, a hosted demo and a chat-style frontend are all out of scope. The [design](../design.md#not-part-of-the-project) lists them: each component must have a technical reason to exist.
 
 Next: [Getting started](02-getting-started.md).

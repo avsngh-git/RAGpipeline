@@ -63,7 +63,7 @@ Tests cover these in `tests/security/`:
 - `test_mcp_attacks.py`: keys, scopes, rate limits, ownership, request limits, host and origin checks, text exposure and cursor tampering;
 - `test_online_surfaces.py`.
 
-The live `security-live` suite runs eight cases against the real model. Over three repeated runs it found one real code gap, where the insufficient-evidence path exposed unverified model text. That gap was fixed. It also found two cases where the small model followed injected text while the code controls held. See the [security report](../reference/phase-4-security-live-report.md).
+The live `security-live` suite runs eight cases against the real model. Over three repeated runs it found one real code gap, where the insufficient-evidence path exposed unverified model text. That gap was fixed. It also found two cases where the small model followed injected text while the code controls held. See the [security report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-security-live-report.md).
 
 ### Checkpoint deserialization
 

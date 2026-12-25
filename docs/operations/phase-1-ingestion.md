@@ -84,7 +84,7 @@ mounts the Git-ignored `data/artifacts` directory at `/app/data/artifacts` insid
 the API container, so downloaded source PDFs persist across container recreation.
 
 The approved ten-paper extraction and indexing pilot is recorded in the
-[full-pilot report](../reference/phase-1-full-extraction-pilot.md). After
+[full-pilot report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-full-extraction-pilot.md). After
 source-linked corrections and figure reclassification, all eight flagged-table
 checks passed. Its snapshot remains a draft because it is below the 100-paper
 acceptance minimum, not because a table review is pending.
@@ -229,7 +229,7 @@ research-ingest index inspect \
 For a new pilot, keep each flagged table pending until its headers and selected
 values have been checked against the source PDF. The 100-paper acceptance sample
 reviewed 83 flagged tables and 20 ordinary-sample packet items; one item was a
-figure, and all 102 table reviews are recorded in the [acceptance report](../reference/phase-1-100-paper-acceptance-report.md).
+figure, and all 102 table reviews are recorded in the [acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-100-paper-acceptance-report.md).
 
 ```bash
 research-ingest snapshots review-table \
@@ -255,7 +255,7 @@ artifact linked to a document. If interrupted, run it again to reconcile the
 remaining unreferenced files. The 168-hour value below is an example, not a project
 retention decision. Set `--root` and byte limits to match the active acquisition
 configuration. The ten-paper source-artifact footprint set the 2 GiB cap. The 100-paper run
-used 116,492,245 bytes. See the [acceptance report](../reference/phase-1-100-paper-acceptance-report.md)
+used 116,492,245 bytes. See the [acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-100-paper-acceptance-report.md)
 for recovery, storage, and retry measurements; the disposable-file retention
 period remains an explicit project decision.
 
@@ -277,16 +277,16 @@ all 100 extractions completed. Six additional private follow-up PDFs remain
 unassociated and do not count toward the accepted set. Any further full-text
 acquisition needs its own reviewed membership and source permission evidence. The
 accepted 100-paper snapshot is finalized; its evidence and verification are
-recorded in the [acceptance report](../reference/phase-1-100-paper-acceptance-report.md).
+recorded in the [acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-100-paper-acceptance-report.md).
 
 Reproduce the parser comparison and its source-scored reference measurements using
-the optional local environment described in the [extraction comparison report](../reference/phase-1-extraction-comparison.md). The [embedding feasibility report](../reference/phase-1-embedding-pilot.md) records its pinned model and reproduction settings. These model benchmarks are separate from ordinary CI.
+the optional local environment described in the [extraction comparison report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-extraction-comparison.md). The [embedding feasibility report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-embedding-pilot.md) records its pinned model and reproduction settings. These model benchmarks are separate from ordinary CI.
 
 
 ## Phase 1 learning plan
 
-The [detailed ingestion plan](../plans/phase-1-corpus-ingestion.md) contains
+The [detailed ingestion plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-1-corpus-ingestion.md) contains
 14 approved tasks, dependencies, learning objectives and acceptance criteria.
-A continuing agent should read the [Phase 1 handoff](../plans/phase-1-learning-handoff.md)
+A continuing agent should read the [Phase 1 handoff](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-1-learning-handoff.md)
 for current progress and the next exercise. The user implements the tasks unless
 coding is explicitly delegated.

@@ -16,8 +16,7 @@ Use the `gh` CLI from this repository.
 When a skill says "publish to the issue tracker", create a GitHub issue.
 When it says "fetch the relevant ticket", read the issue and its comments.
 
-Plans and tickets must follow the project source of truth referenced in
-`AGENTS.md`. Identify the delivery phase and relevant requirements.
+Plans and tickets must follow `docs/design.md`.
 
 ## Pull requests as a triage surface
 

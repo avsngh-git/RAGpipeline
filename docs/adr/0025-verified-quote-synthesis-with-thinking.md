@@ -23,7 +23,7 @@ or Phase 3 gate.
   paper for every judged task; the losses came from the 2B generator adding facts its
   passages do not state, and from the 2B support judge, which dropped supported claims and
   labelled the same claim differently on reruns
-  ([diagnosis](../research/phase-3-answer-quality-diagnosis.md)).
+  ([diagnosis](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-3-answer-quality-diagnosis.md)).
 - Table evidence reached the model as pipe-separated rows several lines below their
   headers. With two-level headers the model could not tell which value belonged to which
   column, and copied rows were misdescribed.

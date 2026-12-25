@@ -6,7 +6,7 @@ Evaluation is a subsystem with its own commands and records, not a one-off demo 
 
 ### Retrieval
 
-Retrieval was evaluated on the accepted 100-paper corpus under a written [evaluation protocol](../plans/phase-2-evaluation-protocol.md):
+Retrieval was evaluated on the accepted 100-paper corpus under a written [evaluation protocol](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-evaluation-protocol.md):
 
 - **Question families.** Each family is one information need with paraphrases. They cover paper discovery, specific evidence, tables, cross-paper comparison, filters and questions with no supporting evidence.
 - **Separate sets.** Calibration and development families are used to compare approaches and choose settings. Held-out families are assembled before scoring and used **once**; afterwards the set is spent and cannot guide tuning.
@@ -14,7 +14,7 @@ Retrieval was evaluated on the accepted 100-paper corpus under a written [evalua
 - **Metrics.** Paper and evidence nDCG@10, direct-evidence MRR@10, judged Recall@20 and @50, source-anchor recall, unsupported-query behaviour, judgment coverage, hard failures, reranker fallbacks, warm median and p95 latency, cold load and GPU memory.
 - **Uncertainty.** Paired bootstrap over families (10,000 resamples, 95% percentile intervals) is reported beside point estimates. Gates are judged on point estimates.
 
-The history is part of the result. Earlier held-out assessments (v3, v12, v13) failed and stay failed. After v13, the owner lowered three quality thresholds using development data only ([ADR-0015](../adr/0015-phase2-acceptance-gate-revision.md)) and raised the latency limit ([ADR-0016](../adr/0016-phase2-warm-latency-5000ms.md)). A fresh 30-family set (v14) then passed all 16 gates ([acceptance report](../reference/phase-2-acceptance-report.md)), with three gates by margins inside sampling noise.
+The history is part of the result. Earlier held-out assessments (v3, v12, v13) failed and stay failed. After v13, the owner lowered three quality thresholds using development data only ([ADR-0015](../adr/0015-phase2-acceptance-gate-revision.md)) and raised the latency limit ([ADR-0016](../adr/0016-phase2-warm-latency-5000ms.md)). A fresh 30-family set (v14) then passed all 16 gates ([acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md)), with three gates by margins inside sampling noise.
 
 ### Agent and answers
 
@@ -93,6 +93,6 @@ research-runs reproduce RUN_ID
 
 ## The Phase 4 gate as an example
 
-The Phase 4 gate required that a developer can explain a failed answer from trace evidence and reproduce its configuration. Five live development failures were each attributed to a stage (evidence, retrieval and verification), and the owner reviewed one. All five reproduced with matching configuration hashes. See the [Phase 4 gate report](../reference/phase-4-gate-report.md).
+The Phase 4 gate required that a developer can explain a failed answer from trace evidence and reproduce its configuration. Five live development failures were each attributed to a stage (evidence, retrieval and verification), and the owner reviewed one. All five reproduced with matching configuration hashes. See the [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md).
 
 Next: [Observability and security](12-observability-and-security.md).

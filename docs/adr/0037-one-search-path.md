@@ -17,7 +17,7 @@ Ends the fallback kept by [ADR-0022](0022-phase35-qdrant-search-and-content.md).
   agreed. Every change to search had to work in all of them, but only one was in use.
 - The options could not serve a generation with imported papers, which deep research needs.
 - The parity test found the same results from both engines, 84 of 84 lexical and 336 of 336
-  end-to-end ([report](../reference/phase-3.5-lexical-parity-report.md)).
+  end-to-end ([report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-lexical-parity-report.md)).
 
 ## Decision
 

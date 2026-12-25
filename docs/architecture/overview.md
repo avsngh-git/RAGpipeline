@@ -2,7 +2,7 @@
 
 ## Purpose
 
-The Scientific Research Platform searches a fixed scholarly snapshot, gathers source-linked evidence, and returns a research answer whose claims can be checked against cited passages. This page describes the production design and the small local demonstration mode. The [project source of truth](../agents/scientific-research-platform-source-of-truth.md) and accepted [Phase 6 delivery decision](../adr/0033-phase6-delivery-without-hosting.md) define the requirements behind it.
+The Scientific Research Platform searches a fixed scholarly snapshot, gathers source-linked evidence, and returns a research answer whose claims can be checked against cited passages. This page describes the production design and the small local demonstration mode. The [design](../design.md) and the [Phase 6 delivery decision](../adr/0033-phase6-delivery-without-hosting.md) say what is behind it.
 
 ## Component diagram
 
@@ -96,17 +96,17 @@ Claims are checked after the writer replies. Code maps each cited line number to
 
 ## Search pipeline
 
-The locked retrieval contract has seven stages: validate and normalize the query and filters; retrieve lexically; retrieve densely; fuse ranks; rerank with a cross-encoder; deduplicate and select within the context budget; then return evidence with scores and provenance. In `v11-wide`, the lexical branch uses Qdrant sparse vectors with the `scientific-en-v1` analyzer, and the dense branch uses `Alibaba-NLP/gte-modernbert-base`. Reciprocal Rank Fusion combines the branches before the `cross-encoder/ettin-reranker-150m-v1` reranks candidates. Full revisions and preprocessing settings are in the [frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml); the pipeline contract is in [source of truth §9.1](../agents/scientific-research-platform-source-of-truth.md) and [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md).
+The retrieval pipeline has seven stages: validate and normalize the query and filters; retrieve lexically; retrieve densely; fuse ranks; rerank with a cross-encoder; deduplicate and select within the context budget; then return evidence with scores and provenance. In `v11-wide`, the lexical branch uses Qdrant sparse vectors with the `scientific-en-v1` analyzer, and the dense branch uses `Alibaba-NLP/gte-modernbert-base`. Reciprocal Rank Fusion combines the branches before the `cross-encoder/ettin-reranker-150m-v1` reranks candidates. Full revisions and preprocessing settings are in the [frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml); the pipeline contract is in [source of truth §9.1](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md) and [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md).
 
 | Stage | Implementation |
 | --- | --- |
-| Query and filters | Validate the request and apply snapshot, year, and evidence filters before ranking. ([Source of truth §9.1](../agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
+| Query and filters | Validate the request and apply snapshot, year, and evidence filters before ranking. ([Source of truth §9.1](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
 | Lexical search | Qdrant sparse IDF (`qdrant-v1.19.1-lucene-idf`), `scientific-en-v1` analyzer revision `v1`. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
 | Dense search | gte-modernbert-base, pinned revision `e7f32e3c00f91d699e8c43b53106206bcc72bb22`, 768-dimensional vectors. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
 | Fusion | RRF (`rrf-v1`) with rank constant 10. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
 | Reranking | Ettin-150M, pinned revision `025501c4e0f9bbeb4c5b198318e0089ff061cc14`, fp16 profile precision. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
 | Selection | Deduplicate and apply per-paper and result context budgets after ranking. ([Frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml)) |
-| Results | Return paper or evidence hits with ranks, component scores, stable source IDs, and provenance. ([Source of truth §9.2](../agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
+| Results | Return paper or evidence hits with ranks, component scores, stable source IDs, and provenance. ([Source of truth §9.2](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md), [ADR-0017](../adr/0017-phase2-accepted-profile-v10.md)) |
 
 The [frozen profile](../../benchmarks/phase2/frozen-profile-v11-wide.toml) sets lexical, dense, and fused candidate pools to 50, reranks all of them, and returns up to 10 results by default. It attaches up to five support passages to each paper hit and limits evidence results to 8,000 tokens or 24,000 characters. Those are profile settings, not answer-quality guarantees. It keeps the models, indexes and fusion of `v10-qdrant` and widens the limits ([ADR-0038](../adr/0038-wider-search.md)).
 
@@ -126,7 +126,7 @@ CI checks the shared behavior with transport parity tests and checks that the MC
 
 API keys are stored as hashes and carry scopes. Routes enforce per-key rate limits, and each research run belongs to the principal that started it; another principal cannot read that run. The same scopes, rate limits, and ownership checks apply to MCP calls. See [ADR-0027](../adr/0027-phase4-authentication-and-rate-limits.md) and [ADR-0030](../adr/0030-phase5-mcp-adapter.md).
 
-Evidence text is not automatically public. External clients receive passages only when the permission record allows public display; trusted local inspection follows the separate private-access policy. Retrieved text is untrusted evidence, never an instruction to the agent. Schemas, authorization checks, budgets, and injection tests enforce those boundaries in code. See [ADR-0031](../adr/0031-phase5-external-passage-exposure.md), [source of truth §15](../agents/scientific-research-platform-source-of-truth.md), and [`test_mcp_attacks.py`](../../tests/security/test_mcp_attacks.py).
+Evidence text is not automatically public. External clients receive passages only when the permission record allows public display; trusted local inspection follows the separate private-access policy. Retrieved text is untrusted evidence, never an instruction to the agent. Schemas, authorization checks, budgets, and injection tests enforce those boundaries in code. See [ADR-0031](../adr/0031-phase5-external-passage-exposure.md), [source of truth §15](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md), and [`test_mcp_attacks.py`](../../tests/security/test_mcp_attacks.py).
 
 ## Deployment shape
 
@@ -136,7 +136,7 @@ The reviewer small mode is specified to load a reviewed demo bundle, start Postg
 
 ## What was left out and why
 
-- **Generator fine-tuning:** the baseline uses a local instruction model and verified evidence; tuning is outside the locked project scope. ([Source of truth §3.2](../agents/scientific-research-platform-source-of-truth.md))
-- **Multi-agent personas:** one bounded LangGraph research agent is the accepted design. ([Source of truth §3.2](../agents/scientific-research-platform-source-of-truth.md))
-- **A dedicated graph database:** PostgreSQL citation adjacency is sufficient unless profiling shows a material need. ([Source of truth §§3.2, 8.5](../agents/scientific-research-platform-source-of-truth.md))
+- **Generator fine-tuning:** the baseline uses a local instruction model and verified evidence; tuning is outside the project scope. ([Source of truth §3.2](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md))
+- **Multi-agent personas:** one bounded LangGraph research agent is the accepted design. ([Source of truth §3.2](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md))
+- **A dedicated graph database:** PostgreSQL citation adjacency is sufficient unless profiling shows a material need. ([Source of truth §§3.2, 8.5](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md))
 - **A hosted demo:** the owner accepted a released image and documented local mode to avoid hosting costs; public hosting is optional. ([ADR-0033](../adr/0033-phase6-delivery-without-hosting.md))

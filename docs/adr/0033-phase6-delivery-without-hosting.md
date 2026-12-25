@@ -6,7 +6,7 @@ date: 2026-10-13
 # Phase 6: released images, a reviewer small mode and no hosted environment
 
 Accepted by the project owner on 2026-10-13 in the Phase 6 planning interview
-([owner decisions](../reference/phase-6-owner-decisions.md)). It changes LOCKED goal 16 of
+([owner decisions](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-owner-decisions.md)). It changes LOCKED goal 16 of
 section 3.1, section 18.2 and the section 22 deployment item, with the owner's approval.
 
 ## Context

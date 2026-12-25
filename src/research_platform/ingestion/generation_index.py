@@ -1,6 +1,6 @@
 """Generation-tagged Qdrant collections for passages and papers (ADR-0022, ADR-0023).
 
-Request shapes follow the P35-02 spike report (docs/research/phase-3.5-qdrant-spike.md).
+Request shapes follow the P35-02 spike report (docs/research/phase-3.5-qdrant-spike.md in v1.0.0).
 Every sparse query sends the IDF corpus filter so that Qdrant's Lucene IDF counts the
 same documents as BM25S.
 """

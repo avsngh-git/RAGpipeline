@@ -249,7 +249,7 @@ research-runs prune --older-than-days 30
 
 ## Phase 4 follow-up
 
-The [Phase 3 evaluation report](../reference/phase-3-evaluation-report.md) records the
+The [Phase 3 evaluation report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3-evaluation-report.md) records the
 operational gate results and development-only answer measurements. Follow-up work should
 review the original categorized timeout and checkpoint recovery, improve run-event logging
 (the current JSON formatter omits run ID, mode, status, durations and usage fields), extend

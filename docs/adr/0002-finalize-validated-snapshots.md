@@ -28,5 +28,5 @@ possible. Preserve unresolved external citation identifiers without inventing
 complete metadata or recursively downloading related papers.
 
 The authoritative constraints are in
-[Section 8.6](../agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked).
-Execution and acceptance are in the [Phase 1 plan](../plans/phase-1-corpus-ingestion.md).
+[Section 8.6](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md#86-phase-1-corpus-policy--locked).
+Execution and acceptance are in the [Phase 1 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-1-corpus-ingestion.md).

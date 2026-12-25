@@ -9,7 +9,7 @@ Approved by the project owner on 2026-09-29. This ADR supersedes the 2,000 ms li
 [ADR-0013](0013-phase2-warm-latency-acceptance.md) for future acceptance runs only.
 
 ## Context
-The [development diagnosis](../research/phase-2-development-diagnosis-post-v13.md) shows that the small models limit
+The [development diagnosis](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-diagnosis-post-v13.md) shows that the small models limit
 ranking quality. The E5-small embedder misses answer passages, and the 512-token MiniLM reranker falls back on about
 23% of requests. The selected profile's warm p95 is about 0.9 s, so the 2,000 ms limit leaves little room to evaluate
 stronger embedding or reranking models on the 4 GB RTX 3050.

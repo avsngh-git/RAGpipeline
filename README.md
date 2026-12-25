@@ -4,7 +4,7 @@ A self-hosted research assistant for scientific literature. You ask a research q
 
 It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. No hosted LLM API is involved.
 
-> **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
+> **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
 
 ## Video
 
@@ -63,7 +63,7 @@ scripts/demo_load.sh
 
 Set `RESEARCH_PLATFORM_IMAGE` to the release tag you checked out before running the script; without it Compose uses `:latest`, which may be an older image already on the machine. The script leaves the stack running; `docker compose up -d` restarts it later.
 
-The loader downloads the [`demo-data-v2`](https://github.com/avsngh-git/RAGpipeline/releases/tag/demo-data-v2) bundle (the 100-paper corpus, its search indexes and eight showcase runs, including their model-call text), verifies its checksum and prepares the local services ([Phase 6 plan](docs/plans/phase-6-portfolio.md), [display policy](docs/adr/0032-phase6-public-cc-by-demo-collection.md)). Then open `http://127.0.0.1:8000/`, paste the key saved in `demo-data/api-key`, and open one of the showcase run links printed by the script. The page lets you search the released collection and inspect its showcase runs. Public display is limited to material cleared by the document review ([ADR-0031](docs/adr/0031-phase5-external-passage-exposure.md), [ADR-0032](docs/adr/0032-phase6-public-cc-by-demo-collection.md)).
+The loader downloads the [`demo-data-v2`](https://github.com/avsngh-git/RAGpipeline/releases/tag/demo-data-v2) bundle (the 100-paper corpus, its search indexes and eight showcase runs, including their model-call text), verifies its checksum and prepares the local services ([Phase 6 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-6-portfolio.md), [display policy](docs/adr/0032-phase6-public-cc-by-demo-collection.md)). Then open `http://127.0.0.1:8000/`, paste the key saved in `demo-data/api-key`, and open one of the showcase run links printed by the script. The page lets you search the released collection and inspect its showcase runs. Public display is limited to material cleared by the document review ([ADR-0031](docs/adr/0031-phase5-external-passage-exposure.md), [ADR-0032](docs/adr/0032-phase6-public-cc-by-demo-collection.md)).
 
 The UI supports paper and evidence search with filters and paper pages.
 Browse the eight showcase runs, their records and their recorded model-call text.
@@ -100,7 +100,7 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 | Reranking, paired on the same set | Evidence nDCG@10 +0.043 (95% CI +0.010 to +0.075); direct-evidence MRR@10 +0.204 | No effect on paper ranking. |
 | Agent runs (21 development tasks × 2 modes) | 42 of 42 completed within budget, with no unknown evidence handles | Operational gate only. |
 | Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, never gated. |
-| Run reproduction (Phase 4) | 5 of 5 accepted walkthroughs reproduced | `reproduce` matches at each run's recorded commit, not with current code ([backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115), [Phase 4 gate report](docs/reference/phase-4-gate-report.md)). |
+| Run reproduction (Phase 4) | 5 of 5 accepted walkthroughs reproduced | `reproduce` matches at each run's recorded commit, not with current code ([backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115), [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md)). |
 | Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
 
 Details, intervals and baselines (BM25-only, dense-only, hybrid without reranking, fixed-window chunking) are in [Benchmarks](docs/reference/benchmarks.md). Failed assessments and rejected experiments are in [Failure analysis](docs/reference/failure-analysis.md).
@@ -141,8 +141,8 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 | [Architecture overview](docs/architecture/overview.md) | Components, request sequence, security model |
 | [Benchmarks](docs/reference/benchmarks.md) and [failure analysis](docs/reference/failure-analysis.md) | Measured results and known failures |
 | [Deployment and operations](docs/operations/deployment.md) | Releases, migrations, backup, rollback, recovery |
-| [Project specification](docs/agents/scientific-research-platform-source-of-truth.md) | Requirements, locked decisions, delivery phases |
-| [Project history](docs/history.md) | Phase-by-phase record |
+| [Design](docs/design.md) | Purpose, how the parts fit together, rules and known limits |
+| [Earlier plans and reports](https://github.com/avsngh-git/RAGpipeline/tree/v1.0.0/docs) | The specification, plans and reports of each phase, as of v1.0.0 |
 | [Glossary](CONTEXT.md) | Domain vocabulary |
 
 ## Development

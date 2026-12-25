@@ -8,7 +8,7 @@ date: 2026-10-04
 Accepted by the project owner on 2026-10-04, after the Phase 3.5 planning interview,
 with the instruction to begin implementation. Item 7 amended by the owner on
 2026-10-05 (tie-aware lexical parity; see the
-[parity report](../reference/phase-3.5-lexical-parity-report.md)).
+[parity report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-lexical-parity-report.md)).
 Amends source-of-truth sections 5, 8.4 and 9.4 and refines ADR-0010 and ADR-0017; it
 does not change the accepted Phase 2 gates.
 

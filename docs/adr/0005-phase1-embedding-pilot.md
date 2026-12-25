@@ -26,7 +26,7 @@ split into cell chunks that repeat applicable row and column headers.
 
 The model card identifies the model as English-only, MIT-licensed, 384
 dimensional, and limited to 512 tokens. The Sentence Transformers package is
-Apache-2.0 licensed. See the [embedding pilot report](../reference/phase-1-embedding-pilot.md)
+Apache-2.0 licensed. See the [embedding pilot report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-1-embedding-pilot.md)
 for the measured local footprint, pinned model-file hash, and limitations.
 
 ## Alternatives considered

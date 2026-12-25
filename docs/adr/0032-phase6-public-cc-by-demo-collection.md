@@ -6,7 +6,7 @@ date: 2026-10-13
 # Phase 6: the accepted corpus becomes a public CC BY demo collection
 
 Accepted by the project owner on 2026-10-13 in the Phase 6 planning interview
-([owner decisions](../reference/phase-6-owner-decisions.md), Q2 and Q8). It amends the
+([owner decisions](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-owner-decisions.md), Q2 and Q8). It amends the
 "passage display off" choice that [ADR-0031](0031-phase5-external-passage-exposure.md) builds on.
 
 ## Context
