@@ -220,6 +220,33 @@ def test_ready_reports_phase2_runtime_unavailable(monkeypatch) -> None:
     }
 
 
+def test_loaded_models_are_kept_out_of_garbage_collection(monkeypatch) -> None:
+    from types import SimpleNamespace
+
+    from research_platform.api import app as app_module
+    from research_platform.config import Settings
+
+    async def close() -> None:
+        pass
+
+    async def start(_settings: Settings) -> object:
+        return SimpleNamespace(api_services=None, close=close)
+
+    events: list[str] = []
+    collector = SimpleNamespace(
+        collect=lambda: events.append("collect"), freeze=lambda: events.append("freeze")
+    )
+    monkeypatch.setattr(app_module, "_start_search_runtime", start)
+    monkeypatch.setattr(app_module, "gc", collector)
+    app = create_app(settings=Settings(environment="development"))
+
+    async def run() -> None:
+        async with app.router.lifespan_context(app):
+            assert events == ["collect", "freeze"]
+
+    asyncio.run(run())
+
+
 def test_search_start_is_repeated_in_a_new_process_while_models_cannot_load(
     monkeypatch, caplog
 ) -> None:
