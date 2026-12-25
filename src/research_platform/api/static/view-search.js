@@ -193,6 +193,7 @@ export function renderSearch(main) {
       state.payload = payload;
       state.payloadKind = state.kind;
       state.snapshotId = identity.snapshot_id;
+      showIdentity(identity);
       status.replaceChildren();
       await showResults(results, payload, state.payloadKind, identity.snapshot_id);
     } catch (problem) {
@@ -205,8 +206,11 @@ export function renderSearch(main) {
   });
 
   const identityLine = h("span", { class: "muted", text: "Using the configured collection." });
+  const showIdentity = (identity) => {
+    identityLine.textContent = `snapshot ${String(identity.snapshot_id).slice(0, 8)} · generation ${identity.generation ?? "unknown"}`;
+  };
   void serving().then((identity) => {
-    if (active) identityLine.textContent = `snapshot ${String(identity.snapshot_id).slice(0, 8)} · generation ${identity.generation ?? "unknown"}`;
+    if (active) showIdentity(identity);
   }).catch(() => {
     if (active) identityLine.textContent = "Serving identity unavailable.";
   });

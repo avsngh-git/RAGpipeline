@@ -452,7 +452,7 @@ async def _build_research_services(
         AnswerWriter,
         ResearchRunner,
         RunnerDependencies,
-        resolve_serving_identity,
+        serving_identity_resolver,
     )
     from research_platform.search.gpu_handoff import GpuHandoff
     from research_platform.search.paper_related import RelatedPaperReader
@@ -508,7 +508,8 @@ async def _build_research_services(
     checkpointer = await stack.enter_async_context(
         open_checkpointer(settings.database_url)
     )
-    serving = await resolve_serving_identity(settings, runtime.pool)
+    current_serving = await serving_identity_resolver(settings, runtime.pool)
+    serving = await current_serving()
     reranker_runtime = getattr(runtime, "reranker_runtime", None)
     runner = ResearchRunner(
         RunnerDependencies(
@@ -524,7 +525,7 @@ async def _build_research_services(
                 {"max_papers_per_wait": DiscoverySettings().max_papers_per_wait}
             ),
             ingestion=IngestionQueue(runtime.pool),
-            serving_resolver=lambda: resolve_serving_identity(settings, runtime.pool),
+            serving_resolver=current_serving,
             code_revision=code_revision(),
             decoding=decoding_settings(settings),
             reranker_runtime=(
@@ -551,6 +552,7 @@ async def _build_research_services(
         store=store,
         executor=executor,
         serving=serving,
+        serving_resolver=current_serving,
         llm_available=OllamaProbe(
             llm_http, models=(settings.llm_model, settings.llm_writer_model)
         ),

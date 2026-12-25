@@ -168,7 +168,7 @@ def register_search_tools(server: MCPServer, state: Any) -> None:
         ] = None,
     ) -> PaperSearchResult:
         async def operation(call: McpCall) -> PaperSearchResult:
-            request = _search_request(
+            request = await _search_request(
                 query=query,
                 year_from=year_from,
                 year_to=year_to,
@@ -255,7 +255,7 @@ def register_search_tools(server: MCPServer, state: Any) -> None:
         ] = None,
     ) -> EvidenceSearchResult:
         async def operation(call: McpCall) -> EvidenceSearchResult:
-            request = _search_request(
+            request = await _search_request(
                 query=query,
                 year_from=year_from,
                 year_to=year_to,
@@ -283,7 +283,7 @@ def register_search_tools(server: MCPServer, state: Any) -> None:
         return await run_call(state, "search_evidence", operation)
 
 
-def _search_request(
+async def _search_request(
     *,
     query: str,
     year_from: int | None,
@@ -296,7 +296,7 @@ def _search_request(
 ) -> SearchRequest:
     if year_from is not None and year_to is not None and year_from > year_to:
         raise AppError("invalid_request", "year_from must not be after year_to.", 422)
-    serving = call.capabilities.resolve_snapshot(snapshot_id)
+    serving = await call.capabilities.resolve_snapshot(snapshot_id)
     try:
         return SearchRequest(
             query=query.strip(),

@@ -148,25 +148,35 @@ def load_serving_identity(path: Path | None = None) -> ServingIdentity:
     )
 
 
-async def resolve_serving_identity(
+async def serving_identity_resolver(
     settings: Settings, pool: asyncpg.Pool, path: Path | None = None
-) -> ServingIdentity:
-    """The active profile and the snapshot of the published generation it serves."""
+) -> Callable[[], Awaitable[ServingIdentity]]:
+    """Return a function that reads which generation is published right now.
+
+    An import publishes a new generation while the app runs, so callers ask each
+    time. The profile and the configuration are fixed for the process.
+    """
     profile = load_frozen_profile(resolve_frozen_profile_path(path))
     raw = json.loads(settings.generation_configuration.read_text(encoding="utf-8"))
     configuration = GenerationIndexConfiguration.from_dict(raw)
     registry = GenerationRegistry(pool)
     collection_id = await registry.ensure_collection(settings.generation_collection)
-    published = await registry.published(collection_id, configuration.configuration_id)
-    if published is None:
-        raise RuntimeError("the generation collection has no published generation")
-    return ServingIdentity(
-        snapshot_id=published.snapshot_id,
-        retrieval_profile_id=profile.profile_id,
-        generation=published.generation,
-        retrieval_settings_id=profile.settings_id,
-        generation_configuration_id=configuration.configuration_id,
-    )
+
+    async def current() -> ServingIdentity:
+        published = await registry.published(
+            collection_id, configuration.configuration_id
+        )
+        if published is None:
+            raise RuntimeError("the generation collection has no published generation")
+        return ServingIdentity(
+            snapshot_id=published.snapshot_id,
+            retrieval_profile_id=profile.profile_id,
+            generation=published.generation,
+            retrieval_settings_id=profile.settings_id,
+            generation_configuration_id=configuration.configuration_id,
+        )
+
+    return current
 
 
 @dataclass(frozen=True)

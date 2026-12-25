@@ -171,7 +171,7 @@ def create_research_router(
             Principal, Depends(rate_limited(Scope.READ, RouteClass.RUN_READ))
         ],
     ) -> ServingResponse:
-        serving = capabilities(request).serving()
+        serving = await capabilities(request).serving()
         return ServingResponse(
             snapshot_id=serving.snapshot_id,
             retrieval_profile_id=serving.retrieval_profile_id,

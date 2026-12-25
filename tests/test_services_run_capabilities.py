@@ -3,6 +3,7 @@
 from __future__ import annotations
 
 import asyncio
+from dataclasses import replace
 from types import SimpleNamespace
 from uuid import UUID, uuid4
 
@@ -216,12 +217,32 @@ def test_resolve_snapshot_defaults_to_the_served_snapshot() -> None:
     services, _, _ = _services()
     capabilities = _capabilities(services)
 
-    assert capabilities.resolve_snapshot(None) == services.serving
-    assert capabilities.resolve_snapshot(SNAPSHOT_ID) == services.serving
+    assert asyncio.run(capabilities.resolve_snapshot(None)) == services.serving
+    assert asyncio.run(capabilities.resolve_snapshot(SNAPSHOT_ID)) == services.serving
     with pytest.raises(AppError) as raised:
-        capabilities.resolve_snapshot(FOREIGN_SNAPSHOT_ID)
+        asyncio.run(capabilities.resolve_snapshot(FOREIGN_SNAPSHOT_ID))
     assert raised.value.status_code == 409
     assert raised.value.code == "incompatible_snapshot"
+
+
+def test_serving_follows_a_generation_published_while_running() -> None:
+    services, store, _ = _services()
+    published = [services.serving]
+
+    async def current() -> ServingIdentity:
+        return published[-1]
+
+    capabilities = _capabilities(replace(services, serving_resolver=current))
+    principal = Principal("test-client", frozenset({Scope.RESEARCH}))
+    assert asyncio.run(capabilities.serving()).generation == 3
+
+    newer = ServingIdentity(FOREIGN_SNAPSHOT_ID, "profile-v1", generation=4)
+    published.append(newer)
+
+    assert asyncio.run(capabilities.serving()) == newer
+    assert asyncio.run(capabilities.resolve_snapshot(FOREIGN_SNAPSHOT_ID)) == newer
+    view = _call_start(capabilities, principal)
+    assert store.generations[view.run_id] == 4
 
 
 def test_missing_research_services_is_503() -> None:
@@ -229,7 +250,7 @@ def test_missing_research_services_is_503() -> None:
     principal = Principal("test-client", frozenset({Scope.RESEARCH}))
 
     with pytest.raises(AppError) as serving_error:
-        capabilities.serving()
+        asyncio.run(capabilities.serving())
     with pytest.raises(AppError) as start_error:
         _call_start(capabilities, principal)
     with pytest.raises(AppError) as read_error:

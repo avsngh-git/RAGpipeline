@@ -7,7 +7,7 @@ import re
 from uuid import UUID
 
 import pytest
-from playwright.async_api import Page, expect
+from playwright.async_api import Page, Route, expect
 
 from research_platform.agents.answering import WEAK_EVIDENCE_NOTE
 from research_platform.runs.contracts import PaperSummary
@@ -60,6 +60,28 @@ async def test_key_prompt_then_paper_and_evidence_search(
     request_body = request.post_data_json
     assert request_body is not None
     assert "text" not in request_body["filters"]["evidence_kinds"]
+
+
+async def test_search_uses_a_generation_published_while_the_page_is_open(
+    page: Page, ui_server: UIServer
+) -> None:
+    await _connect(page, ui_server)
+    await _papers_search(page)
+    newer = "99999999-9999-4999-8999-999999999999"
+
+    async def serve_newer(route: Route) -> None:
+        response = await route.fetch()
+        body = {**await response.json(), "snapshot_id": newer, "generation": 7}
+        await route.fulfill(response=response, json=body)
+
+    await page.route("**/v1/serving", serve_newer)
+    async with page.expect_request(
+        lambda request: request.url.endswith("/v1/search")
+    ) as request_info:
+        await page.get_by_role("button", name="Search").click()
+    request_body = (await request_info.value).post_data_json
+    assert request_body is not None
+    assert request_body["snapshot_id"] == newer
 
 
 async def test_paper_page_from_a_hit(page: Page, ui_server: UIServer) -> None:

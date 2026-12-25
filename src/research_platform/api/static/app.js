@@ -16,8 +16,10 @@ function rerender() {
 
 async function updateHeader() {
   const key = getKey();
-  who.replaceChildren();
-  if (!key) return;
+  if (!key) {
+    who.replaceChildren();
+    return;
+  }
   const disconnect = h("button", {
     class: "btn",
     type: "button",
@@ -33,21 +35,20 @@ async function updateHeader() {
     const identity = await serving();
     if (getKey() !== key) return;
     const generation = identity.generation === null ? "unknown" : identity.generation;
-    who.append(
+    who.replaceChildren(
       h("span", { text: `snapshot ${String(identity.snapshot_id).slice(0, 8)} · generation ${generation}` }),
       disconnect,
     );
   } catch (_error) {
     if (getKey() !== key) return;
-    who.append(h("span", { class: "muted", text: "Serving identity unavailable." }), disconnect);
+    who.replaceChildren(h("span", { class: "muted", text: "Serving identity unavailable." }), disconnect);
   }
 }
 
+window.addEventListener("hashchange", () => void updateHeader());
+
 window.addEventListener("ui-key-required", (event) => {
-  renderKey(event.detail.main, () => {
-    void updateHeader();
-    rerender();
-  });
+  renderKey(event.detail.main, rerender);
 });
 
 route(/^#\/search$/, (_match, main) => renderSearch(main));

@@ -73,6 +73,7 @@ class ResearchAPIServices:
     store: RunStore
     executor: RunExecutor
     serving: ServingIdentity
+    serving_resolver: Callable[[], Awaitable[ServingIdentity]] | None = None
     llm_available: Callable[[], Awaitable[bool]] | None = None
 
 
@@ -234,17 +235,20 @@ class ResearchCapabilities:
             ),
         )
 
-    def serving(self) -> ServingIdentity:
+    async def serving(self) -> ServingIdentity:
+        """The published generation now; an import can change it while the app runs."""
         if self.research is None:
             raise AppError(
                 "service_unavailable",
                 "The research service is not configured.",
                 status_code=503,
             )
-        return self.research.serving
+        if self.research.serving_resolver is None:
+            return self.research.serving
+        return cast(ServingIdentity, await bounded_call(self.research.serving_resolver))
 
-    def resolve_snapshot(self, snapshot_id: UUID | None) -> ServingIdentity:
-        serving = self.serving()
+    async def resolve_snapshot(self, snapshot_id: UUID | None) -> ServingIdentity:
+        serving = await self.serving()
         if snapshot_id is not None and snapshot_id != serving.snapshot_id:
             raise AppError(
                 "incompatible_snapshot",
@@ -277,19 +281,11 @@ class ResearchCapabilities:
                 429,
                 headers={"Retry-After": "30"},
             )
-        if (
-            request.snapshot_id is not None
-            and request.snapshot_id != research.serving.snapshot_id
-        ):
-            raise AppError(
-                "incompatible_snapshot",
-                "The requested snapshot is not served by this server.",
-                status_code=409,
-            )
+        serving = await self.resolve_snapshot(request.snapshot_id)
 
         run_id = await research.store.create_run(
             request,
-            generation=research.serving.generation,
+            generation=serving.generation,
             principal=principal.name,
             ingestion_permitted=principal.has(Scope.INGEST),
         )

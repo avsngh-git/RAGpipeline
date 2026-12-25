@@ -7,6 +7,7 @@ import hashlib
 import json
 import os
 from collections.abc import Sequence
+from pathlib import Path
 from urllib.parse import urlparse
 from uuid import uuid4
 
@@ -14,6 +15,7 @@ import asyncpg
 import httpx
 import pytest
 
+from research_platform.config import Settings
 from research_platform.ingestion.evidence import ChunkingConfig
 from research_platform.ingestion.generation_append import (
     ONLINE_REVIEWER,
@@ -42,6 +44,7 @@ from research_platform.ingestion.sparse_build import (
     compute_lexical_averages,
 )
 from research_platform.persistence.migrations import apply_migrations
+from research_platform.runs.runner import serving_identity_resolver
 from research_platform.search.sparse_lexical import VocabularyRepository
 
 TEST_DATABASE_URL = os.environ.get("RESEARCH_PLATFORM_TEST_DATABASE_URL")
@@ -89,7 +92,7 @@ def _configuration(suffix: str, lexical: object = None) -> GenerationIndexConfig
 
 
 def test_append_publishes_next_generation_and_old_generation_still_reads(
-    evidence_snapshots,
+    evidence_snapshots, tmp_path: Path
 ) -> None:
     assert TEST_DATABASE_URL is not None and TEST_QDRANT_URL is not None
     assert urlparse(TEST_DATABASE_URL).path.removeprefix("/") == "research_test"
@@ -185,6 +188,17 @@ def test_append_publishes_next_generation_and_old_generation_still_reads(
             await publish_generation(
                 registry, collection_id, configuration.configuration_id, 1
             )
+            configuration_file = tmp_path / "generation.json"
+            configuration_file.write_text(json.dumps(configuration.to_dict()))
+            current_serving = await serving_identity_resolver(
+                Settings(
+                    generation_configuration=configuration_file,
+                    generation_collection=f"append-{suffix}",
+                ),
+                pool,
+            )
+            serving = await current_serving()
+            assert (serving.snapshot_id, serving.generation) == (parent, 1)
             probe = (await embedder.embed(["probe"], configuration=None))[0]  # type: ignore[arg-type]
             before = [
                 (match.payload["evidence_id"], match.score)
@@ -226,6 +240,8 @@ def test_append_publishes_next_generation_and_old_generation_still_reads(
                 collection_id, configuration.configuration_id
             )
             assert published is not None and published.generation == 2
+            serving = await current_serving()
+            assert (serving.snapshot_id, serving.generation) == (report.snapshot_id, 2)
             async with pool.acquire() as connection:
                 child = await connection.fetchrow(
                     "SELECT status, finalized_by FROM snapshots WHERE id = $1",

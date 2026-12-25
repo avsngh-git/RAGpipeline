@@ -8,8 +8,6 @@ export class ApiError extends Error {
 }
 
 const storageName = "research-platform-key";
-let servingKey = null;
-let servingPromise = null;
 
 export function getKey() {
   try {
@@ -20,8 +18,6 @@ export function getKey() {
 }
 
 export function setKey(value) {
-  servingKey = null;
-  servingPromise = null;
   try {
     if (value) window.sessionStorage.setItem(storageName, value);
     else window.sessionStorage.removeItem(storageName);
@@ -63,12 +59,7 @@ export async function api(method, path, body) {
   return payload;
 }
 
+// Ask every time: an import publishes a new generation while the page is open.
 export async function serving() {
-  const key = getKey();
-  if (!key) throw new ApiError(401, "missing_api_key", "Enter an API key to continue.");
-  if (servingKey !== key || !servingPromise) {
-    servingKey = key;
-    servingPromise = api("GET", "/v1/serving");
-  }
-  return servingPromise;
+  return api("GET", "/v1/serving");
 }
