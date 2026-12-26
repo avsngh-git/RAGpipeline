@@ -74,7 +74,11 @@ async def test_search_uses_a_generation_published_while_the_page_is_open(
         body = {**await response.json(), "snapshot_id": newer, "generation": 7}
         await route.fulfill(response=response, json=body)
 
+    async def search_newer(route: Route) -> None:
+        await route.fulfill(json={"hits": []})
+
     await page.route("**/v1/serving", serve_newer)
+    await page.route("**/v1/search", search_newer)
     async with page.expect_request(
         lambda request: request.url.endswith("/v1/search")
     ) as request_info:
@@ -82,6 +86,7 @@ async def test_search_uses_a_generation_published_while_the_page_is_open(
     request_body = (await request_info.value).post_data_json
     assert request_body is not None
     assert request_body["snapshot_id"] == newer
+    await expect(page.locator("#who")).to_contain_text("generation 7")
 
 
 async def test_paper_page_from_a_hit(page: Page, ui_server: UIServer) -> None:

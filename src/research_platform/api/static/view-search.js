@@ -194,6 +194,8 @@ export function renderSearch(main) {
       state.payloadKind = state.kind;
       state.snapshotId = identity.snapshot_id;
       showIdentity(identity);
+      // The page header shows the generation too.
+      window.dispatchEvent(new CustomEvent("ui-serving-checked"));
       status.replaceChildren();
       await showResults(results, payload, state.payloadKind, identity.snapshot_id);
     } catch (problem) {

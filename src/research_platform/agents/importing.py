@@ -1,6 +1,6 @@
 """Code-driven import of relevant papers found online by a deep research run.
 
-The writer model sees the closest papers in one list and picks those worth importing.
+The writer model sees the closest papers that can be imported and picks from them.
 Code makes that list, asks for the import and searches the imported papers, so a run
 never depends on the model proposing those steps.
 """
@@ -31,8 +31,10 @@ from research_platform.llm.contracts import LLMInvalidOutput, StructuredCall
 from research_platform.llm.types import CallKind
 from research_platform.tools.research_tools import CollectedEvidence, ToolObservation
 
-# RequestIngestionAction accepts at most five papers.
-_MAX_IMPORTS: Final = 5
+# The model picks up to five papers and the first three are imported: each one takes
+# about a minute, and five did not give better answers than fewer (ADR-0035).
+_MAX_CHOSEN: Final = 5
+_MAX_IMPORTS: Final = 3
 _MAX_LISTED: Final = 10
 IMPORTED_PASSAGE_LIMIT: Final = 10
 
@@ -52,19 +54,19 @@ class ChosenPapers(BaseModel):
 
     model_config = ConfigDict(frozen=True, extra="forbid")
 
-    papers: tuple[int, ...] = Field(max_length=_MAX_IMPORTS)
+    papers: tuple[int, ...] = Field(max_length=_MAX_CHOSEN)
 
 
-def importable_abstracts(observation: ToolObservation) -> tuple[CollectedEvidence, ...]:
-    """Abstracts of discovered papers that are not in the library, best match first."""
-    metadata_only = {
-        paper["paper_id"]
-        for paper in observation.summary.get("papers", [])
-        if paper["catalog_status"] == "metadata_only"
-    }
-    return tuple(
-        item for item in observation.evidence if item.paper_id in metadata_only
-    )
+def _new_papers(
+    observation: ToolObservation, seen: Sequence[str]
+) -> list[CollectedEvidence]:
+    """Importable papers not listed before; OpenAlex can hold one paper twice."""
+    papers: dict[str, CollectedEvidence] = {}
+    for item in observation.importable:
+        if item.paper_id not in seen:
+            title = " ".join(re.findall(r"\w+", (item.title or item.paper_id).lower()))
+            papers.setdefault(title, item)
+    return list(papers.values())[:_MAX_LISTED]
 
 
 async def discover_by_keywords(
@@ -115,11 +117,7 @@ async def import_relevant_papers(
     was chosen or the membership policy accepted none.
     """
     seen = state.get("listed_paper_ids", [])
-    listed = [
-        abstract
-        for abstract in importable_abstracts(discovered)
-        if abstract.paper_id not in seen
-    ][:_MAX_LISTED]
+    listed = _new_papers(discovered, seen)
     if not listed:
         return {}, None
     limit = min(_MAX_IMPORTS, deps.context.budgets.max_papers_per_wait)

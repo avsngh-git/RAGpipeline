@@ -52,15 +52,22 @@ _SYNTHESIS = json.dumps(
 )
 
 
-def _paper(paper_id: str, status: Any = "metadata_only") -> DiscoveredPaper:
+def _paper(
+    paper_id: str,
+    status: Any = "metadata_only",
+    *,
+    importable: bool = True,
+    title: str | None = None,
+) -> DiscoveredPaper:
     return DiscoveredPaper(
         paper_id=paper_id,
         openalex_id=paper_id,
-        title=f"Title {paper_id}",
+        title=title or f"Title {paper_id}",
         publication_year=2024,
         abstract=f"Abstract of {paper_id}",
         similarity=0.9,
         catalog_status=status,
+        importable=importable and status == "metadata_only",
     )
 
 
@@ -248,6 +255,37 @@ async def test_relevant_papers_are_imported_and_searched() -> None:
     ]
     assert calls[-1].arguments["paper_ids"] == ["W501"]
     assert [row["paper_id"] for row in calls[-1].result_summary["chunks"]] == ["W501"]
+
+
+@pytest.mark.anyio
+async def test_only_papers_that_can_be_imported_are_listed_and_each_once() -> None:
+    calls, _, policy = await _run(
+        (
+            _paper("W504", importable=False),
+            _paper("W501", title="Same Title"),
+            _paper("W502", title="Same title."),
+            _paper("W503"),
+        ),
+        _choose(1, 2),
+    )
+
+    (choice,) = (call for call in calls if call.tool_name == "choose_papers")
+    assert choice.arguments["paper_ids"] == ["W501", "W503"]
+    assert [call["paper_ids"] for call in policy.calls] == [("W501", "W503")]
+
+
+@pytest.mark.anyio
+async def test_at_most_three_papers_are_imported() -> None:
+    calls, _, policy = await _run(
+        tuple(_paper(f"W50{index}") for index in range(1, 6)), _choose(1, 2, 3, 4, 5)
+    )
+
+    assert [call["paper_ids"] for call in policy.calls] == [("W501", "W502", "W503")]
+    assert _summary(calls, "choose_papers")["chosen_paper_ids"] == [
+        "W501",
+        "W502",
+        "W503",
+    ]
 
 
 @pytest.mark.anyio

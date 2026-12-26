@@ -279,6 +279,35 @@ async def test_search_papers_builds_reranked_request_and_collects_supporting_evi
 
 
 @pytest.mark.anyio
+async def test_discovery_separates_the_closest_papers_from_importable_ones() -> None:
+    def paper(paper_id: str, importable: bool) -> DiscoveredPaper:
+        return DiscoveredPaper(
+            paper_id=paper_id,
+            openalex_id=paper_id,
+            title=paper_id,
+            publication_year=2024,
+            abstract=f"Abstract {paper_id}",
+            similarity=0.9,
+            catalog_status="metadata_only",
+            importable=importable,
+        )
+
+    tools, _ = _tools(
+        discovery=FakeDiscoveryService(
+            (paper("W1", False), paper("W2", True), paper("W3", True))
+        )
+    )
+    observation, _ = await tools.execute(
+        DiscoverPapersAction(tool="discover_papers", query="retrieval", limit=2),
+        context=_context(mode=ResearchMode.DEEP_RESEARCH),
+        ledger=ToolLedger(),
+    )
+
+    assert [item.paper_id for item in observation.evidence] == ["W1", "W2"]
+    assert [item.paper_id for item in observation.importable] == ["W2", "W3"]
+
+
+@pytest.mark.anyio
 async def test_discover_returns_abstract_evidence() -> None:
     discovery = FakeDiscoveryService(
         (
@@ -338,6 +367,7 @@ async def test_discover_returns_abstract_evidence() -> None:
             "publication_year": 2023,
             "catalog_status": "metadata_only",
             "similarity": 0.91,
+            "importable": False,
         },
         {
             "paper_id": "W420",
@@ -345,6 +375,7 @@ async def test_discover_returns_abstract_evidence() -> None:
             "publication_year": 2024,
             "catalog_status": "ingested",
             "similarity": 0.82,
+            "importable": False,
         },
     ]
     assert "abstract" not in str(observation.summary)

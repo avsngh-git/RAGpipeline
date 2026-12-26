@@ -258,6 +258,9 @@ function renderOnlinePapers(record) {
     }
   }
   if (!titles.size) return null;
+  // Runs saved before 25 December 2026 do not say which papers could be added.
+  const addable = [...titles.values()].filter((paper) => paper.importable).length;
+  const found = `The search found ${titles.size} papers${[...titles.values()].some((paper) => "importable" in paper) ? `, and ${addable} of them could be added` : ""}.`;
   const waiting = calls.every((call) => call.tool_name !== "ingestion_wait");
   const items = chosen.map((paperId) => {
     const label = paperLabel([titles.get(paperId)].filter(Boolean), paperId);
@@ -270,8 +273,8 @@ function renderOnlinePapers(record) {
   });
   return h("section", null, h("h2", { text: "Papers found online" }),
     h("p", { class: "muted", text: chosen.length
-      ? `The search found ${titles.size} papers. The model chose these to read in full:`
-      : `The search found ${titles.size} papers. The model chose none of them to read in full.` }),
+      ? `${found} The model chose these to read in full:`
+      : `${found} The model chose none of them to read in full.` }),
     items.length ? h("ul", { class: "notes" }, items) : null);
 }
 

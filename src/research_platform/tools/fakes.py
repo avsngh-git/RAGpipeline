@@ -131,7 +131,7 @@ class FakeDiscoveryService:
             raise self.budget_error
         if self.semantic_error is not None and isinstance(query, str):
             raise self.semantic_error
-        return tuple(
+        found = tuple(
             paper
             for paper in self.papers
             if (
@@ -148,7 +148,13 @@ class FakeDiscoveryService:
                     and paper.publication_year <= year_to
                 )
             )
-        )[:limit]
+        )
+        # Like OnlineDiscovery: the closest papers, then further importable ones.
+        return tuple(
+            paper
+            for position, paper in enumerate(found)
+            if position < limit or paper.importable
+        )
 
 
 class FakeIngestionPolicy:

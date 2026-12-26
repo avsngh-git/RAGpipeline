@@ -40,9 +40,12 @@ from research_platform.ingestion.paper_index import (
     paper_lexical_text,
     paper_payload,
 )
+from research_platform.ingestion.permitted_route import permitted_route
 
 # A keyword search with fewer papers than this is repeated with one term less.
 _ENOUGH_PAPERS: Final = 3
+# The most papers offered for import, besides the closest papers.
+IMPORTABLE_LIMIT: Final = 10
 
 SpendKind = Literal["search_request", "content_download"]
 BudgetReason = Literal["run_search_limit", "daily_spend_cap"]
@@ -71,6 +74,8 @@ class DiscoveredPaper:
     abstract: str | None
     similarity: float
     catalog_status: CatalogStatus
+    importable: bool = False
+    """Not in the library yet, and with a copy that may be stored."""
 
 
 def openalex_search_query(query: str) -> str:
@@ -224,6 +229,8 @@ class OnlineDiscovery:
         """Find papers by meaning, or by keywords when ``query`` is a tuple of terms.
 
         Terms come most important first. The last is dropped until enough papers match.
+        Returns the ``limit`` closest papers, then further importable ones until up to
+        ``IMPORTABLE_LIMIT`` of all returned papers can be imported.
         """
         _require_text(question, "question")
         terms = (query,) if isinstance(query, str) else query
@@ -271,8 +278,11 @@ class OnlineDiscovery:
             return ()
 
         indexed: list[PaperIndexInput] = []
+        with_route: set[str] = set()
         for work in works:
             upsert = await self.catalog.upsert_openalex_work(work, work.metadata)
+            if permitted_route(work.openalex_id, work.metadata) is not None:
+                with_route.add(upsert.paper_id)
             indexed.append(
                 PaperIndexInput(
                     paper_id=upsert.paper_id,
@@ -376,7 +386,8 @@ class OnlineDiscovery:
             ),
         )
         discovered: list[DiscoveredPaper] = []
-        for match in ranked[:limit]:
+        offered = 0
+        for position, match in enumerate(ranked):
             paper_id_value = match.payload.get("paper_id")
             if not isinstance(paper_id_value, str):
                 raise ValueError("Qdrant paper match has no paper_id payload")
@@ -386,6 +397,10 @@ class OnlineDiscovery:
             status = match.payload.get("catalog_status", "metadata_only")
             if status not in {"ingested", "metadata_only"}:
                 raise ValueError("Qdrant paper match has an invalid catalog status")
+            importable = status == "metadata_only" and paper_id_value in with_route
+            if position >= limit and (not importable or offered >= IMPORTABLE_LIMIT):
+                continue
+            offered += importable
             discovered.append(
                 DiscoveredPaper(
                     paper_id=matched_paper.paper_id,
@@ -395,6 +410,7 @@ class OnlineDiscovery:
                     abstract=matched_paper.abstract,
                     similarity=match.score,
                     catalog_status=status,
+                    importable=importable,
                 )
             )
         return tuple(discovered)
