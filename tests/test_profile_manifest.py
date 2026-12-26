@@ -56,8 +56,7 @@ def test_frozen_profile_rejects_changed_acceptance_digest(tmp_path: Path) -> Non
         raise AssertionError("changed acceptance configuration should be rejected")
 
 
-def test_active_profile_pointer_is_shared_by_runtime_cli_and_image() -> None:
-    from research_platform.ingestion.cli import _load_retrieval_profile
+def test_active_profile_pointer_is_shared_by_runtime_and_image() -> None:
     from research_platform.search.active_profile import (
         ACTIVE_PROFILE_POINTER_FILENAME,
         resolve_frozen_profile_path,
@@ -66,12 +65,10 @@ def test_active_profile_pointer_is_shared_by_runtime_cli_and_image() -> None:
     pointer_path = ROOT / "benchmarks/phase2" / ACTIVE_PROFILE_POINTER_FILENAME
     manifest_path = resolve_frozen_profile_path(pointer_path)
     runtime_profile = load_frozen_profile(manifest_path)
-    cli_profile = _load_retrieval_profile(pointer_path)
     dockerfile = (ROOT / "Dockerfile").read_text(encoding="utf-8")
     dockerignore = (ROOT / ".dockerignore").read_text(encoding="utf-8")
 
     assert manifest_path.name == "frozen-profile-v11-wide.toml"
-    assert cli_profile.profile_id == runtime_profile.profile_id
     assert runtime_profile.profile_id == (
         "sha256:1cc6b690116aab2865a19d3462c281da3b3fc025d22b1c8dd8a523dbdf57b6ff"
     )

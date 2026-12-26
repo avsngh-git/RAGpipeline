@@ -17,7 +17,6 @@ from research_platform.search.profiles import (
     LexicalIndexIdentity,
     RerankerIdentity,
     RetrievalProfile,
-    RetrievalProfileProvenance,
     SelectionRules,
 )
 
@@ -224,24 +223,6 @@ def test_profile_round_trip_and_identity_include_every_result_choice() -> None:
         ).profile_id
         != base.profile_id
     )
-
-
-def test_code_revision_is_separate_from_profile_compatibility_identity() -> None:
-    config = profile()
-    first = RetrievalProfileProvenance(
-        profile_id=config.profile_id,
-        code_revision="1" * 40,
-        working_tree_dirty=False,
-    )
-    second = RetrievalProfileProvenance(
-        profile_id=config.profile_id,
-        code_revision="2" * 40,
-        working_tree_dirty=True,
-    )
-
-    assert first.profile_id == second.profile_id == config.profile_id
-    assert first.to_dict() != second.to_dict()
-    assert "code_revision" not in config.to_dict()
 
 
 def test_profile_stage_presence_and_bounds_are_validated() -> None:

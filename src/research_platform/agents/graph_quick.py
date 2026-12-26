@@ -15,8 +15,8 @@ from research_platform.agents.actions import (
 from research_platform.agents.nodes import (
     NodeDependencies,
     ToolStepFailed,
-    _run_action,
     answer_node,
+    run_action,
     traced_node,
 )
 from research_platform.agents.state import ResearchState
@@ -34,7 +34,7 @@ def build_quick_graph(
     """Build the bounded quick workflow with a post-evidence catalog note."""
 
     async def search_papers(state: ResearchState) -> dict[str, object]:
-        update, observation = await _run_action(
+        update, observation = await run_action(
             deps,
             state,
             SearchPapersAction(
@@ -60,7 +60,7 @@ def build_quick_graph(
         return {**update, "candidate_paper_ids": paper_ids}
 
     async def search_evidence(state: ResearchState) -> dict[str, object]:
-        update, observation = await _run_action(
+        update, observation = await run_action(
             deps,
             state,
             SearchEvidenceAction(

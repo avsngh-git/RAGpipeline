@@ -153,7 +153,7 @@ async def test_run_action_registers_evidence_and_persists_call() -> None:
     run_id = deps.run_id
     state = initial_state("retrieval")
 
-    update = await run_action(
+    update, _ = await run_action(
         deps,
         state,
         SearchPapersAction(tool="search_papers", query="retrieval", limit=10),
@@ -184,7 +184,7 @@ async def test_run_action_keeps_last_20_observations() -> None:
     state = initial_state("retrieval")
 
     for index in range(21):
-        update = await run_action(
+        update, _ = await run_action(
             deps,
             state,
             SearchPapersAction(tool="search_papers", query=f"query {index}", limit=10),

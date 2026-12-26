@@ -86,11 +86,6 @@ from research_platform.ingestion.snapshots import SnapshotRepository
 from research_platform.ingestion.source_content_review import SourceContentReview
 from research_platform.ingestion.stage_repository import IngestionJobRepository
 from research_platform.persistence.migrations import apply_migrations
-from research_platform.search.profile_manifest import (
-    load_frozen_profile,
-    load_retrieval_profile_manifest,
-)
-from research_platform.search.profiles import RetrievalProfile
 
 _COVERAGE_QUESTIONS: tuple[tuple[CoverageQuestion, str], ...] = (
     ("hybrid_dense", "When does hybrid retrieval outperform dense-only retrieval?"),
@@ -486,22 +481,6 @@ async def _execute(args: argparse.Namespace) -> None:
             await _execute_cleanup_preview(args, ArtifactRepository(pool))
     finally:
         await pool.close()
-
-
-def _load_retrieval_profile(path: Path) -> RetrievalProfile:
-    if path.suffix.lower() == ".toml":
-        from research_platform.search.active_profile import (
-            ACTIVE_PROFILE_POINTER_FILENAME,
-            resolve_frozen_profile_path,
-        )
-
-        if path.name == ACTIVE_PROFILE_POINTER_FILENAME:
-            return load_frozen_profile(resolve_frozen_profile_path(path))
-        if path.name.startswith("frozen-profile-"):
-            return load_frozen_profile(path)
-        return load_retrieval_profile_manifest(path)
-    raw = json.loads(path.read_text(encoding="utf-8"))
-    return RetrievalProfile.from_dict(_mapping(raw, "retrieval profile"))
 
 
 def _load_chunking_configuration(path: Path) -> ChunkingConfig:

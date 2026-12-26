@@ -17,7 +17,6 @@ from research_platform.search.contracts import (
     DEFAULT_SEARCH_LIMITS,
     EvidenceHit,
     PaperHit,
-    PaperMetadataHit,
     RetrievalMode,
     SearchFilters,
     SearchOperation,
@@ -329,20 +328,6 @@ class EvidenceHitModel(_StrictModel):
         return cls.model_validate(hit, from_attributes=True)
 
 
-class PaperMetadataHitModel(_StrictModel):
-    """Paper metadata result with no field capable of carrying evidence text."""
-
-    paper_id: str
-    title: str | None
-    publication_year: int | None
-    rank: int = Field(strict=True, ge=1)
-    component_scores: ComponentScoresModel
-
-    @classmethod
-    def from_contract(cls, hit: PaperMetadataHit) -> PaperMetadataHitModel:
-        return cls.model_validate(hit, from_attributes=True)
-
-
 class PaperHitModel(_StrictModel):
     paper_id: str
     title: str | None
@@ -382,18 +367,6 @@ class PaperSearchResponse(_SearchResponseModel):
 
     @classmethod
     def from_contract(cls, response: SearchResponse[PaperHit]) -> PaperSearchResponse:
-        return cls.model_validate(response, from_attributes=True)
-
-
-class PaperMetadataResponse(_SearchResponseModel):
-    hits: tuple[PaperMetadataHitModel, ...] = Field(
-        max_length=DEFAULT_SEARCH_LIMITS.max_result_limit
-    )
-
-    @classmethod
-    def from_contract(
-        cls, response: SearchResponse[PaperMetadataHit]
-    ) -> PaperMetadataResponse:
         return cls.model_validate(response, from_attributes=True)
 
 

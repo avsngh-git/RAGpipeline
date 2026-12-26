@@ -17,7 +17,7 @@ separate decision".
   all 103 rights reviews in `research_phase1_review` (checked 2026-10-12). The corpus includes
   CC BY-NC-ND and personal-use papers.
 - The HTTP API returns passage text only under the server profile `trusted_private_local`,
-  and `EvidenceAccessPolicy.can_display_public` returns false for every record.
+  and no record may be shown publicly.
 - An external client such as Claude Code or Claude Desktop forwards tool results to its model
   provider. That is a new data boundary: text leaves the machine.
 - Claim quotes in research answers are verbatim passage text.

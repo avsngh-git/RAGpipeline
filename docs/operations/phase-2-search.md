@@ -371,59 +371,15 @@ Available routes are `POST /v1/search`, `POST /v1/evidence/search`,
 `GET /v1/papers/{paper_id}/citations`. Search scores are ranking signals. Responses do
 not assert answerability or claim support.
 
-## Development evaluation and source review
+## Development evaluation
 
-The tracked development decisions and sanitized metrics are in
-[the Phase 2 report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-report.md). Full local result
-records and the replay scripts are access-restricted under
-`local-reference/phase2-runs/p2-14-validation/`; they are intentionally excluded from
-Git with the raw query/passage/candidate provenance. On the original WSL workspace,
-replay and score the development matrix with:
+`research-eval run retrieval-dev` scores search on the reviewed development questions; the
+[evaluation guide](evaluation.md) lists its options. The earlier results are in
+[the Phase 2 report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-development-report.md).
 
-```bash
-umask 077
-PYTHONPATH=src:/tmp/ragpipeline-phase2/bm25s-pilot/pydeps \
-  conda run -n sci_research_agent \
-  python local-reference/phase2-runs/p2-14-validation/run-retrieval-matrix.py
-PYTHONPATH=src:/tmp/ragpipeline-phase2/bm25s-pilot/pydeps \
-  conda run -n sci_research_agent \
-  python local-reference/phase2-runs/p2-14-validation/score-retrieval-matrix.py
-```
-
-The runner uses the disposable Qdrant service at `127.0.0.1:26333` and offline
-model caches. Its private inputs and outputs are not part of a clean checkout; the
-sanitized report is the portable result.
-
-The v2 profile prefix-cap ablation can be reproduced on the original workspace after
-the v1 local development inputs are present:
-
-```bash
-umask 077
-PYTHONPATH=src:/tmp/ragpipeline-phase2/bm25s-pilot/pydeps \
-  conda run -n sci_research_agent \
-  python local-reference/phase2-runs/p2-14-validation/run-poolcap-dev-v1.py
-PYTHONPATH=src:/tmp/ragpipeline-phase2/bm25s-pilot/pydeps \
-  conda run -n sci_research_agent \
-  python local-reference/phase2-runs/p2-14-validation/score-poolcap-dev-v1.py
-```
-
-These scripts use only q01–q10 and q11–q19. Raw outputs remain mode 0600 in
-local-reference and do not include held-out families. For source-only table rechecks in the original
-workspace, the bounded audit scripts are:
-
-```bash
-python local-reference/phase2-runs/p2-14-validation/inspect-table-anchor-coordinates.py
-python local-reference/phase2-runs/p2-14-validation/inspect-table-rowgroup-ranges.py
-python local-reference/phase2-runs/p2-14-validation/inspect-source-only-table-coordinates.py
-```
-
-Those scripts depend on ignored local review inputs and the original workspace path.
-Their sanitized conclusions are in
-[the q12/q14 table audit](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/research/phase-2-q12-q14-table-candidate-audit.md).
 Source judgments and table checks follow the
-[Phase 2 evaluation protocol](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-evaluation-protocol.md). Keep held-out
-query text, cards, labels, and all `*origins.json` files sealed until the local
-implementation/CI gate and freeze checks pass.
+[Phase 2 evaluation protocol](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-2-evaluation-protocol.md).
+Never use held-out query text, cards, labels or any `*origins.json` file for tuning.
 
 ## Rebuild, failure, and cleanup
 

@@ -366,21 +366,3 @@ class RetrievalProfile:
     def with_snapshot(self, snapshot: SnapshotSelection) -> RetrievalProfile:
         """The same retrieval choices bound to another snapshot (a later generation)."""
         return replace(self, snapshot=snapshot)
-
-
-@dataclass(frozen=True)
-class RetrievalProfileProvenance:
-    """Build provenance stored separately from retrieval compatibility identity."""
-
-    profile_id: str
-    code_revision: str
-    working_tree_dirty: bool
-
-    def __post_init__(self) -> None:
-        _require_sha256(self.profile_id, "profile_id")
-        _require_text(self.code_revision, "code_revision")
-        if not isinstance(self.working_tree_dirty, bool):
-            raise ValueError("working_tree_dirty must be a boolean")
-
-    def to_dict(self) -> dict[str, object]:
-        return _dataclass_dict(self)

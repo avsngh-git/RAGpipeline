@@ -3,7 +3,6 @@ from uuid import UUID
 from research_platform.evaluation.matching import (
     UnalignedEvidenceRegion,
     match_evidence_hits,
-    region_from_evidence_unit,
     regions_from_search_hits,
 )
 from research_platform.evaluation.source_alignment import (
@@ -14,7 +13,6 @@ from research_platform.evaluation.source_alignment import (
 )
 from research_platform.ingestion.evidence import (
     EvidenceSourceSpan,
-    EvidenceUnit,
     SourceLocation,
 )
 from research_platform.search.contracts import (
@@ -30,20 +28,7 @@ def test_unaligned_evidence_keeps_rank_without_matching_text_anchors() -> None:
     document_id = UUID("00000000-0000-0000-0000-000000000001")
     extraction_id = UUID("00000000-0000-0000-0000-000000000002")
     evidence_id = "sha256:" + "a" * 64
-    unit = EvidenceUnit(
-        id=evidence_id,
-        document_id=document_id,
-        extraction_id=extraction_id,
-        section_ordinal=None,
-        ordinal=0,
-        kind="figure",
-        content="figure caption",
-        start_offset=None,
-        end_offset=None,
-        source_location=SourceLocation(),
-    )
-    region = region_from_evidence_unit(unit)
-    assert isinstance(region, UnalignedEvidenceRegion)
+    region = UnalignedEvidenceRegion(evidence_id, document_id, extraction_id)
     hit = EvidenceHit(
         chunk_id=evidence_id,
         source_evidence_ids=(evidence_id,),

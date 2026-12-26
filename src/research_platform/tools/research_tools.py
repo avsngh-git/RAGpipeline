@@ -35,7 +35,6 @@ from research_platform.ingestion.embeddings import EmbeddingModelError
 from research_platform.ingestion.membership_policy import PolicyResult
 from research_platform.ingestion.openalex import OpenAlexRequestError
 from research_platform.runs.contracts import ResearchFilters, ResearchMode, RunBudgets
-from research_platform.search.access import EvidenceAccessDenied
 from research_platform.search.application_errors import (
     IncompatibleRetrievalProfile,
     RetrievalExecutionFailure,
@@ -453,18 +452,6 @@ class ResearchTools:
                 status="failed",
                 summary={},
                 error_category="invalid_argument",
-                retryable=False,
-                duration_ms=_duration_ms(started),
-            )
-            return observation, updated
-        except EvidenceAccessDenied:
-            observation = ToolObservation(
-                ordinal=ordinal,
-                tool=action.tool,
-                arguments=arguments,
-                status="failed",
-                summary={},
-                error_category="access_denied",
                 retryable=False,
                 duration_ms=_duration_ms(started),
             )

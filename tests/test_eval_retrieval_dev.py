@@ -9,9 +9,10 @@ from types import SimpleNamespace
 import pytest
 
 from research_platform.evaluation.experiments import file_sha256
+from research_platform.evaluation.runner import QueryResult
 from research_platform.evaluation.suites.retrieval_dev import (
     RetrievalDevSuite,
-    _item_from_record,
+    _item,
     _parse_datasets,
     _profile_id,
     summarize,
@@ -109,7 +110,7 @@ def test_summarize_macro_means() -> None:
     assert metrics["failed_attempts"] == 1
 
 
-def test_item_from_record() -> None:
+def test_item() -> None:
     score = SimpleNamespace(
         paper=SimpleNamespace(
             ndcg_at_10=SimpleNamespace(value=0.1),
@@ -126,17 +127,14 @@ def test_item_from_record() -> None:
             judgment_coverage=SimpleNamespace(value=1.0),
         ),
     )
-    record = SimpleNamespace(
+    result = QueryResult(
         family_id="family-1",
         query_id="query-1",
         score=score,
-        attempts=[
-            SimpleNamespace(status="failed"),
-            SimpleNamespace(status="succeeded"),
-        ],
+        failed_searches=1,
     )
 
-    assert _item_from_record(record) == {
+    assert _item(result) == {
         "item_id": "family-1:query-1",
         "family_id": "family-1",
         "query_id": "query-1",
@@ -156,12 +154,12 @@ def test_item_from_record() -> None:
             "judgment_coverage": 1.0,
         },
     }
-    unscored = SimpleNamespace(
+    unscored = QueryResult(
         family_id="family-2",
         query_id="query-2",
         score=None,
-        attempts=[],
+        failed_searches=0,
     )
-    item = _item_from_record(unscored)
+    item = _item(unscored)
     assert item["paper"] is None
     assert item["evidence"] is None

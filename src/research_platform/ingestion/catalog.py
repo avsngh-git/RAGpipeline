@@ -11,7 +11,6 @@ import asyncpg  # type: ignore[import-untyped]
 
 from research_platform.ingestion.openalex import (
     OpenAlexWork,
-    abstract_from_openalex_metadata,
 )
 from research_platform.ingestion.papers import PaperRepository
 
@@ -84,24 +83,3 @@ class CatalogRepository:
                     )
 
         return CatalogUpsert(paper_id, created, revision)
-
-    async def abstract_for(self, paper_id: str) -> str | None:
-        """Return the latest catalog abstract for a paper, if one is available."""
-        async with self._pool.acquire() as connection:
-            metadata = await connection.fetchval(
-                """
-                SELECT metadata
-                FROM paper_metadata_revisions
-                WHERE paper_id = $1
-                ORDER BY revision DESC
-                LIMIT 1
-                """,
-                paper_id,
-            )
-        if metadata is None:
-            return None
-        if isinstance(metadata, str):
-            metadata = json.loads(metadata)
-        if not isinstance(metadata, Mapping):
-            raise ValueError("stored OpenAlex metadata has an unexpected shape")
-        return abstract_from_openalex_metadata(metadata)
