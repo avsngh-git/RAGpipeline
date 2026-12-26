@@ -15,7 +15,7 @@ from research_platform.evaluation.experiments import (
     read_items,
 )
 from research_platform.evaluation.suites import SUITES
-from research_platform.evaluation.suites.agent_dev import AgentDevSuite
+from research_platform.evaluation.suites.agent_dev import AgentDevSuite, _parse_modes
 from research_platform.evaluation.suites.base import SuiteContext
 from research_platform.llm.types import ModelIdentity
 from research_platform.runs.contracts import (
@@ -384,3 +384,76 @@ async def test_poll_timeout_item(tmp_path: Path) -> None:
 
 def test_agent_dev_suite_is_registered() -> None:
     assert isinstance(SUITES["agent-dev"], AgentDevSuite)
+
+
+@pytest.mark.anyio
+async def test_judges_answers_and_finishes_unjudged_resumed_items(
+    tmp_path: Path,
+) -> None:
+    task_path = _task_file(tmp_path / "tasks.json")
+    prior = tmp_path / "prior-items.jsonl"
+    claim = {"text": "A beats B.", "sources": [{"paper": "P", "lines": "A 0.9"}]}
+    prior.write_text(
+        "".join(
+            json.dumps(
+                {
+                    "item_id": f"{task_id}:quick",
+                    "task_id": task_id,
+                    "mode": "quick",
+                    "unsupported": task_id == "unsupported-1",
+                    "status": "completed",
+                    "weak_evidence": task_id == "unsupported-1",
+                    "claims": [claim],
+                    "judge_error": "the judge command timed out",
+                    "configuration_id": CONFIGURATION_ID,
+                }
+            )
+            + "\n"
+            for task_id in ("supported-1", "unsupported-1")
+        ),
+        encoding="utf-8",
+    )
+    prompts: list[str] = []
+
+    async def judge(prompt: str) -> str:
+        prompts.append(prompt)
+        if "unsupported question" in prompt:
+            return "not json"
+        return '{"labels": [{"claim": 1, "support": "supported", "value": "useful"}]}'
+
+    store = InMemoryRunStore()
+    await store.save_run_configuration(
+        CONFIGURATION_ID, _configuration(), provenance_version=2
+    )
+    transport, _ = _transport()
+    writer = ExperimentItemWriter(uuid4(), root=tmp_path)
+    async with httpx.AsyncClient(transport=transport) as client:
+        outcome = await AgentDevSuite(client=client, store=store, judge=judge).run(
+            SuiteContext(
+                uuid4(),
+                writer,
+                Settings(environment="test"),
+                {
+                    "tasks": str(task_path),
+                    "modes": "quick",
+                    "resume_items": str(prior),
+                },
+            )
+        )
+
+    judged, failed = read_items(writer.path)
+    assert judged["useful_points"] == 1
+    assert "judge_error" not in judged
+    assert failed["judge_error"] == "the judge did not label every claim"
+    assert QUESTION_MARKER in prompts[0]
+    assert outcome.metrics["quick.useful_points"] == 1
+    assert outcome.metrics["quick.uncovered_warned"] == 1
+    assert outcome.metrics["unjudged"] == 1
+    assert "deep_research.runs" not in outcome.metrics
+    assert set(outcome.versions) >= {"judge", "judge_prompt"}
+
+
+@pytest.mark.parametrize("modes", ["", "quick,quick", "slow"])
+def test_modes_are_checked(modes: str) -> None:
+    with pytest.raises(ValueError, match="modes must list"):
+        _parse_modes(modes)

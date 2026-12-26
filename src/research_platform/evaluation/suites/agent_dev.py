@@ -1,4 +1,4 @@
-"""Run the private development tasks through the research API."""
+"""Run private questions through the research API and judge the answers."""
 
 from __future__ import annotations
 
@@ -17,6 +17,16 @@ import asyncpg  # type: ignore[import-untyped]
 import httpx
 from pydantic import ValidationError
 
+from research_platform.agents.answering import WEAK_EVIDENCE_NOTE
+from research_platform.evaluation.answer_quality import (
+    JUDGE_PROMPT_VERSION,
+    Judge,
+    JudgeError,
+    claim_records,
+    command_judge,
+    label_claims,
+    label_counts,
+)
 from research_platform.evaluation.experiments import (
     DatasetIdentity,
     ExperimentOutcome,
@@ -30,11 +40,6 @@ from research_platform.runs.repository import RunRepository
 from research_platform.runs.store import RunStore
 
 MODES = ("quick", "deep_research")
-TASK_SOURCES = {
-    "calibration-v1",
-    "benchmark-development-questions-v1",
-    "calibration-v13-development",
-}
 
 
 @dataclass(frozen=True, slots=True)
@@ -78,12 +83,11 @@ def _load_tasks(path: Path) -> tuple[DevelopmentTask, ...]:
         question = value.get("question")
         filters_value = value.get("filters")
         unsupported = value.get("unsupported")
-        judged_ids_value = value.get("judged_paper_ids")
+        judged_ids_value = value.get("judged_paper_ids", [])
         if (
             not isinstance(task_id, str)
             or not task_id
             or not isinstance(source, str)
-            or source not in TASK_SOURCES
             or not isinstance(question, str)
             or not question.strip()
             or not isinstance(unsupported, bool)
@@ -121,8 +125,8 @@ def _load_tasks(path: Path) -> tuple[DevelopmentTask, ...]:
 
 def _parse_modes(value: str) -> tuple[str, ...]:
     modes = tuple(item.strip() for item in value.split(",") if item.strip())
-    if len(modes) != len(MODES) or set(modes) != set(MODES):
-        raise ValueError("both quick and deep_research modes are required")
+    if not modes or len(modes) != len(set(modes)) or not set(modes) <= set(MODES):
+        raise ValueError("modes must list quick, deep_research or both, once each")
     return modes
 
 
@@ -151,6 +155,7 @@ def _summary(items: list[dict[str, object]]) -> dict[str, int | float | None]:
     )
     runs = len(items)
     completed = sum(item.get("status") == "completed" for item in items)
+    warned = [item for item in items if item.get("weak_evidence") is True]
     return {
         "runs": runs,
         "completed": completed,
@@ -162,6 +167,30 @@ def _summary(items: list[dict[str, object]]) -> dict[str, int | float | None]:
         "p90_active_seconds": _nearest_rank(durations, 0.9),
         "mean_kept_claims": statistics.fmean(claims) if claims else None,
         "unsupported_tasks_declined": unsupported_declined,
+        "covered_warned": sum(item.get("unsupported") is False for item in warned),
+        "uncovered_warned": sum(item.get("unsupported") is True for item in warned),
+    }
+
+
+_LABEL_COUNTS = ("useful_points", "weak_claims", "filler_claims", "uncovered_claims")
+
+
+def _judged_summary(items: list[dict[str, object]]) -> dict[str, int]:
+    """Totals of the judge's labels, and the completed answers it did not label."""
+
+    def total(name: str) -> int:
+        return sum(
+            value for item in items if isinstance((value := item.get(name)), int)
+        )
+
+    return {name: total(name) for name in _LABEL_COUNTS} | {
+        "questions_with_useful_point": sum(
+            bool(item.get("useful_points")) for item in items
+        ),
+        "unjudged": sum(
+            item.get("status") == "completed" and "useful_points" not in item
+            for item in items
+        ),
     }
 
 
@@ -194,7 +223,11 @@ def _configuration_versions(
 
 
 class AgentDevSuite:
-    """Evaluate the development task set through a running research API."""
+    """Answer a question set through a running research API, and judge the answers.
+
+    The ``judge`` option names the command that labels the claims (ADR-0039). Without
+    it the suite only counts outcomes, claims and durations.
+    """
 
     name = "agent-dev"
 
@@ -204,14 +237,16 @@ class AgentDevSuite:
         client: httpx.AsyncClient | None = None,
         store: RunStore | None = None,
         sleep: Callable[[float], Awaitable[None]] = asyncio.sleep,
+        judge: Judge | None = None,
     ) -> None:
+        self._judge = judge
         self._client = client
         self._store = store
         self._sleep = sleep
 
     def dataset(self, options: Mapping[str, str]) -> DatasetIdentity:
         path = _task_path(options.get("tasks"))
-        return DatasetIdentity("phase3-dev-tasks", "v1", file_sha256(path))
+        return DatasetIdentity(path.stem, "v1", file_sha256(path))
 
     async def run(self, context: SuiteContext) -> ExperimentOutcome:
         task_path = _task_path(context.options.get("tasks"))
@@ -219,6 +254,11 @@ class AgentDevSuite:
         modes = _parse_modes(context.options.get("modes", "quick,deep_research"))
         api = context.options.get("api", "http://127.0.0.1:8001").rstrip("/")
         timeout = float(context.options.get("run_timeout_seconds", "3600"))
+        judge_command = context.options.get("judge")
+        judge = self._judge
+        if judge is None and judge_command is not None:
+            judge = command_judge(judge_command)
+        questions = {task.task_id: task for task in tasks}
 
         client = self._client
         owns_client = client is None
@@ -243,6 +283,8 @@ class AgentDevSuite:
                         if pair in completed_pairs:
                             continue
                         completed_pairs.add(pair)
+                        if judge is not None and task_id in questions:
+                            await self._judge_item(judge, questions[task_id], item)
                         context.writer.append(item)
                         items.append(item)
                         self._print_progress(item)
@@ -266,6 +308,8 @@ class AgentDevSuite:
                         timeout=timeout,
                     )
                     completed_pairs.add(pair)
+                    if judge is not None:
+                        await self._judge_item(judge, task, item)
                     context.writer.append(item)
                     items.append(item)
                     self._print_progress(item)
@@ -292,14 +336,23 @@ class AgentDevSuite:
                 elif status in {"submit_failed", "poll_timeout"}:
                     failures[status] += 1
 
-            metrics = _summary(items)
+            def summary(
+                selected: list[dict[str, object]],
+            ) -> dict[str, int | float | None]:
+                judged = {} if judge is None else _judged_summary(selected)
+                return _summary(selected) | judged
+
+            metrics = summary(items)
             for mode in modes:
-                mode_summary = _summary(
+                mode_summary = summary(
                     [item for item in items if item.get("mode") == mode]
                 )
                 metrics.update(
                     {f"{mode}.{key}": value for key, value in mode_summary.items()}
                 )
+            if judge is not None:
+                versions["judge"] = judge_command or "injected"
+                versions["judge_prompt"] = JUDGE_PROMPT_VERSION
             return ExperimentOutcome(
                 configuration_id=configuration_id,
                 configuration=configuration,
@@ -314,6 +367,23 @@ class AgentDevSuite:
                 await client.aclose()
             if pool is not None:
                 await pool.close()
+
+    @staticmethod
+    async def _judge_item(
+        judge: Judge, task: DevelopmentTask, item: dict[str, object]
+    ) -> None:
+        """Add the labels and their counts; an answer the judge fails on stays open."""
+        claims = item.get("claims")
+        if "useful_points" in item or not isinstance(claims, list):
+            return
+        try:
+            labels = await label_claims(judge, task.question, claims)
+        except JudgeError as error:
+            item["judge_error"] = str(error)
+            return
+        item.pop("judge_error", None)
+        item["labels"] = [label.model_dump(mode="json") for label in labels]
+        item.update(label_counts(labels, covered=not task.unsupported))
 
     async def _run_item(
         self,
@@ -375,6 +445,11 @@ class AgentDevSuite:
                     "tool_calls": view.usage.tool_calls,
                     "model_calls": view.usage.model_calls,
                     "kept_claims": len(view.claims),
+                    "claims": claim_records(
+                        view.claims,
+                        {paper.paper_id: paper.title for paper in view.papers},
+                    ),
+                    "weak_evidence": (view.answer or "").startswith(WEAK_EVIDENCE_NOTE),
                     "rejected_claims": view.usage.rejected_claims,
                     "unsupported_claims": view.usage.unsupported_claims,
                     "configuration_id": (
