@@ -67,6 +67,8 @@ experiments.
 - **Labels.** Each claim gets a support label (`supported`, `partly`, `unsupported`) and a
   value label (`useful`, `repeat`, `not_useful`). They are saved with the claims in
   `items.jsonl`.
+- **Same answer, same labels.** A judge does not label an answer the same way every time,
+  so with `--baseline` an answer whose claims and lines did not change keeps its labels.
 - **Questions** use the format of `dev-tasks-v1.json`. Set `unsupported` to `true` for a
   question that the library does not cover. Never use a held-out set.
 - **A failed judge call** leaves the answer unjudged, and the gate then refuses to compare.

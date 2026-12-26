@@ -259,6 +259,11 @@ class AgentDevSuite:
         if judge is None and judge_command is not None:
             judge = command_judge(judge_command)
         questions = {task.task_id: task for task in tasks}
+        baseline_path = context.options.get("baseline_items")
+        baseline = {
+            str(item.get("item_id")): item
+            for item in (read_items(Path(baseline_path)) if baseline_path else [])
+        }
 
         client = self._client
         owns_client = client is None
@@ -284,7 +289,9 @@ class AgentDevSuite:
                             continue
                         completed_pairs.add(pair)
                         if judge is not None and task_id in questions:
-                            await self._judge_item(judge, questions[task_id], item)
+                            await self._judge_item(
+                                judge, questions[task_id], item, baseline
+                            )
                         context.writer.append(item)
                         items.append(item)
                         self._print_progress(item)
@@ -309,7 +316,7 @@ class AgentDevSuite:
                     )
                     completed_pairs.add(pair)
                     if judge is not None:
-                        await self._judge_item(judge, task, item)
+                        await self._judge_item(judge, task, item, baseline)
                     context.writer.append(item)
                     items.append(item)
                     self._print_progress(item)
@@ -370,11 +377,23 @@ class AgentDevSuite:
 
     @staticmethod
     async def _judge_item(
-        judge: Judge, task: DevelopmentTask, item: dict[str, object]
+        judge: Judge,
+        task: DevelopmentTask,
+        item: dict[str, object],
+        baseline: Mapping[str, Mapping[str, object]],
     ) -> None:
-        """Add the labels and their counts; an answer the judge fails on stays open."""
+        """Add the labels and their counts; an answer the judge fails on stays open.
+
+        An answer with the same claims and lines as in the baseline keeps its labels,
+        because a judge does not label the same answer the same way every time.
+        """
         claims = item.get("claims")
         if "useful_points" in item or not isinstance(claims, list):
+            return
+        before = baseline.get(str(item["item_id"]), {})
+        if before.get("claims") == claims and "labels" in before:
+            for name in ("labels", *_LABEL_COUNTS):
+                item[name] = before[name]
             return
         try:
             labels = await label_claims(judge, task.question, claims)

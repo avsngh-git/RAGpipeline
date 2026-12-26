@@ -88,6 +88,8 @@ async def _execute(args: argparse.Namespace, settings: Settings) -> int:
         if args.command == "run":
             baseline = None if args.baseline is None else await store.get(args.baseline)
             options = dict(args.option)
+            if baseline is not None:
+                options["baseline_items"] = baseline.items_path
             record = await run_suite(
                 SUITES[args.suite],
                 store=store,

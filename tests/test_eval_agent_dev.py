@@ -15,7 +15,11 @@ from research_platform.evaluation.experiments import (
     read_items,
 )
 from research_platform.evaluation.suites import SUITES
-from research_platform.evaluation.suites.agent_dev import AgentDevSuite, _parse_modes
+from research_platform.evaluation.suites.agent_dev import (
+    AgentDevSuite,
+    DevelopmentTask,
+    _parse_modes,
+)
 from research_platform.evaluation.suites.base import SuiteContext
 from research_platform.llm.types import ModelIdentity
 from research_platform.runs.contracts import (
@@ -457,3 +461,27 @@ async def test_judges_answers_and_finishes_unjudged_resumed_items(
 def test_modes_are_checked(modes: str) -> None:
     with pytest.raises(ValueError, match="modes must list"):
         _parse_modes(modes)
+
+
+@pytest.mark.anyio
+async def test_an_unchanged_answer_keeps_its_baseline_labels() -> None:
+    async def judge(_: str) -> str:
+        return '{"labels": [{"claim": 1, "support": "partly", "value": "useful"}]}'
+
+    def item(text: str) -> dict[str, object]:
+        return {"item_id": "t:quick", "claims": [{"text": text, "sources": []}]}
+
+    task = DevelopmentTask("t", "s", "question", None, False, frozenset())
+    before = item("A beats B.") | {
+        "labels": [{"claim": 1, "support": "supported", "value": "useful"}],
+        "useful_points": 1,
+        "weak_claims": 0,
+        "filler_claims": 0,
+        "uncovered_claims": 0,
+    }
+    same, changed = item("A beats B."), item("A beats C.")
+    for candidate in (same, changed):
+        await AgentDevSuite._judge_item(judge, task, candidate, {"t:quick": before})
+
+    assert same == before
+    assert (changed["useful_points"], changed["weak_claims"]) == (0, 1)
