@@ -204,7 +204,11 @@ class GateError(ValueError):
 def gate(
     baseline: ExperimentRecord, candidate: ExperimentRecord
 ) -> tuple[GateCheck, ...]:
-    """Check that the candidate's answers are not worse than the baseline's."""
+    """Check that the candidate's answers are not worse than the baseline's.
+
+    The margins are about twice what the same answers move when they are judged again
+    (24 questions, 117 claims; ADR-0039).
+    """
     for record in (baseline, candidate):
         if record.status is not ExperimentStatus.COMPLETED:
             raise GateError(f"experiment {record.experiment_id} is not completed")
@@ -237,7 +241,7 @@ def gate(
 
         add("completed", lambda before: before, floor=True)
         add("useful_points", lambda before: 0.85 * before, floor=True)
-        add("weak_claims", lambda before: before + 3, floor=False)
+        add("weak_claims", lambda before: before + 6, floor=False)
         add("filler_claims", lambda before: 1.2 * before, floor=False)
         add("uncovered_claims", lambda before: 1.1 * before, floor=False)
     return tuple(checks)

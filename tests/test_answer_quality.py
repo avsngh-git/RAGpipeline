@@ -178,7 +178,7 @@ def test_gate_passes_equal_answers() -> None:
     [
         ("quick.completed", 10, 9),
         ("quick.useful_points", 17, 16),
-        ("quick.weak_claims", 6, 7),
+        ("quick.weak_claims", 9, 10),
         ("quick.filler_claims", 12, 13),
         ("quick.uncovered_claims", 11, 12),
     ],

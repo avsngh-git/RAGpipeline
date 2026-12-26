@@ -49,7 +49,7 @@ dataset, code revision, configuration, component versions, hardware, metrics and
 changed version with `--baseline`:
 
 ```bash
-JUDGE='claude -p --tools "" --strict-mcp-config --no-session-persistence'
+JUDGE='claude -p --model sonnet --tools "" --strict-mcp-config --no-session-persistence'
 research-eval run agent-dev --option modes=quick --option tasks=QUESTIONS.json \
   --option judge="$JUDGE"
 research-eval run agent-dev --option modes=quick --option tasks=QUESTIONS.json \
@@ -59,6 +59,16 @@ research-eval run agent-dev --option modes=quick --option tasks=QUESTIONS.json \
 The second command prints the rules with both values and exits 1 when one fails.
 `research-eval compare BASELINE_ID CANDIDATE_ID --gate` does the same for two finished
 experiments.
+
+| Rule, for each mode | Limit |
+| --- | --- |
+| Finished runs | no fewer |
+| Useful points (supported, answer the question, not a repeat) | at least 85% |
+| Weak claims (partly supported or unsupported) | at most 6 more |
+| Filler (supported, but a repeat or not useful) | at most 120% |
+| Claims on questions that the library does not cover | at most 110% |
+
+The limits fit about 24 covered questions; with far fewer, one answer can decide the result.
 
 - **The judge** is any command that reads a prompt on standard input and prints JSON. It
   gets the question, the claims and the lines they cite, and not which version wrote them.
