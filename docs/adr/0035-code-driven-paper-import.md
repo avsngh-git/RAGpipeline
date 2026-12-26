@@ -101,6 +101,10 @@ In the real app, on 8 new questions (one run each, AI-reviewed), up to five pape
 instead of 16, but 31 useful points against 30 and a median of 339 seconds against 215. So the model still
 picks up to five, and only the first three are imported.
 
+With three, on 8 other questions: 20 imports against 12, 29 useful points against 28, 2 claims not fully
+supported against 3, and a median of 280 seconds against 184. That is 52% longer, over the 30% limit set
+before the test; every other limit was met. An import takes about a minute, so more papers cost time.
+
 ## How the keyword search was tested
 
 Same kind of data and labels (2026-12-24). A question counts when the 4B list picked a useful paper.
