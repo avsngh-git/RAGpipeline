@@ -24,6 +24,7 @@ from research_platform.observability.tracing import (
     ATTR_ANSWER_OUTCOME,
     ATTR_CODE_REVISION,
     ATTR_CONFIGURATION_ID,
+    ATTR_LLM_INPUT,
     ATTR_LLM_KIND,
     ATTR_LLM_ORDINAL,
     ATTR_LLM_PROMPT_VERSION,
@@ -34,10 +35,6 @@ from research_platform.observability.tracing import (
     ATTR_SNAPSHOT_ID,
     ATTR_STATUS,
     GEN_AI_REQUEST_MODEL,
-    LF_INPUT,
-    LF_OBSERVATION_TYPE,
-    LF_SESSION_ID,
-    LF_TRACE_NAME,
     SPAN_RUN,
     capture_spans,
 )
@@ -151,8 +148,6 @@ def test_root_attributes_complete() -> None:
         ATTR_CODE_REVISION,
         ATTR_RESUME_COUNT,
         ATTR_ANSWER_OUTCOME,
-        LF_TRACE_NAME,
-        LF_SESSION_ID,
     } <= attributes.keys()
     assert attributes[ATTR_RUN_ID] == str(case_run.run_id)
 
@@ -164,7 +159,6 @@ def test_generation_spans_complete() -> None:
     assert generation_spans
     for span in generation_spans:
         attributes = _attributes(span)
-        assert attributes[LF_OBSERVATION_TYPE] == "generation"
         assert {
             GEN_AI_REQUEST_MODEL,
             ATTR_LLM_KIND,
@@ -186,7 +180,7 @@ def test_full_mode_captures_prompt_text() -> None:
     _, spans, _ = _run(TraceContent.FULL)
     synthesize = next(span for span in spans if span.name == "llm.synthesize")
 
-    assert PASSAGE_TEXT in str(_attributes(synthesize)[LF_INPUT])
+    assert PASSAGE_TEXT in str(_attributes(synthesize)[ATTR_LLM_INPUT])
 
 
 def test_logs_have_run_and_trace_fields() -> None:

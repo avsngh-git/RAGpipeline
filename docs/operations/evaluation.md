@@ -2,9 +2,8 @@
 
 `research-eval` runs evaluation suites and keeps one experiment record per run
 ([ADR-0028](../adr/0028-phase4-experiment-records-and-gate.md), migration 025).
-`research-runs explain` and `reproduce` diagnose and rebuild single research runs. All
-commands read `RESEARCH_PLATFORM_DATABASE_URL`; development runs use
-`research_phase1_review`.
+`research-runs explain` diagnoses a single research run. All commands read
+`RESEARCH_PLATFORM_DATABASE_URL`; development runs use `research_phase1_review`.
 
 The integration tests do not use these databases; they need disposable PostgreSQL and
 Qdrant services ([integration test services](../../README.md#integration-test-services)).
@@ -114,16 +113,3 @@ research-runs explain RUN_ID --json
 It also lists findings such as `model_declared_insufficient`,
 `planner_never_discovered` or `failed_check:numbers_from_source`. `--spans` adds span timings from
 the JSONL traces.
-
-## Reproducing one run
-
-```bash
-research-runs reproduce RUN_ID
-```
-
-`reproduce` recomputes the stored configuration hash, rebuilds the effective
-configuration with the current code and prints a recipe: the run's `git_checkout`,
-environment, mode, filters and seed. It exits 0 only when the hash and the rebuilt
-configuration both match. Settings added after a run (for example
-`max_synthesis_attempts` or the sampling values) make the rebuild differ, so check out the
-recipe's `git_checkout` and run `reproduce` there.

@@ -26,13 +26,11 @@ from research_platform.observability.tracing import (
     ATTR_CLAIMS_KEPT,
     ATTR_CLAIMS_REJECTED,
     ATTR_CLAIMS_UNSUPPORTED,
+    ATTR_LLM_INPUT,
     ATTR_LLM_KIND,
+    ATTR_LLM_OUTPUT,
     ATTR_LLM_PROMPT_VERSION,
     GEN_AI_REQUEST_MODEL,
-    LF_INPUT,
-    LF_LEVEL,
-    LF_OBSERVATION_TYPE,
-    LF_OUTPUT,
     SPAN_SYNTHESIZE,
     SPAN_VERIFY,
     capture_spans,
@@ -130,7 +128,6 @@ def test_generation_span_attributes() -> None:
         )
         attributes = span.attributes or {}
 
-        assert attributes[LF_OBSERVATION_TYPE] == "generation"
         assert attributes[GEN_AI_REQUEST_MODEL] == "scripted-model"
         assert attributes[ATTR_LLM_KIND] == "synthesize"
         assert attributes[ATTR_LLM_PROMPT_VERSION] == "prompt-v1"
@@ -154,8 +151,8 @@ def test_input_output_absent_at_ids() -> None:
             if s.name == "llm.synthesize"
         )
 
-        assert LF_INPUT not in attributes
-        assert LF_OUTPUT not in attributes
+        assert ATTR_LLM_INPUT not in attributes
+        assert ATTR_LLM_OUTPUT not in attributes
 
     asyncio.run(exercise())
 
@@ -173,8 +170,8 @@ def test_input_output_present_at_full() -> None:
             if s.name == "llm.synthesize"
         )
 
-        input_value = json.loads(attributes[LF_INPUT])
-        output_value = json.loads(attributes[LF_OUTPUT])
+        input_value = json.loads(attributes[ATTR_LLM_INPUT])
+        output_value = json.loads(attributes[ATTR_LLM_OUTPUT])
         assert isinstance(input_value, list)
         assert output_value["content"] == '{"value":"zq7731"}'
 
@@ -195,7 +192,6 @@ def test_failed_call_span_is_error() -> None:
 
         assert span.status.status_code is StatusCode.ERROR
         assert span.status.description == "LLMUnavailable"
-        assert (span.attributes or {})[LF_LEVEL] == "ERROR"
         assert (await store.list_llm_calls(run_id))[0].record.status == "failed"
 
     asyncio.run(exercise())

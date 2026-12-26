@@ -47,10 +47,6 @@ The showcase runs belong to principal `demo`, so only the demo key created by
 exist, or it belongs to another key”. An admin key opens them by link; **Runs** lists
 only the current key's own runs.
 
-Set `RESEARCH_PLATFORM_LANGFUSE_UI_URL` to the Langfuse project's traces page when
-the observability profile runs. The run page appends the run's trace ID to that URL
-for its **Open trace in Langfuse** link.
-
 Cancelling an active run marks it failed with category `cancelled_by_principal` and
 keeps its partial run record, including recorded tool calls, model calls and drafted
 claims. Cancelling a run that has already finished is refused (`409 run_not_active`)

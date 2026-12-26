@@ -29,7 +29,6 @@ from research_platform.observability.tracing import (
     ATTR_INGESTION_REQUEST_ID,
     ATTR_INGESTION_STATUS,
     ATTR_RUN_ID,
-    LF_LEVEL,
     SPAN_INGESTION_REQUEST,
     TracingSettings,
     configure_tracing,
@@ -145,7 +144,6 @@ async def _process_request_traced(
                     },
                 )
             elif lease_lost.is_set():
-                span.set_attribute(LF_LEVEL, "WARNING")
                 span.set_attribute(ATTR_INGESTION_STATUS, "lease_lost")
                 logger.warning(
                     "ingestion request lease was lost",

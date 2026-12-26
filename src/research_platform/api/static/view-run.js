@@ -172,7 +172,7 @@ function meter(label, value, maximum, formatter = (item) => String(item)) {
     h("span", { class: "num", text: `${formatter(current)} / ${formatter(limit)}` }));
 }
 
-function provenanceRows(run, identity) {
+function provenanceRows(run) {
   const source = run.provenance;
   if (!source) return h("p", { class: "muted", text: "Provenance is recorded when the run starts." });
   const model = source.model || {};
@@ -189,17 +189,12 @@ function provenanceRows(run, identity) {
   const reranker = source.reranker_runtime;
   if (reranker) rows.push(["Reranker", `${reranker.device} · ${reranker.precision}`]);
   rows.push(["Trace", source.trace_id]);
-  const traceUrl = identity?.langfuse_ui_url && source.trace_id
-    ? `${identity.langfuse_ui_url.replace(/\/$/, "")}/${encodeURIComponent(source.trace_id)}` : null;
   return h("dl", { class: "kv" }, rows.flatMap(([label, value]) => [
     h("dt", { text: label }), h("dd", { class: label === "Run ID" || label === "Configuration" || label === "Trace" ? "mono" : "", text: value || "—" }),
-  ]).concat(traceUrl ? [
-    h("dt", { text: "Trace viewer" }),
-    h("dd", null, h("a", { href: traceUrl, rel: "noreferrer", target: "_blank", text: "Open trace in Langfuse" })),
-  ] : []));
+  ]));
 }
 
-function renderBudgets(run, record, identity) {
+function renderBudgets(run, record) {
   const usage = run.usage || {};
   const budgets = run.provenance?.budgets;
   return h("section", null, h("h2", { text: "Budgets and provenance" }),
@@ -210,7 +205,7 @@ function renderBudgets(run, record, identity) {
       meter("Evidence passages", record?.diagnosis?.evidence_count, budgets.max_evidence_passages),
       h("p", { class: "muted", text: `Model calls: ${usage.model_calls || 0}` }))
       : h("p", { class: "muted", text: "Provenance is recorded when the run starts." }),
-    provenanceRows(run, identity));
+    provenanceRows(run));
 }
 
 function renderIngestion(run, record) {
@@ -282,7 +277,7 @@ export function renderRun(match, main) {
   const runId = match[1];
   let state = viewState.get(runId);
   if (!state) {
-    state = { textCache: new Map(), openSet: new Set(), identity: null, polling: null, cancelled: false };
+    state = { textCache: new Map(), openSet: new Set(), polling: null, cancelled: false };
     viewState.set(runId, state);
   }
   let active = true;
@@ -386,7 +381,7 @@ export function renderRun(match, main) {
         h("p", { text: record.diagnosis.stage === "none" ? "No problem found." : record.diagnosis.stage === "in_progress" ? "The run is still in progress." : `Attributed to the ${record.diagnosis.stage} stage.` }),
         (record.diagnosis.findings || []).map((finding) => h("p", null,
           h("span", { text: diagnosisLabel(finding.code) + (finding.detail ? ":" : "") }), " ", h("span", { class: "mono muted", text: finding.detail })))),
-      renderBudgets(run, record, state.identity)];
+      renderBudgets(run, record)];
     content.replaceChildren(...parts.filter(Boolean));
     for (const details of content.querySelectorAll("details")) {
       const key = details.querySelector("summary")?.textContent;
@@ -395,8 +390,5 @@ export function renderRun(match, main) {
     window.scrollTo(0, scroll);
   }
 
-  void api("GET", "/v1/me").then((identity) => {
-    state.identity = identity;
-    if (active) void load();
-  }).catch(() => { if (active) void load(); });
+  void load();
 }

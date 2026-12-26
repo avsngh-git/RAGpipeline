@@ -26,7 +26,7 @@ flowchart LR
     PG -->|"ingestion outbox"| WORKER["Research worker"]
     WORKER --> PG
     WORKER --> QD
-    OBS["OpenTelemetry, Prometheus, optional Langfuse"] -. "traces, metrics" .-> API
+    OBS["OpenTelemetry, Prometheus"] -. "traces, metrics" .-> API
     OBS -.-> GRAPH
     OBS -.-> RET
     OBS -.-> WORKER
@@ -48,7 +48,7 @@ FastAPI serves the web page at `/`, versioned HTTP endpoints under `/v1`, and mo
 | Qdrant index | Serves dense and sparse search and source-linked evidence payloads; it can be rebuilt from authoritative records and artifacts. | [`search/dense_search.py`](../../src/research_platform/search/dense_search.py), [`search/sparse_lexical.py`](../../src/research_platform/search/sparse_lexical.py), [`ingestion/generation_index.py`](../../src/research_platform/ingestion/generation_index.py) | [ADR-0022](../adr/0022-phase35-qdrant-search-and-content.md), [ADR-0023](../adr/0023-phase35-index-generations.md) |
 | Generator | Selects source lines and writes claims through the local Ollama adapter. | [`llm/ollama.py`](../../src/research_platform/llm/ollama.py), [`agents/answering.py`](../../src/research_platform/agents/answering.py) | [ADR-0021](../adr/0021-phase3-qwen35-2b-gpu.md), [ADR-0036](../adr/0036-answers-from-selected-source-lines.md) |
 | Ingestion worker | Claims queued ingestion work and publishes validated index generations. | [`worker/main.py`](../../src/research_platform/worker/main.py), [`worker/handlers.py`](../../src/research_platform/worker/handlers.py) | [ADR-0024](../adr/0024-phase35-online-discovery-and-ingestion.md) |
-| Observability | Emits traces, structured logs, and metrics; Langfuse is an optional trace exporter. | [`observability/tracing.py`](../../src/research_platform/observability/tracing.py), [`observability/metrics.py`](../../src/research_platform/observability/metrics.py) | [ADR-0026](../adr/0026-phase4-observability-and-run-records.md) |
+| Observability | Emits traces, structured logs, and metrics. | [`observability/tracing.py`](../../src/research_platform/observability/tracing.py), [`observability/metrics.py`](../../src/research_platform/observability/metrics.py) | [ADR-0026](../adr/0026-phase4-observability-and-run-records.md) |
 
 ## A research run, step by step
 

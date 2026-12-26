@@ -231,7 +231,7 @@ metrics at `http://127.0.0.1:8000/metrics`. Traces are written as JSONL in the A
 container's configured trace directory by default; Compose does not mount that directory
 as persistent storage. In the `development` environment, trace content
 defaults to `full`, which can include prompts, outputs and passage text. Keep trace files
-private and configure an OTLP endpoint only when you have a protected trace backend.
+private.
 See the [observability guide](observability.md),
 [trace settings](../../src/research_platform/observability/tracing.py),
 [trace content policy](../../src/research_platform/observability/content.py), and

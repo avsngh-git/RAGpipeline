@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import json
 import stat
 from pathlib import Path
@@ -32,7 +31,7 @@ def test_capture_spans_collects_spans() -> None:
 
 def test_capture_restores_previous_state() -> None:
     configure_tracing(
-        TracingSettings(False, TraceContent.FULL, None, None),
+        TracingSettings(False, TraceContent.FULL, None),
         service_name="test",
     )
     try:
@@ -65,18 +64,6 @@ def test_trace_dir_empty_disables_jsonl() -> None:
     assert settings.jsonl_dir is None
 
 
-def test_otlp_headers_from_langfuse_keys() -> None:
-    settings = TracingSettings.from_env(
-        "test",
-        {"LANGFUSE_PUBLIC_KEY": "pk", "LANGFUSE_SECRET_KEY": "sk"},
-    )
-    headers = dict(settings.otlp_headers)
-
-    encoded_credentials = headers["Authorization"].removeprefix("Basic ")
-    assert base64.b64decode(encoded_credentials).decode() == "pk:sk"
-    assert headers["x-langfuse-ingestion-version"] == "4"
-
-
 def test_text_attribute_only_at_full() -> None:
     with capture_spans(TraceContent.IDS) as ids_exporter:
         with get_tracer().start_as_current_span("ids") as span:
@@ -100,7 +87,7 @@ def test_id_attribute_skipped_at_none() -> None:
 
 def test_jsonl_exporter_writes_private_lines(tmp_path: Path) -> None:
     configure_tracing(
-        TracingSettings(True, TraceContent.IDS, tmp_path, None),
+        TracingSettings(True, TraceContent.IDS, tmp_path),
         service_name="test-api",
     )
     tracer = get_tracer()
@@ -122,7 +109,7 @@ def test_jsonl_exporter_writes_private_lines(tmp_path: Path) -> None:
 
 def test_read_run_spans_filters_by_run(tmp_path: Path) -> None:
     configure_tracing(
-        TracingSettings(True, TraceContent.IDS, tmp_path, None),
+        TracingSettings(True, TraceContent.IDS, tmp_path),
         service_name="run-filter",
     )
     tracer = get_tracer()
@@ -143,7 +130,7 @@ def test_read_run_spans_filters_by_run(tmp_path: Path) -> None:
 
 
 def test_configure_twice_is_safe(tmp_path: Path) -> None:
-    settings = TracingSettings(True, TraceContent.IDS, tmp_path, None)
+    settings = TracingSettings(True, TraceContent.IDS, tmp_path)
 
     configure_tracing(settings, service_name="first")
     with get_tracer().start_as_current_span("first"):

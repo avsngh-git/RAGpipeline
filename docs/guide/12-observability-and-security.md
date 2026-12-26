@@ -7,7 +7,7 @@ The platform produces three kinds of signal, and none of them is the only source
 | Signal | What it holds | Where |
 | --- | --- | --- |
 | **Run records** | What a run did: configuration, tool calls, model calls, drafted claims and verdicts, outcome | PostgreSQL. These are authoritative. |
-| **Traces** | One trace per request, with nested spans for validation, each agent node, each tool call, lexical and dense search, fusion, reranking, model calls, verification and persistence | JSONL files (development default), optionally exported over OTLP to a self-hosted Langfuse |
+| **Traces** | One trace per request, with nested spans for validation, each agent node, each tool call, lexical and dense search, fusion, reranking, model calls, verification and persistence | JSONL files (development default) |
 | **Logs** | Structured JSON events with timestamp, level, logger, request ID and safe HTTP metadata | Standard output (`docker compose logs api`) |
 | **Metrics** | Request rate, errors and latency per route; run active time per mode; model-call duration per kind; tool calls by status; authentication failures; ingestion backlog | Prometheus at `/metrics`; the worker on `127.0.0.1:9101` |
 
@@ -25,9 +25,9 @@ Traces can hold prompts and passages, so their content is controlled by `RESEARC
 
 Logs never hold text at any level. Exception events, which OpenTelemetry records by default with full messages and stack traces, are never recorded. Below `full`, a failed span records only its error class. The rule is applied to every span by the `PrivateTracer` wrapper.
 
-### Optional stack
+### Optional Prometheus
 
-`docker-compose.observability.yml` adds Prometheus (`127.0.0.1:9090`) and a self-hosted Langfuse v4 (`127.0.0.1:3000`). Langfuse uses about 3 GiB of memory, which matters on a small machine. See the [observability guide](../operations/observability.md) for the setup and example Prometheus queries.
+`docker-compose.observability.yml` adds Prometheus (`127.0.0.1:9090`). See the [observability guide](../operations/observability.md) for the setup and example queries.
 
 ## Security
 

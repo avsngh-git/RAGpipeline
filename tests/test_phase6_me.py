@@ -141,7 +141,7 @@ def test_me_service_unavailable_without_research_services() -> None:
     assert asyncio.run(exercise()).json()["research_runs"] == "service_unavailable"
 
 
-def test_me_reports_evidence_text_and_langfuse_url() -> None:
+def test_me_reports_evidence_text() -> None:
     async def exercise():
         keys_store, keys = await _keys()
         settings = Settings(
@@ -149,14 +149,12 @@ def test_me_reports_evidence_text_and_langfuse_url() -> None:
             database_url="postgresql://test:test@localhost:5432/research_test",
             qdrant_url="http://localhost:26333",
             evidence_access_profile="trusted_private_local",
-            langfuse_ui_url="http://127.0.0.1:3000/project/p1/traces",
         )
         app = _app(api_key_store=keys_store, llm_available=_yes, settings=settings)
         return await _get_me(app, keys["alice"])
 
     payload = asyncio.run(exercise()).json()
     assert payload["evidence_text"] is True
-    assert payload["langfuse_ui_url"] == "http://127.0.0.1:3000/project/p1/traces"
 
 
 def test_ollama_probe_matches_model_and_caches() -> None:
@@ -227,20 +225,3 @@ def test_ollama_probe_false_on_missing_model_and_http_error() -> None:
         return missing_result, error_result
 
     assert asyncio.run(exercise()) == (False, False)
-
-
-def test_langfuse_ui_url_setting(monkeypatch) -> None:
-    monkeypatch.setenv(
-        "RESEARCH_PLATFORM_LANGFUSE_UI_URL",
-        "http://127.0.0.1:3000/project/p1/traces/",
-    )
-    assert Settings().langfuse_ui_url == "http://127.0.0.1:3000/project/p1/traces"
-    monkeypatch.setenv("RESEARCH_PLATFORM_LANGFUSE_UI_URL", "")
-    assert Settings().langfuse_ui_url is None
-    monkeypatch.setenv("RESEARCH_PLATFORM_LANGFUSE_UI_URL", "ftp://x")
-    try:
-        Settings()
-    except ValueError:
-        pass
-    else:
-        raise AssertionError("unsupported Langfuse URL scheme was accepted")

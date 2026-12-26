@@ -83,16 +83,4 @@ It also lists findings, which carry identifiers and counts but never text:
 
 `--spans` adds timings from the JSONL traces.
 
-## Reproducing a run
-
-```bash
-research-runs reproduce RUN_ID
-```
-
-`reproduce` recomputes the stored configuration hash, rebuilds the effective configuration with the current code, and prints a recipe: the run's git checkout, environment, mode, filters and seed. It exits 0 only when both match. Settings added after a run, such as `max_synthesis_attempts`, make the rebuild differ; in that case check out the recorded commit and run `reproduce` there. Exact output is not promised, because model inference is nondeterministic, but the inputs and configuration are recoverable.
-
-## The Phase 4 gate as an example
-
-The Phase 4 gate required that a developer can explain a failed answer from trace evidence and reproduce its configuration. Five live development failures were each attributed to a stage (evidence, retrieval and verification), and the owner reviewed one. All five reproduced with matching configuration hashes. See the [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md).
-
 Next: [Observability and security](12-observability-and-security.md).

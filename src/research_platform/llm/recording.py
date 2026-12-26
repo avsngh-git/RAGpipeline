@@ -24,18 +24,16 @@ from research_platform.llm.types import CallKind, DecodingSettings, ModelIdentit
 from research_platform.observability.metrics import LLM_CALLS, LLM_LATENCY, LLM_TOKENS
 from research_platform.observability.tracing import (
     ATTR_LLM_ATTEMPTS,
+    ATTR_LLM_INPUT,
     ATTR_LLM_KIND,
     ATTR_LLM_ORDINAL,
+    ATTR_LLM_OUTPUT,
     ATTR_LLM_PROMPT_FINGERPRINT,
     ATTR_LLM_PROMPT_VERSION,
     ATTR_LLM_THINK,
     GEN_AI_INPUT_TOKENS,
     GEN_AI_OUTPUT_TOKENS,
     GEN_AI_REQUEST_MODEL,
-    LF_INPUT,
-    LF_LEVEL,
-    LF_OBSERVATION_TYPE,
-    LF_OUTPUT,
     get_tracer,
     set_text_attribute,
 )
@@ -102,7 +100,7 @@ class RecordingLLMClient:
             set_status_on_exception=False,
         ) as span:
             self._set_generation_attributes(span, call.kind, call.think)
-            set_text_attribute(span, LF_INPUT, _messages_json(call.messages))
+            set_text_attribute(span, ATTR_LLM_INPUT, _messages_json(call.messages))
             try:
                 result = await self._inner.generate(call)
             except asyncio.CancelledError:
@@ -125,7 +123,7 @@ class RecordingLLMClient:
                 span.set_attribute(GEN_AI_OUTPUT_TOKENS, result.output_tokens)
             set_text_attribute(
                 span,
-                LF_OUTPUT,
+                ATTR_LLM_OUTPUT,
                 json.dumps(
                     {"content": result.raw_content, "thinking": result.thinking}
                 ),
@@ -165,7 +163,7 @@ class RecordingLLMClient:
             set_status_on_exception=False,
         ) as span:
             self._set_generation_attributes(span, kind, request.think)
-            set_text_attribute(span, LF_INPUT, _messages_json(request.messages))
+            set_text_attribute(span, ATTR_LLM_INPUT, _messages_json(request.messages))
             try:
                 result = await self._inner.call_tools(request)
             except asyncio.CancelledError:
@@ -191,7 +189,7 @@ class RecordingLLMClient:
                 span.set_attribute(GEN_AI_OUTPUT_TOKENS, result.output_tokens)
             set_text_attribute(
                 span,
-                LF_OUTPUT,
+                ATTR_LLM_OUTPUT,
                 json.dumps({"content": raw, "thinking": result.thinking}),
             )
             await self._record(
@@ -216,7 +214,6 @@ class RecordingLLMClient:
     def _set_generation_attributes(
         self, span: Span, kind: CallKind, think: bool
     ) -> None:
-        span.set_attribute(LF_OBSERVATION_TYPE, "generation")
         span.set_attribute(GEN_AI_REQUEST_MODEL, self._model_name)
         span.set_attribute(ATTR_LLM_KIND, kind.value)
         span.set_attribute(ATTR_LLM_THINK, think)
@@ -243,7 +240,6 @@ class RecordingLLMClient:
     ) -> None:
         attempts = getattr(error, "attempts", 1)
         preview = getattr(error, "content_preview", None)
-        span.set_attribute(LF_LEVEL, "ERROR")
         span.set_status(Status(StatusCode.ERROR, type(error).__name__))
         await self._record(
             kind=kind,
