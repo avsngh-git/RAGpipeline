@@ -11,8 +11,9 @@ import importlib
 import importlib.metadata
 import importlib.resources
 import json
+import re
 from collections.abc import Mapping, Sequence
-from dataclasses import dataclass
+from dataclasses import dataclass, replace
 from pathlib import Path
 from typing import Any, Literal
 from uuid import UUID
@@ -200,6 +201,8 @@ class DoclingPdfExtractor:
         # kept as evidence but labelled "Figure text": Docling yields a picture's
         # descendants right after it at a greater tree depth.
         picture_depth: int | None = None
+        # The latest section that holds a paragraph.
+        paragraph: int | None = None
         for item, tree_depth in document.iterate_items(
             with_groups=True, traverse_pictures=True
         ):
@@ -252,21 +255,39 @@ class DoclingPdfExtractor:
                 # picture captions are emitted at their parent picture's position.
                 continue
 
-            text = _text(item)
-            if text:
-                item_heading_path = heading_path
-                if inside_picture:
-                    item_heading_path += ("Figure text",)
-                elif label in {"formula", "equation"}:
-                    item_heading_path += ("Equation",)
-                sections.append(
-                    ExtractedSection(
-                        ordinal=len(sections),
-                        heading_path=item_heading_path,
-                        text=text,
-                        source_location=_source_location(item, document),
-                    )
+            equation = label in {"formula", "equation"}
+            text = _equation_text(item) if equation else _text(item)
+            if not text:
+                continue
+            location = _source_location(item, document)
+            if (
+                equation
+                and paragraph is not None
+                and paragraph == len(sections) - 1
+                and sections[paragraph].source_location.page_index_zero_based
+                == location.page_index_zero_based
+            ):
+                # Symbols alone are hard to find and to understand, so an equation stays
+                # with the sentence that introduces it.
+                sections[paragraph] = replace(
+                    sections[paragraph], text=f"{sections[paragraph].text}\n{text}"
                 )
+                continue
+            item_heading_path = heading_path
+            if inside_picture:
+                item_heading_path += ("Figure text",)
+            elif equation:
+                item_heading_path += ("Equation",)
+            else:
+                paragraph = len(sections)
+            sections.append(
+                ExtractedSection(
+                    ordinal=len(sections),
+                    heading_path=item_heading_path,
+                    text=text,
+                    source_location=location,
+                )
+            )
 
         if not sections and not tables:
             raise PdfExtractionError("no_usable_content")
@@ -633,6 +654,15 @@ def _resolve_reference(reference: Any, document: Any) -> Any:
 def _text(item: Any) -> str:
     value = getattr(item, "text", "")
     return _clean_text(value) if isinstance(value, str) else ""
+
+
+def _equation_text(item: Any) -> str:
+    """The equation as the PDF stores it; Docling leaves ``text`` empty for these."""
+    value = _text(item) or getattr(item, "orig", "")
+    if not isinstance(value, str):
+        return ""
+    # Fonts for symbols such as roots map some of them to control characters.
+    return " ".join(re.sub(r"[\x00-\x1f\x7f]", " ", value).split())
 
 
 def _clean_text(value: str) -> str:

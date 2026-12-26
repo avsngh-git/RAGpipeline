@@ -325,3 +325,33 @@ def test_only_a_scan_is_read_with_ocr(
 def test_default_configuration_keeps_its_identity() -> None:
     assert "ocr" not in DoclingPdfConfig().to_dict()
     assert DoclingPdfConfig(ocr="scans").to_dict()["ocr"] == "scans-v1"
+
+
+def test_an_equation_stays_with_the_paragraph_before_it() -> None:
+    def equation(symbols: str, page: int) -> SimpleNamespace:
+        # As in Docling 2.130: the symbols are only in ``orig``.
+        return SimpleNamespace(
+            label="formula", text="", orig=symbols, prov=_located(page)
+        )
+
+    document = _FakeDocument()
+    document.items = [
+        SimpleNamespace(label="text", text="This yields the updates", prov=_located(1)),
+        equation("x = \x07 y\n+ 1", 1),
+        equation("y = 2 z", 1),
+        equation("z = 3", 2),
+        SimpleNamespace(label="text", text="where z is fixed.", prov=_located(2)),
+        equation("", 2),
+    ]
+
+    extraction = DoclingPdfExtractor().result_from_document(
+        document, document_id=DOCUMENT_ID, extraction_id=EXTRACTION_ID
+    )
+
+    assert [
+        (section.text, section.heading_path) for section in extraction.sections
+    ] == [
+        ("This yields the updates\nx = y + 1\ny = 2 z", ()),
+        ("z = 3", ("Equation",)),
+        ("where z is fixed.", ()),
+    ]

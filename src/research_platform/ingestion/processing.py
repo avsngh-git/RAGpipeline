@@ -68,7 +68,7 @@ class _SelectedExtractionCheckpoint:
     source_pdf_sha256: str
 
 
-EXTRACTION_IMPLEMENTATION_REVISION = "phase1-pdf-extraction-v2"
+EXTRACTION_IMPLEMENTATION_REVISION = "phase1-pdf-extraction-v3"
 CHUNKING_IMPLEMENTATION_REVISION = "phase1-evidence-chunking-v2"
 FIXED_WINDOW_IMPLEMENTATION_REVISION = "phase2-fixed-window-chunking-v1"
 
