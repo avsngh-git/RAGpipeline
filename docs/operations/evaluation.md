@@ -80,6 +80,8 @@ The limits fit about 24 covered questions; with far fewer, one answer can decide
   so with `--baseline` an answer whose claims and lines did not change keeps its labels.
 - **Questions** use the format of `dev-tasks-v1.json`. Set `unsupported` to `true` for a
   question that the library does not cover. Never use a held-out set.
+- **Time.** The API starts [20 runs per hour](../guide/04-http-api.md#limits) for each key by
+  default. The suite waits when it reaches that limit, so 35 questions take about 45 minutes.
 - **A failed judge call** leaves the answer unjudged, and the gate then refuses to compare.
   Run the same command with `--option resume_items=ITEMS_FILE`: finished runs are kept and
   only the missing labels are made.

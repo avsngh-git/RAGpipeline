@@ -417,9 +417,15 @@ class AgentDevSuite:
         payload: dict[str, object] = {"question": task.question, "mode": mode}
         if task.filters is not None:
             payload["filters"] = task.filters
-        response = await client.post(
-            f"{api}/v1/research", json=payload, headers=headers
-        )
+        # The API starts 20 runs per hour for each key by default, so a longer question
+        # set has to wait for its turn.
+        while True:
+            response = await client.post(
+                f"{api}/v1/research", json=payload, headers=headers
+            )
+            if response.status_code != 429:
+                break
+            await self._sleep(float(response.headers.get("retry-after", "60")))
         if response.status_code != 202:
             return self._empty_item(task, mode, status="submit_failed")
         body = response.json()
