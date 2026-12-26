@@ -268,9 +268,12 @@ def build_deep_graph(
                 request_id, str
             ):
                 pending_request = request_id
-            if (
-                isinstance(action, DiscoverPapersAction)
-                and observation.error_category == "discovery_error"
+            if isinstance(action, DiscoverPapersAction) and (
+                observation.error_category == "discovery_error"
+                or (
+                    observation.status == "succeeded"
+                    and not observation.summary["papers"]
+                )
             ):
                 update, retried = await discover_by_keywords(
                     deps, cast(ResearchState, {**state, **current}), action

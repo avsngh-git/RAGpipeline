@@ -70,9 +70,10 @@ def _new_papers(
 
 
 async def discover_by_keywords(
-    deps: NodeDependencies, state: ResearchState, failed: DiscoverPapersAction
+    deps: NodeDependencies, state: ResearchState, first: DiscoverPapersAction
 ) -> tuple[dict[str, Any], ToolObservation | None]:
-    """Search again with keywords from the model, after semantic search failed.
+    """Search again with keywords from the model, if semantic search failed or
+    found nothing.
 
     The observation is ``None`` when the model gave no usable term.
     """
@@ -100,9 +101,9 @@ async def discover_by_keywords(
         cast(ResearchState, {**state, **update}),
         DiscoverByKeywordsAction(
             terms=terms,
-            year_from=failed.year_from,
-            year_to=failed.year_to,
-            limit=failed.limit,
+            year_from=first.year_from,
+            year_to=first.year_to,
+            limit=first.limit,
         ),
     )
     return {**update, **searched}, observation

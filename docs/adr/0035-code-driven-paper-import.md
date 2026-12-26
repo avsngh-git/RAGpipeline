@@ -42,8 +42,8 @@ plan in [owner decision 9](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0
 5. **Tables.** Online ingestion leaves out a table flagged for manual review and imports the rest of
    the paper. The extraction configuration records `flagged_tables: omitted`. The reviewed manifest
    route still keeps flagged tables and requires their review.
-6. **Keyword fallback.** OpenAlex refuses semantic searches while it is busy, sometimes for hours. The
-   run then does not wait. The 2B model writes up to four search terms, and code searches for papers
+6. **Keyword fallback.** OpenAlex refuses semantic searches while it is busy, sometimes for hours, and
+   a semantic search can also find no paper. The run then does not wait or give up. The 2B model writes up to four search terms, and code searches for papers
    that contain all of them (`discover_by_keywords`). While fewer than three papers match, code drops
    the last term and searches again. The model cannot call this tool itself.
 7. **Telling the reader.** If every online search of a run fails, the run page says that only the

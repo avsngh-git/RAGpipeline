@@ -148,6 +148,7 @@ async def _run(
     choice: ScriptedReply | tuple[ScriptedReply, ...] | None,
     writer: tuple[ScriptedLLM, WriterSlot] | None = None,
     semantic_error: Exception | None = None,
+    semantic_empty: bool = False,
     **budgets: int,
 ) -> tuple[list[ToolCallRecord], ScriptedLLM, FakeIngestionPolicy]:
     store = InMemoryRunStore()
@@ -198,7 +199,9 @@ async def _run(
                 citations=citations,
                 related=related,
                 discovery=FakeDiscoveryService(
-                    discovered, semantic_error=semantic_error
+                    discovered,
+                    semantic_error=semantic_error,
+                    semantic_empty=semantic_empty,
                 ),
                 ingestion=policy,
             ),
@@ -368,20 +371,30 @@ async def test_the_writer_judges_and_chooses_in_its_gpu_slot() -> None:
     assert held == ["enter", "leave"] * 4
 
 
+@pytest.mark.parametrize(
+    ("error", "status"),
+    [
+        (OpenAlexRequestError("OpenAlex returned HTTP 429"), "failed"),
+        (None, "succeeded"),
+    ],
+)
 @pytest.mark.anyio
-async def test_a_refused_semantic_search_falls_back_to_keywords() -> None:
+async def test_keywords_follow_a_semantic_search_that_failed_or_found_nothing(
+    error: Exception | None, status: str
+) -> None:
     terms = {"keywords": ["ListT5 reranking", "2024", "zero-shot"]}
     calls, llm, policy = await _run(
         (_paper("W501"),),
         (ScriptedReply(kind=CallKind.PLAN, content=json.dumps(terms)), _choose(1)),
-        semantic_error=OpenAlexRequestError("OpenAlex returned HTTP 429"),
+        semantic_error=error,
+        semantic_empty=error is None,
     )
 
     searches = [
         (call.tool_name, call.status) for call in calls if "discover" in call.tool_name
     ]
     assert searches == [
-        ("discover_papers", "failed"),
+        ("discover_papers", status),
         ("discover_by_keywords", "succeeded"),
     ]
     (retry,) = (call for call in calls if call.tool_name == "discover_by_keywords")
