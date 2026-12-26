@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-import base64
 import os
 from collections.abc import Iterator, Mapping, Sequence
 from contextlib import contextmanager
@@ -10,7 +9,6 @@ from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Final, TypeAlias
 
-from opentelemetry.exporter.otlp.proto.http.trace_exporter import OTLPSpanExporter
 from opentelemetry.sdk.resources import Resource
 from opentelemetry.sdk.trace import TracerProvider
 from opentelemetry.sdk.trace.export import BatchSpanProcessor, SimpleSpanProcessor
@@ -94,6 +92,8 @@ ATTR_LLM_ATTEMPTS: Final = "research.llm.attempts"
 ATTR_LLM_THINK: Final = "research.llm.think"
 ATTR_LLM_PROMPT_VERSION: Final = "research.llm.prompt_version"
 ATTR_LLM_PROMPT_FINGERPRINT: Final = "research.llm.prompt_fingerprint"
+ATTR_LLM_INPUT: Final = "research.llm.input"
+ATTR_LLM_OUTPUT: Final = "research.llm.output"
 ATTR_CLAIMS_DRAFTED: Final = "research.claims.drafted"
 ATTR_CLAIMS_KEPT: Final = "research.claims.kept"
 ATTR_CLAIMS_REJECTED: Final = "research.claims.rejected"
@@ -106,12 +106,6 @@ ATTR_INGESTION_STATUS: Final = "research.ingestion.status"
 ATTR_INGESTION_REASON: Final = "research.ingestion.reason"
 ATTR_INGESTION_WAITED_SECONDS: Final = "research.ingestion.waited_seconds"
 
-LF_OBSERVATION_TYPE: Final = "langfuse.observation.type"
-LF_INPUT: Final = "langfuse.observation.input"
-LF_OUTPUT: Final = "langfuse.observation.output"
-LF_LEVEL: Final = "langfuse.observation.level"
-LF_TRACE_NAME: Final = "langfuse.trace.name"
-LF_SESSION_ID: Final = "langfuse.session.id"
 GEN_AI_REQUEST_MODEL: Final = "gen_ai.request.model"
 GEN_AI_INPUT_TOKENS: Final = "gen_ai.usage.input_tokens"
 GEN_AI_OUTPUT_TOKENS: Final = "gen_ai.usage.output_tokens"
@@ -124,8 +118,6 @@ class TracingSettings:
     enabled: bool
     content: TraceContent
     jsonl_dir: Path | None
-    otlp_endpoint: str | None
-    otlp_headers: tuple[tuple[str, str], ...] = ()
 
     @classmethod
     def from_env(
@@ -151,25 +143,10 @@ class TracingSettings:
         else:
             jsonl_dir = None
 
-        endpoint = source.get("RESEARCH_PLATFORM_OTLP_ENDPOINT") or None
-        public_key = source.get("LANGFUSE_PUBLIC_KEY", "")
-        secret_key = source.get("LANGFUSE_SECRET_KEY", "")
-        headers: tuple[tuple[str, str], ...] = ()
-        if public_key and secret_key:
-            credentials = base64.b64encode(
-                f"{public_key}:{secret_key}".encode()
-            ).decode()
-            headers = (
-                ("Authorization", f"Basic {credentials}"),
-                ("x-langfuse-ingestion-version", "4"),
-            )
-
         return cls(
             enabled=enabled,
             content=trace_content_from_env(environment, source),
             jsonl_dir=jsonl_dir,
-            otlp_endpoint=endpoint,
-            otlp_headers=headers,
         )
 
 
@@ -193,15 +170,6 @@ def configure_tracing(settings: TracingSettings, *, service_name: str) -> None:
         provider.add_span_processor(
             BatchSpanProcessor(
                 JsonlSpanExporter(settings.jsonl_dir / f"{service_name}.jsonl")
-            )
-        )
-    if settings.otlp_endpoint is not None:
-        provider.add_span_processor(
-            BatchSpanProcessor(
-                OTLPSpanExporter(
-                    endpoint=settings.otlp_endpoint,
-                    headers=dict(settings.otlp_headers),
-                )
             )
         )
     _provider = provider

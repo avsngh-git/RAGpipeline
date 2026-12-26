@@ -77,8 +77,6 @@ Discovery budgets are code defaults in `DiscoverySettings`, not environment vari
 | `RESEARCH_PLATFORM_TRACING` | on, except in `test` | `on` or `off` |
 | `RESEARCH_PLATFORM_TRACE_CONTENT` | `full` in development, `ids` elsewhere | `none`, `ids` or `full`; `full` is refused in production |
 | `RESEARCH_PLATFORM_TRACE_DIR` | `local-reference/traces` in development, none elsewhere | JSONL trace directory; empty disables JSONL |
-| `RESEARCH_PLATFORM_OTLP_ENDPOINT` | none | OTLP HTTP endpoint, for example a self-hosted Langfuse |
-| `LANGFUSE_PUBLIC_KEY`, `LANGFUSE_SECRET_KEY` | none | Credentials sent to the OTLP endpoint |
 
 ## Worker
 

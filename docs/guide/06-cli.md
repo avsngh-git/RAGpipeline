@@ -11,7 +11,7 @@ Every command supports `--help`, except `research-migrate` and `research-worker`
 | [`research-demo`](#research-demo) | Export, load and prepare the demo bundle |
 | [`research-ingest`](#research-ingest) | Build and maintain the corpus and search index |
 | [`research-worker`](#research-worker) | Process queued ingestion requests |
-| [`research-runs`](#research-runs) | Inspect, explain, reproduce and prune research runs |
+| [`research-runs`](#research-runs) | Inspect, explain and prune research runs |
 | [`research-eval`](#research-eval) | Run and compare evaluation suites |
 | [`research-maintenance`](#research-maintenance) | Apply data retention |
 
@@ -72,7 +72,6 @@ Claims queued ingestion requests from the PostgreSQL outbox, one at a time, and 
 ```bash
 research-runs show RUN_ID                     # the stored run view
 research-runs explain RUN_ID [--json] [--spans local-reference/traces/research-api.jsonl]
-research-runs reproduce RUN_ID [--json]       # exits 0 only if the configuration rebuilds identically
 research-runs prune --older-than-days 30      # permanently deletes terminal runs and their checkpoints
 ```
 

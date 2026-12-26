@@ -20,7 +20,6 @@ dependencies:
   - numpy=2.5.3
   - opentelemetry-api=1.45.2
   - opentelemetry-sdk=1.45.2
-  - opentelemetry-exporter-otlp-proto-http=1.45.2
   - prometheus_client=0.26.0
   # pip-audit, 2026-10-24: GHSA-fq56-3cx3-fjxp, GHSA-wfhq-q4j2-c37m,
   # GHSA-rfpc-qcw5-3pc4, GHSA-9vhv-jxww-xfm5.

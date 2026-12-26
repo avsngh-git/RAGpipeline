@@ -90,7 +90,6 @@ class MeView(BaseModel):
     scopes: tuple[str, ...]
     research_runs: ResearchRunsState
     evidence_text: bool
-    langfuse_ui_url: str | None = None
 
 
 class SearchExecutor(Protocol):
@@ -509,7 +508,6 @@ class ResearchCapabilities:
             evidence_text=(
                 self.settings.evidence_access_profile == "trusted_private_local"
             ),
-            langfuse_ui_url=self.settings.langfuse_ui_url,
         )
 
     async def search_papers(

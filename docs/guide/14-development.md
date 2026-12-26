@@ -13,7 +13,7 @@ The package lives in `src/research_platform/`. Dependencies point downwards: int
 | `services/` | Shared use cases for HTTP and MCP: deadlines, error mapping, snapshot checks, text exposure, readiness | `capabilities.py`, `text_exposure.py`, `readiness.py` |
 | `agents/` | LangGraph graphs, nodes, prompts, typed actions, evidence packing, synthesis and claim checks | `graph_quick.py`, `graph_deep.py`, `answering.py`, `verification.py`, `prompts.py` |
 | `tools/` | `ResearchTools`: validated, budgeted tool execution for the agent | `research_tools.py` |
-| `runs/` | Run contracts, executor, runner, repository, checkpointing, diagnosis, reproduction, CLI | `contracts.py`, `executor.py`, `runner.py`, `diagnosis.py`, `reproduce.py` |
+| `runs/` | Run contracts, executor, runner, repository, checkpointing, diagnosis, CLI | `contracts.py`, `executor.py`, `runner.py`, `diagnosis.py` |
 | `search/` | Retrieval: profiles, lexical analyzer, sparse and dense search, fusion, reranker, selection and budgets, paper reads, citation graph | `application.py`, `hybrid_search.py`, `fusion.py`, `reranker.py`, `generation_search.py` |
 | `ingestion/` | Discovery, manifests, acquisition, permissions, Docling extraction, chunking, snapshots, jobs, generations, online ingestion, CLI | `cli.py`, `pdf_extraction.py`, `snapshots.py`, `generation_*.py`, `online_ingestion.py` |
 | `discovery/` | Online OpenAlex discovery for runs | `online.py` |

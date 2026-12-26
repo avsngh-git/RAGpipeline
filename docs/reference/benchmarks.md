@@ -188,11 +188,9 @@ diagnoses:
 research-eval list --suite agent-dev --limit 10
 research-eval show EXPERIMENT_ID
 research-runs explain RUN_ID --json
-research-runs reproduce RUN_ID
 ```
 
 The first two commands inspect experiment records. `explain` reports the diagnosis
-stage, while `reproduce` recomputes the stored configuration hash and prints the
-recorded checkout and settings. Older runs can require their recorded code checkout.
+stage.
 Private question text, answers, passages, and per-item outputs are not published. See
 the [evaluation operations guide](../operations/evaluation.md).

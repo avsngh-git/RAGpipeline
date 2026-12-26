@@ -49,7 +49,7 @@ def test_run_page_has_report_sections_in_order() -> None:
         'text: "How this answer was made"',
         "renderDrafts(record.drafted_claims)",
         'text: "Diagnosis"',
-        "renderBudgets(run, record, state.identity)",
+        "renderBudgets(run, record)",
     )
     positions = [rendered.index(section) for section in sections]
     assert positions == sorted(positions)
