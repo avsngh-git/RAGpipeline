@@ -219,6 +219,9 @@ Code decides every proposed paper (`online-membership-v1`) and records it in
     chunks, averaging 14 characters) stay indexed without the label, so the Phase 2
     judgments and scores remain valid. Grouping fragments per figure would be a later,
     measured change.
+- **Equations (changed 2026-12-26):** an equation on its own line is added to the end of
+  the paragraph before it, in the characters that the PDF stores, so fractions and roots
+  lose their layout. Papers extracted before this change have no such equations.
 - **Docling** is the repository's pinned `pdf` extra. Install it without changing the CUDA
   PyTorch build: install `torchvision` from the PyTorch index matching the installed
   `torch`, then the `pdf` pins with a constraints file that holds `torch`, `numpy` and
