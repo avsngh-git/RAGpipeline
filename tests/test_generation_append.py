@@ -139,12 +139,17 @@ class _Registry:
         self.failed.append((generation, reason))
 
 
-class _Averages:
-    def __init__(self, average: float) -> None:
-        self.average = average
+class _Inputs:
+    """One passage of ``tokens`` words; counts how often the snapshot is read."""
 
-    async def evidence_average_length(self, snapshot_id: UUID) -> float:
-        return self.average
+    def __init__(self, tokens: int) -> None:
+        self.tokens = tokens
+        self.loads = 0
+
+    async def load_passage_inputs(self, snapshot_id: UUID):
+        assert snapshot_id == CHILD
+        self.loads += 1
+        return (SimpleNamespace(text=" ".join(["word"] * self.tokens)),)
 
 
 def _appender(
@@ -153,7 +158,7 @@ def _appender(
     pool: _Pool,
     snapshots: _Snapshots,
     registry: _Registry,
-    average: float = 40.0,
+    inputs: _Inputs | None = None,
     build_error: Exception | None = None,
 ) -> tuple[GenerationAppender, list[str]]:
     calls: list[str] = []
@@ -163,6 +168,7 @@ def _appender(
         assert kwargs["snapshot_id"] == CHILD
         if build_error is not None:
             raise build_error
+        await kwargs["inputs"].load_passage_inputs(CHILD)
         return SimpleNamespace(generation=2)
 
     async def record(name: str, **_: Any):
@@ -181,6 +187,10 @@ def _appender(
         generation_append, "verify_generation", lambda **kw: record("verify", **kw)
     )
     monkeypatch.setattr(generation_append, "publish_generation", publish)
+    source = inputs or _Inputs(40)
+    monkeypatch.setattr(
+        generation_append, "GenerationInputRepository", lambda _pool: source
+    )
     monkeypatch.setattr(generation_append, "code_revision", lambda: "test")
     appender = GenerationAppender(
         pool=cast(Any, pool),
@@ -191,7 +201,6 @@ def _appender(
         papers=cast(Any, object()),
         embedder=cast(Any, object()),
         sparse_encoder=cast(Any, object()),
-        averages=_Averages(average),
     )
     return appender, calls
 
@@ -292,17 +301,19 @@ def test_drift_flag_recorded(monkeypatch: pytest.MonkeyPatch) -> None:
     pool = _Pool()
     new = _ingested("W3")
     pool.papers_by_document = {new.document_id: "W3"}
+    inputs = _Inputs(46)
     appender, calls = _appender(
         monkeypatch,
         pool=pool,
         snapshots=_Snapshots(pool),
         registry=_Registry(),
-        average=46.0,
+        inputs=inputs,
     )
 
     report = asyncio.run(appender.append(COLLECTION, (new,), request_id=REQUEST))
 
     assert report.average_length_drift == pytest.approx(0.15)
+    assert inputs.loads == 1
     assert len(pool.details) == 1 and "new_configuration_recommended" in str(
         pool.details[0]
     )

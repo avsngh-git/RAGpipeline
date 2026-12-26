@@ -214,6 +214,25 @@ def test_generation_one_adds_every_input_with_content_payload() -> None:
     assert [len(call) for call in embedder.calls] == [2, 1]
 
 
+def test_passages_of_similar_length_are_embedded_together() -> None:
+    embedder = _Embedder()
+    _build(
+        _Registry(),
+        _Inputs(
+            (
+                _input("e1", "a long passage"),
+                _input("e2", "b"),
+                _input("e3", "another long passage"),
+                _input("e4", "a"),
+            )
+        ),
+        _Collection(),
+        embedder,
+    )
+
+    assert embedder.calls == [["b", "a"], ["a long passage", "another long passage"]]
+
+
 def test_text_sha256_matches_text() -> None:
     item = _input("e1", "Évidence ±0.5%")
     assert item.text_sha256 == hashlib.sha256("Évidence ±0.5%".encode()).hexdigest()

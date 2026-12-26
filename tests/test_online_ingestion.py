@@ -2,6 +2,7 @@ from __future__ import annotations
 
 from contextlib import asynccontextmanager
 from pathlib import Path
+from types import SimpleNamespace
 from uuid import UUID, uuid4
 
 import pytest
@@ -14,6 +15,7 @@ from research_platform.ingestion.online_ingestion import (
     OnlineIngestionService,
     PaperIngestOutcome,
 )
+from research_platform.ingestion.processing import PreparedPdfPipeline
 
 PAPER_ID = "W1234567890"
 DOCUMENT_ID = UUID("0a8ef9c7-08c6-4dc7-a1b7-4f2ef8f4517a")
@@ -289,3 +291,50 @@ async def test_extraction_failure_returns_failed_and_keeps_outputs(
     assert outcome.document_id == DOCUMENT_ID
     assert outcome.extraction_id is not None
     assert ledger.reservations == 0
+
+
+@pytest.mark.anyio
+async def test_papers_share_the_pdf_models_until_one_fails(
+    monkeypatch: pytest.MonkeyPatch,
+) -> None:
+    module = "research_platform.ingestion.online_ingestion"
+    built: list[object] = []
+    failed_documents = iter([0, 0, 1, 0])
+
+    class _Processor:
+        def __init__(self, *_args: object, **_kwargs: object) -> None:
+            built.append(self)
+
+        async def prepare(self) -> PreparedPdfPipeline:
+            return PreparedPdfPipeline(
+                {}, "sha256:" + "a" * 64, {}, "sha256:" + "b" * 64
+            )
+
+    class _Jobs:
+        def __init__(self, _pool: object) -> None:
+            pass
+
+        async def create_job(self, **_kwargs: object) -> UUID:
+            return uuid4()
+
+    class _Runner:
+        def __init__(self, _jobs: object) -> None:
+            pass
+
+        async def run(self, *_args: object) -> SimpleNamespace:
+            return SimpleNamespace(documents_failed=next(failed_documents))
+
+    monkeypatch.setattr(f"{module}.PdfEvidenceProcessor", _Processor)
+    monkeypatch.setattr(f"{module}.IngestionJobRepository", _Jobs)
+    monkeypatch.setattr(f"{module}.IngestionRunner", _Runner)
+    monkeypatch.setattr(f"{module}.code_revision", lambda: "test")
+    service = _service(_Ledger())
+
+    loaded = []
+    for _ in range(4):
+        await service._extract_and_chunk(
+            paper_id=PAPER_ID, document_id=DOCUMENT_ID, artifact_sha256=PDF_SHA256
+        )
+        loaded.append(len(built))
+
+    assert loaded == [1, 1, 1, 2]
