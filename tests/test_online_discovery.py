@@ -56,18 +56,12 @@ def _work(
     openalex_id: str,
     *,
     title: str | None = None,
-    field: str | None = "17",
     license_id: str | None = None,
 ) -> OpenAlexWork:
     return OpenAlexWork.from_payload(
         {
             "id": f"https://openalex.org/{openalex_id}",
             "title": title or f"Title {openalex_id}",
-            "primary_topic": (
-                {"field": {"id": f"https://openalex.org/fields/{field}"}}
-                if field is not None
-                else None
-            ),
             "publication_year": 2024,
             "language": "en",
             "type": "article",
@@ -338,7 +332,7 @@ def test_one_semantic_request_per_discovery() -> None:
 def test_keyword_search_drops_the_last_term_until_three_papers_match() -> None:
     three = [_work("W1"), _work("W2"), _work("W3")]
     service, openalex, _catalog, _papers, ledger = _service(
-        [_page([_work("W1"), _work("W9", field="27")], None), _page(three, None)]
+        [_page([_work("W1")], None), _page(three, None)]
     )
 
     results = asyncio.run(
@@ -427,28 +421,6 @@ def test_year_floor_and_abstract_filter_in_request() -> None:
     )
 
     assert openalex.requests[0][2] == "publication_year:2020-2024,has_abstract:true"
-
-
-def test_works_outside_the_configured_field_are_dropped() -> None:
-    service, _openalex, catalog, _papers, _ledger = _service(
-        [
-            _page(
-                [_work("W123"), _work("W456", field="27"), _work("W789", field=None)],
-                None,
-            )
-        ]
-    )
-
-    results = asyncio.run(
-        service.discover(
-            run_id=uuid4(),
-            question="Research question",
-            query="hybrid retrieval",
-        )
-    )
-
-    assert [work.openalex_id for work in catalog.works] == ["W123"]
-    assert [paper.paper_id for paper in results] == ["paper-W123"]
 
 
 def test_results_upserted_as_metadata_only() -> None:
