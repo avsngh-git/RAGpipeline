@@ -327,7 +327,10 @@ class OnlineIngestionService:
     async def _extract_and_chunk(
         self, *, paper_id: str, document_id: UUID, artifact_sha256: str
     ) -> PaperIngestOutcome:
-        parser_config = DoclingPdfConfig(device=self._device)  # type: ignore[arg-type]
+        parser_config = DoclingPdfConfig(
+            device=self._device,  # type: ignore[arg-type]
+            ocr="scans",
+        )
         # Loading the PDF models takes seconds, so the papers of one request share them.
         # A failed paper drops them, so that it cannot affect the next one.
         processor = self._processor or PdfEvidenceProcessor(

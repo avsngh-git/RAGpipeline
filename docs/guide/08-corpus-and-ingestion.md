@@ -75,14 +75,12 @@ Code, not the model, decides each proposed paper against the `online-membership-
 1. claims the request with a lease;
 2. takes a PostgreSQL GPU advisory lock and unloads the Ollama model to free GPU memory;
 3. acquires each permitted PDF, reusing stored copies;
-4. extracts with Docling and chunks with the published snapshot's chunking configuration;
+4. extracts with Docling and chunks with the published snapshot's chunking configuration. Text inside images is read (OCR) only when a PDF has no text layer;
 5. finalizes a child snapshot and builds, verifies and publishes the next generation.
 
-Papers without a permitted source stay metadata-only. A table that would need manual review is left out, and the rest of the paper is imported. Budgets are enforced in code: 10 searches and 5 downloads per run, 5 papers per wait, and a $0.50 daily spend cap. There is no recursive acquisition of referenced papers.
+Papers without a permitted source stay metadata-only. A table that would need manual review is left out, and the rest of the paper is imported. Budgets are enforced in code: 10 searches and 5 downloads per run, 3 papers per run, and a $0.50 daily spend cap. There is no recursive acquisition of referenced papers.
 
 Importing needs three things that the Docker demo does not set up: an API key with the `ingest` scope (`research-keys create --principal NAME --scope research --scope ingest`), a running `research-worker` in an environment with the `pdf` extra, and an OpenAlex key. The run page lists the papers a run chose online and says why one was not added.
-
-**Not yet tested live.** Earlier, the planner never chose to import, and table-heavy papers stopped at the table-review rule ([Failure analysis](../reference/failure-analysis.md)). The steps above replace that behaviour but have only offline tests so far.
 
 ## Storage and cleanup
 

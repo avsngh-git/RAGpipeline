@@ -206,6 +206,9 @@ Code decides every proposed paper (`online-membership-v1`) and records it in
   heading `Figure text` under its section. It does not change the document's heading
   path, even when Docling labels a large figure label as a section header. Captions keep
   their `Figure caption` heading.
+  - **Papers imported during a run** keep the figure text that the PDF stores as text.
+    Words that exist only as pixels of an image are read only from scans, because
+    reading them took about half of the time for a PDF.
   - **Before,** this text became unlabelled body sections.
   - **Why it is kept:** Phase 2 judges cited it as evidence: 1,520 of the 6,070 text
     sections in the source alignments are figure fragments, such as chart values.
