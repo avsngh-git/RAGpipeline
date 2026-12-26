@@ -101,12 +101,10 @@ class FakeDiscoveryService:
         *,
         budget_error: DiscoveryBudgetExceeded | None = None,
         semantic_error: Exception | None = None,
-        semantic_empty: bool = False,
     ) -> None:
         self.papers = papers
         self.budget_error = budget_error
         self.semantic_error = semantic_error
-        self.semantic_empty = semantic_empty
         self.calls: list[dict[str, object]] = []
 
     async def discover(
@@ -133,8 +131,6 @@ class FakeDiscoveryService:
             raise self.budget_error
         if self.semantic_error is not None and isinstance(query, str):
             raise self.semantic_error
-        if self.semantic_empty and isinstance(query, str):
-            return ()
         found = tuple(
             paper
             for paper in self.papers

@@ -691,13 +691,8 @@ async def test_online_search_runs_once_and_only_when_evidence_is_insufficient(
     evaluations = (
         (_evaluation(sufficient=True),)
         if sufficient
-        # The model declares the gap but names no action, twice. The search finds
-        # nothing, so the model is asked for keywords in between.
-        else (
-            _evaluation(sufficient=False),
-            ScriptedReply(kind=CallKind.PLAN, content='{"keywords": ["ranking"]}'),
-            _evaluation(sufficient=False),
-        )
+        # The model declares the gap but names no action, twice.
+        else (_evaluation(sufficient=False), _evaluation(sufficient=False))
     )
     llm = ScriptedLLM(
         (_plan(*_first_batch()), *evaluations, *_answer_replies()),
@@ -709,7 +704,6 @@ async def test_online_search_runs_once_and_only_when_evidence_is_insufficient(
     names = [name for _, _, name in store.appended]
     assert names[:2] == ["search_papers", "search_evidence"]
     assert names.count("discover_papers") == (0 if sufficient else 1)
-    assert names.count("discover_by_keywords") == (0 if sufficient else 1)
 
 
 @pytest.mark.anyio
