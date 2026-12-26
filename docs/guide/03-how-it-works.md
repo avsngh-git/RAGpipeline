@@ -121,7 +121,7 @@ If the API restarts mid-run, the executor resumes the run from its last checkpoi
 
 ## Stage 4: explaining a run
 
-Given a run ID, `research-runs explain` reads its run records (and optionally its JSONL trace spans) and names the stage where it lost its answer: planning, retrieval, evidence, generation, verification, model, budget, ingestion or infrastructure. `research-runs reproduce` recomputes the configuration hash and prints a recipe (git checkout, environment, mode, filters, seed) for rerunning it. See [Evaluation](11-evaluation.md#diagnosing-a-run).
+Given a run ID, `research-runs explain` reads its run records (and optionally its JSONL trace spans) and names the stage where it lost its answer: planning, retrieval, evidence, generation, verification, model, budget, ingestion or infrastructure. See [Evaluation](11-evaluation.md#diagnosing-a-run).
 
 ## Why PostgreSQL and Qdrant both hold evidence text
 

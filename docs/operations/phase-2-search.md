@@ -300,11 +300,8 @@ conda run -n sci_research_agent python -c 'import torch; print(torch.cuda.is_ava
 Each research run records the installed build as `torch_version` in its effective
 configuration, for example `2.14.0+cu130`. PyTorch does not guarantee identical results
 across releases or platforms.
-- **How it is read:** from `torch/version.py`, without importing torch, so the API and
-  `research-runs reproduce` record the same value. The package metadata drops the CUDA
-  label.
-- **Effect on `reproduce`:** runs from before 2026-10-08 lack the field, so it reports
-  `torch_version` as a difference for them.
+- **How it is read:** from `torch/version.py`, without importing torch. The package metadata drops the
+  CUDA label. Runs from before 2026-10-08 lack the field.
 
 On 2026-10-08 a stale `torch-2.12.0+cpu.dist-info` folder left by an earlier install was
 moved out of the `sci_research_agent` environment, to `local-reference/env-backup/`.

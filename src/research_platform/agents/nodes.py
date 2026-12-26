@@ -35,7 +35,6 @@ from research_platform.observability.tracing import (
     ATTR_TOOL_PAPER_IDS,
     ATTR_TOOL_RESULT_IDS,
     ATTR_TOOL_STATUS,
-    LF_LEVEL,
     get_tracer,
     set_id_attribute,
     set_text_attribute,
@@ -155,10 +154,7 @@ def _annotate_tool_span(
         ATTR_TOOL_ARGUMENTS,
         json.dumps(observation.arguments, sort_keys=True, default=str),
     )
-    if observation.status == "rejected":
-        span.set_attribute(LF_LEVEL, "WARNING")
-    elif observation.status == "failed":
-        span.set_attribute(LF_LEVEL, "ERROR")
+    if observation.status == "failed":
         span.set_status(Status(StatusCode.ERROR))
 
 

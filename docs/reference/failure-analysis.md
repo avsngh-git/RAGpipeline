@@ -66,9 +66,7 @@ choosing only local paper search. The owner rejected one earlier walkthrough and
 accepted its replacement. See the [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md).
 
 `research-runs explain` reports stages such as planning, retrieval, evidence,
-generation, verification, model, budget, ingestion, and infrastructure. The
-`research-runs reproduce` command checks the stored configuration and may require the
-run's recorded Git checkout. See the
+generation, verification, model, budget, ingestion, and infrastructure. See the
 [evaluation operations guide](../operations/evaluation.md).
 
 ## Answer failures

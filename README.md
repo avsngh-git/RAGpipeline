@@ -43,7 +43,7 @@ flowchart LR
 3. **Search.** A query runs lexical (BM25 over Qdrant sparse vectors) and dense (`gte-modernbert-base`) retrieval. Reciprocal Rank Fusion combines them, and the `Ettin-150M` cross-encoder reranks the top 50. Results keep every component rank and score.
 4. **Research run.** `POST /v1/research` queues a run. In `quick` mode the agent follows a fixed search → evidence → answer path. In `deep_research` mode the model plans batches of typed tool calls (search, citations, related papers, OpenAlex discovery, ingestion requests) and decides when evidence suffices. Code enforces budgets on rounds, tool calls, time and retries.
 5. **Answer.** The 2B model picks the lines of each passage that answer the question, the reranker orders them, and the 4B model writes claims that each name their lines. Code checks each claim, then assigns an outcome: `answered`, `partially_supported` or `insufficient_evidence`.
-6. **Record.** PostgreSQL stores the effective configuration, every tool call, model call and drafted claim with its verdict. `research-runs explain` names the stage where a run lost its answer, and `research-runs reproduce` re-derives its configuration hash.
+6. **Record.** PostgreSQL stores the effective configuration, every tool call, model call and drafted claim with its verdict. `research-runs explain` names the stage where a run lost its answer.
 
 The same capabilities serve HTTP routes, the agent's tools and an MCP server. CI checks that the three surfaces return the same results and that the MCP adapter cannot import storage or ranking code directly.
 
@@ -100,7 +100,6 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 | Reranking, paired on the same set | Evidence nDCG@10 +0.043 (95% CI +0.010 to +0.075); direct-evidence MRR@10 +0.204 | No effect on paper ranking. |
 | Agent runs (21 development tasks × 2 modes) | 42 of 42 completed within budget, with no unknown evidence handles | Operational gate only. |
 | Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, not gated. A gate exists since 26 December ([ADR-0039](docs/adr/0039-answer-quality-gate.md)). |
-| Run reproduction (Phase 4) | 5 of 5 accepted walkthroughs reproduced | `reproduce` matches at each run's recorded commit, not with current code ([backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115), [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md)). |
 | Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
 
 Details, intervals and baselines (BM25-only, dense-only, hybrid without reranking, fixed-window chunking) are in [Benchmarks](docs/reference/benchmarks.md). Failed assessments and rejected experiments are in [Failure analysis](docs/reference/failure-analysis.md).

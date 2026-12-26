@@ -9,10 +9,6 @@ from research_platform.runs.contracts import (
     ResearchRequest,
     RunBudgets,
 )
-from research_platform.runs.reproduce import (
-    inputs_from_configuration,
-    reproduction_recipe,
-)
 from research_platform.runs.runner import ServingIdentity, build_effective_configuration
 
 _RUN_ID = UUID("bbbbbbbb-bbbb-4bbb-8bbb-bbbbbbbbbbbb")
@@ -76,48 +72,3 @@ def test_cpu_and_gpu_runs_hash_differently() -> None:
     )
 
     assert cpu.provenance.configuration_id != gpu.provenance.configuration_id
-
-
-def test_reproduce_round_trips_the_runtime() -> None:
-    runtime = RerankerRuntimeRecord(device="cpu", precision="fp32")
-    original = _effective_configuration(reranker_runtime=runtime)
-
-    inputs = inputs_from_configuration(
-        "Synthetic reranker runtime question", original.payload
-    )
-    rebuilt = build_effective_configuration(
-        run_id=_RUN_ID,
-        request=inputs.request,
-        serving=inputs.serving,
-        model=inputs.model,
-        thinking=inputs.thinking,
-        budgets=inputs.budgets,
-        code_revision=inputs.code_revision,
-        decoding=inputs.decoding,
-        reranker_runtime=inputs.reranker_runtime,
-    )
-
-    assert inputs.reranker_runtime == runtime
-    assert rebuilt.provenance.configuration_id == original.provenance.configuration_id
-
-
-def test_reproduce_accepts_older_payloads() -> None:
-    result = _effective_configuration(include_runtime_keyword=False)
-
-    inputs = inputs_from_configuration(
-        "Synthetic reranker runtime question", result.payload
-    )
-
-    assert inputs.reranker_runtime is None
-
-
-def test_reproduction_recipe_records_actual_model_device() -> None:
-    runtime = RerankerRuntimeRecord(device="cpu", precision="fp32")
-    result = _effective_configuration(reranker_runtime=runtime)
-    inputs = inputs_from_configuration(
-        "Synthetic reranker runtime question", result.payload
-    )
-
-    recipe = reproduction_recipe(inputs)
-
-    assert recipe["environment"]["RESEARCH_PLATFORM_MODEL_DEVICE"] == "cpu"

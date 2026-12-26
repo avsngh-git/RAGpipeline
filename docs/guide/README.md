@@ -16,7 +16,7 @@ Read the chapters in order the first time; afterwards use them as reference.
 | [8. Corpus and ingestion](08-corpus-and-ingestion.md) | Discovery, permissions, extraction, snapshots, index generations, online ingestion |
 | [9. Search](09-search.md) | The retrieval pipeline, modes, filters and result semantics |
 | [10. Research runs](10-research-runs.md) | Modes, budgets, claim checks, outcomes, failures, provenance |
-| [11. Evaluation](11-evaluation.md) | Evaluation suites, measured results, run diagnosis and reproduction |
+| [11. Evaluation](11-evaluation.md) | Evaluation suites, measured results, run diagnosis |
 | [12. Observability and security](12-observability-and-security.md) | Logs, metrics, traces, keys, scopes, text exposure, threat model |
 | [13. Operations](13-operations.md) | Releases, migrations, backup, rollback, recovery, retention |
 | [14. Development](14-development.md) | Code layout, tests, CI, conventions and how decisions are recorded |

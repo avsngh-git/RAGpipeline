@@ -65,8 +65,6 @@ from research_platform.observability.tracing import (
     ATTR_RUN_ID,
     ATTR_SNAPSHOT_ID,
     ATTR_STATUS,
-    LF_SESSION_ID,
-    LF_TRACE_NAME,
     SPAN_PERSIST_COMPLETE,
     SPAN_PERSIST_FAIL,
     SPAN_RUN,
@@ -119,9 +117,8 @@ def torch_version() -> str | None:
     """The installed PyTorch build, recorded because results can differ across
     PyTorch releases; ``None`` when PyTorch is not installed.
 
-    It is read from ``torch/version.py`` without importing torch, so the API and the
-    ``reproduce`` CLI record the same value, and it keeps the CUDA label
-    (``2.14.0+cu130``) that the package metadata drops.
+    It is read from ``torch/version.py`` without importing torch, and it keeps the
+    CUDA label (``2.14.0+cu130``) that the package metadata drops.
     """
     spec = importlib.util.find_spec("torch")
     if spec is None or not spec.submodule_search_locations:
@@ -380,8 +377,6 @@ class ResearchRunner:
     async def run(self, run_id: UUID) -> RunStatus:
         """Execute a run or return its existing terminal state."""
         with bind_run_id(run_id), get_tracer().start_as_current_span(SPAN_RUN) as span:
-            span.set_attribute(LF_TRACE_NAME, SPAN_RUN)
-            span.set_attribute(LF_SESSION_ID, str(run_id))
             span.set_attribute(ATTR_RUN_ID, str(run_id))
             request_id = get_request_id()
             if request_id is not None:
