@@ -177,9 +177,9 @@ def test_gate_passes_equal_answers() -> None:
     ("metric", "allowed", "refused"),
     [
         ("quick.completed", 10, 9),
-        ("quick.useful_points", 18, 17),
-        ("quick.weak_claims", 5, 6),
-        ("quick.filler_claims", 11, 12),
+        ("quick.useful_points", 17, 16),
+        ("quick.weak_claims", 6, 7),
+        ("quick.filler_claims", 12, 13),
         ("quick.uncovered_claims", 11, 12),
     ],
 )

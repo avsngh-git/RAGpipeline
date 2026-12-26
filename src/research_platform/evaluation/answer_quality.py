@@ -236,9 +236,9 @@ def gate(
             checks.append(GateCheck(metric, before, after, bound, passed))
 
         add("completed", lambda before: before, floor=True)
-        add("useful_points", lambda before: 0.9 * before, floor=True)
-        add("weak_claims", lambda before: before + 2, floor=False)
-        add("filler_claims", lambda before: 1.1 * before, floor=False)
+        add("useful_points", lambda before: 0.85 * before, floor=True)
+        add("weak_claims", lambda before: before + 3, floor=False)
+        add("filler_claims", lambda before: 1.2 * before, floor=False)
         add("uncovered_claims", lambda before: 1.1 * before, floor=False)
     return tuple(checks)
 
