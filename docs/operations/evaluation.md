@@ -15,7 +15,7 @@ Qdrant services ([integration test services](../../README.md#integration-test-se
 | --- | --- | --- |
 | `scripted-regression` | nothing live | the 33 scripted cases in `benchmarks/phase3/regression-cases-v3.json`; CI runs the same cases |
 | `retrieval-dev` | the search services | paper and evidence NDCG@10, MRR@10, judged recall and judgment coverage on development calibration sets |
-| `agent-dev` | the running API, worker and model | the 21 development tasks in both modes: outcomes, kept claims, durations |
+| `agent-dev` | the running API, worker and model; optionally a judge | a question set in one or both modes: judged claims, outcomes, durations |
 | `security-live` | the model, with fake retrieval | the eight live injection and tool-abuse cases |
 
 ```bash
@@ -23,7 +23,7 @@ research-eval run scripted-regression
 research-eval run retrieval-dev \
   --option profile_id=PROFILE_ID \
   --option datasets=CALIBRATION.json:ALIGNMENT.json
-research-eval run agent-dev --option api=http://127.0.0.1:8001
+research-eval run agent-dev --option api=http://127.0.0.1:8001 --option judge="$JUDGE"
 research-eval run security-live
 ```
 
@@ -33,14 +33,45 @@ Options use `--option KEY=VALUE`; `--notes` adds free text to the record.
   `CALIBRATION:ALIGNMENT` path pairs; `mode` (default `reranked`) and `limit` (default 10)
   are optional.
 - **`agent-dev`:** `tasks` defaults to `local-reference/phase3-runs/dev-tasks-v1.json`;
-  `modes` must list both `quick` and `deep_research`; `run_timeout_seconds` defaults to
-  3,600; `resume_items` continues an interrupted sweep from its items file. It sends
+  `modes` lists `quick`, `deep_research` or both (the default); `judge` is the command that
+  labels the claims (below); `run_timeout_seconds` defaults to 3,600; `resume_items` continues an interrupted sweep from its items file. It sends
   `RESEARCH_PLATFORM_API_KEY` (see [authentication](authentication.md)). A sweep of 42
   runs takes several hours on the RTX 3050.
 
 Per-item results, which may contain question and answer text, are written only to
 `local-reference/experiments/<experiment_id>/items.jsonl`. The database record keeps the
 dataset, code revision, configuration, component versions, hardware, metrics and failures.
+
+## Checking that answers did not get worse
+
+`agent-dev` can judge the answers and compare them with an earlier experiment
+([ADR-0039](../adr/0039-answer-quality-gate.md)). Run the current version once, then the
+changed version with `--baseline`:
+
+```bash
+JUDGE='claude -p --tools "" --strict-mcp-config --no-session-persistence'
+research-eval run agent-dev --option modes=quick --option tasks=QUESTIONS.json \
+  --option judge="$JUDGE"
+research-eval run agent-dev --option modes=quick --option tasks=QUESTIONS.json \
+  --option judge="$JUDGE" --baseline EXPERIMENT_ID
+```
+
+The second command prints the rules with both values and exits 1 when one fails.
+`research-eval compare BASELINE_ID CANDIDATE_ID --gate` does the same for two finished
+experiments.
+
+- **The judge** is any command that reads a prompt on standard input and prints JSON. It
+  gets the question, the claims and the lines they cite, and not which version wrote them.
+  It runs without a shell in an empty folder. Claims hold text from papers, so give it no
+  tools. With a hosted model, that text leaves the laptop.
+- **Labels.** Each claim gets a support label (`supported`, `partly`, `unsupported`) and a
+  value label (`useful`, `repeat`, `not_useful`). They are saved with the claims in
+  `items.jsonl`.
+- **Questions** use the format of `dev-tasks-v1.json`. Set `unsupported` to `true` for a
+  question that the library does not cover. Never use a held-out set.
+- **A failed judge call** leaves the answer unjudged, and the gate then refuses to compare.
+  Run the same command with `--option resume_items=ITEMS_FILE`: finished runs are kept and
+  only the missing labels are made.
 
 ## Inspecting and comparing
 

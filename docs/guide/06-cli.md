@@ -81,13 +81,13 @@ See [Evaluation: diagnosing a run](11-evaluation.md#diagnosing-a-run).
 ## research-eval
 
 ```bash
-research-eval run SUITE [--option KEY=VALUE ...] [--notes TEXT]
+research-eval run SUITE [--option KEY=VALUE ...] [--notes TEXT] [--baseline EXPERIMENT_ID]
 research-eval list [--suite SUITE] [--limit N]
 research-eval show EXPERIMENT_ID
-research-eval compare BASELINE_ID CANDIDATE_ID [--with-stages] [--output local-reference/...]
+research-eval compare BASELINE_ID CANDIDATE_ID [--with-stages] [--gate] [--output local-reference/...]
 ```
 
-Suites are `scripted-regression`, `retrieval-dev`, `agent-dev` and `security-live`. See [Evaluation](11-evaluation.md).
+Suites are `scripted-regression`, `retrieval-dev`, `agent-dev` and `security-live`. `--baseline` and `--gate` exit 1 when judged answers got worse. See [Evaluation](11-evaluation.md).
 
 ## research-maintenance
 
