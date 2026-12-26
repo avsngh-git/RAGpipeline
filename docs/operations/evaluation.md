@@ -67,6 +67,7 @@ experiments.
 | Filler (supported, but a repeat or not useful) | at most 120% |
 | Claims on questions that the library does not cover | at most 110% |
 
+Weak claims are counted on all questions, useful points and filler only on covered ones.
 The limits fit about 24 covered questions; with far fewer, one answer can decide the result.
 
 - **The judge** is any command that reads a prompt on standard input and prints JSON. It
