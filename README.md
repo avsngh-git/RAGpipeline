@@ -99,7 +99,7 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 | Retrieval, one-time held-out assessment (30 question families) | 16 of 16 frozen gates passed; evidence nDCG@10 0.407, paper nDCG@10 0.652, warm p95 1.0 s on the RTX 3050 | Three quality gates passed by margins inside sampling noise, and their thresholds were lowered for that one fresh set after v13 failed ([ADR-0015](docs/adr/0015-phase2-acceptance-gate-revision.md)). Dense-only search ranked *papers* better (0.718). |
 | Reranking, paired on the same set | Evidence nDCG@10 +0.043 (95% CI +0.010 to +0.075); direct-evidence MRR@10 +0.204 | No effect on paper ranking. |
 | Agent runs (21 development tasks × 2 modes) | 42 of 42 completed within budget, with no unknown evidence handles | Operational gate only. |
-| Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, never gated. |
+| Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, not gated. A gate exists since 26 December ([ADR-0039](docs/adr/0039-answer-quality-gate.md)). |
 | Run reproduction (Phase 4) | 5 of 5 accepted walkthroughs reproduced | `reproduce` matches at each run's recorded commit, not with current code ([backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115), [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md)). |
 | Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
 

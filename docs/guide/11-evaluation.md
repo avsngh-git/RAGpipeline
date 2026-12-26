@@ -25,7 +25,7 @@ Agent behaviour was gated on **operational** properties ([ADR-0020](../adr/0020-
 - every failed run has a failure category;
 - scripted routing, budget, injection and resume cases pass in CI.
 
-Answer quality was measured and reported, but never gated, because no independent answer-quality benchmark exists for this corpus. Measurements use 21 development tasks in both modes.
+Answer quality was only reported until [ADR-0039](../adr/0039-answer-quality-gate.md). Now a judge labels every claim against the source lines it cites, and a change is gated against the version before it: useful points, weakly supported claims, repeats and claims on questions the library does not cover. The labels come from a model, on small sets, so the gate catches clear losses and not small ones.
 
 ## Suites
 
@@ -35,7 +35,7 @@ Answer quality was measured and reported, but never gated, because no independen
 | --- | --- | --- |
 | `scripted-regression` | Nothing live | 33 scripted cases (`benchmarks/phase3/regression-cases-v3.json`) for routing, budgets, unknown handles, injection and resume. CI runs the same cases. |
 | `retrieval-dev` | Search services and private development sets | nDCG@10, MRR@10, judged recall and judgment coverage |
-| `agent-dev` | The running API, worker and model | The 21 development tasks in both modes: outcomes, kept claims, durations. A 42-run sweep takes several hours on an RTX 3050. |
+| `agent-dev` | The running API, worker and model; optionally a judge | A question set in one or both modes: judged claims, outcomes, durations. A 42-run sweep takes several hours on an RTX 3050. |
 | `security-live` | The model, with fake retrieval | Eight live injection and tool-abuse cases |
 
 ```bash

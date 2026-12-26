@@ -68,6 +68,7 @@ main path.
 
 1. Say what should get better and how you will measure it, before you change anything.
 2. Change one thing. Compare it with the current version on questions that were not used for tuning.
-3. Keep it only if it passes. Write a decision record when it changes the design, and update this page.
+3. When it can change answers, run the [answer-quality gate](operations/evaluation.md#checking-that-answers-did-not-get-worse).
+4. Keep it only if it passes. Write a decision record when it changes the design, and update this page.
 
 The owner decides about the purpose, the modes, new dependencies, cost, and what is public.

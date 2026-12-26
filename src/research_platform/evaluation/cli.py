@@ -12,8 +12,10 @@ from uuid import UUID
 import asyncpg  # type: ignore[import-untyped]
 
 from research_platform.config import Settings
+from research_platform.evaluation.answer_quality import GateError, gate, render_gate
 from research_platform.evaluation.compare import compare_experiments, render_markdown
 from research_platform.evaluation.experiments import (
+    ExperimentRecord,
     PostgresExperimentStore,
     canonical_repository_root,
     read_items,
@@ -40,6 +42,11 @@ def _parser() -> argparse.ArgumentParser:
     run.add_argument("suite")
     run.add_argument("--option", action="append", type=_option, default=[])
     run.add_argument("--notes")
+    run.add_argument(
+        "--baseline",
+        type=UUID,
+        help="gate the judged answers against this experiment; exit 1 if they are worse",
+    )
     listing = commands.add_parser("list", help="list evaluation experiments")
     listing.add_argument("--suite")
     listing.add_argument("--limit", type=_positive_limit, default=50)
@@ -52,6 +59,11 @@ def _parser() -> argparse.ArgumentParser:
     compare.add_argument("candidate_id", type=UUID)
     compare.add_argument("--output", type=Path)
     compare.add_argument("--with-stages", action="store_true")
+    compare.add_argument(
+        "--gate",
+        action="store_true",
+        help="exit 1 if the candidate's judged answers are worse",
+    )
     return parser
 
 
@@ -65,14 +77,19 @@ def _positive_limit(value: str) -> int:
     return limit
 
 
-async def _execute(args: argparse.Namespace, settings: Settings) -> None:
+async def _execute(args: argparse.Namespace, settings: Settings) -> int:
+    """Run one command and return its exit status."""
+    status = 0
     if args.command == "run" and args.suite not in SUITES:
         raise SystemExit(f"unknown suite: {args.suite}")
     pool = await asyncpg.create_pool(settings.database_url, min_size=1, max_size=2)
     try:
         store = PostgresExperimentStore(pool)
         if args.command == "run":
+            baseline = None if args.baseline is None else await store.get(args.baseline)
             options = dict(args.option)
+            if baseline is not None:
+                options["baseline_items"] = baseline.items_path
             record = await run_suite(
                 SUITES[args.suite],
                 store=store,
@@ -90,6 +107,8 @@ async def _execute(args: argparse.Namespace, settings: Settings) -> None:
                     }
                 )
             )
+            if baseline is not None:
+                status = _print_gate(baseline, record)
         elif args.command == "list":
             records = await store.list(suite=args.suite, limit=args.limit)
             for record in records:
@@ -154,14 +173,28 @@ async def _execute(args: argparse.Namespace, settings: Settings) -> None:
                     )
                 output_path.parent.mkdir(parents=True, exist_ok=True)
                 output_path.write_text(markdown, encoding="utf-8")
+            if args.gate:
+                status = _print_gate(baseline, candidate)
     finally:
         await pool.close()
+    return status
+
+
+def _print_gate(baseline: ExperimentRecord, candidate: ExperimentRecord) -> int:
+    try:
+        checks = gate(baseline, candidate)
+    except GateError as error:
+        raise SystemExit(str(error)) from None
+    print(render_gate(checks), end="")
+    return 0 if all(check.passed for check in checks) else 1
 
 
 def main(argv: Sequence[str] | None = None) -> None:
     """Run an evaluation suite or inspect persisted experiments."""
     args = _parser().parse_args(argv)
-    asyncio.run(_execute(args, Settings()))
+    status = asyncio.run(_execute(args, Settings()))
+    if status:
+        raise SystemExit(status)
 
 
 if __name__ == "__main__":
