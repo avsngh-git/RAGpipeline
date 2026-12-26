@@ -97,11 +97,7 @@ class OnlineIngestionHandler:
         async with self._lock(self._pool):
             if self._release_gpu is not None:
                 await self._release_gpu()
-            ingester = self._ingester(chunking)
-            outcomes = [
-                await _ingest_traced(ingester, paper_id, request.run_id)
-                for paper_id in request.paper_ids
-            ]
+            outcomes = await self._ingest(request, chunking)
             try:
                 async with self._appender() as appender:
                     report = await appender.append(
@@ -130,6 +126,17 @@ class OnlineIngestionHandler:
             "added_papers": list(report.added_papers),
             "average_length_drift": report.average_length_drift,
         }
+
+    async def _ingest(
+        self, request: IngestionRequest, chunking: Mapping[str, object]
+    ) -> list[PaperIngestOutcome]:
+        # The ingester holds the PDF models. It ends here, before the embedding model
+        # needs the GPU memory.
+        ingester = self._ingester(chunking)
+        return [
+            await _ingest_traced(ingester, paper_id, request.run_id)
+            for paper_id in request.paper_ids
+        ]
 
 
 def _outcome_json(outcome: PaperIngestOutcome) -> dict[str, object]:

@@ -62,7 +62,7 @@ from research_platform.runs.contracts import ResearchFilters, RunBudgets
 from research_platform.runs.repository import ToolCallRecord
 from research_platform.tools.research_tools import ToolObservation
 
-_POLL_SECONDS = 5.0
+_POLL_SECONDS = 1.0
 _TERMINAL = frozenset({"succeeded", "partially_succeeded", "failed"})
 
 _ACTION_ADAPTER: TypeAdapter[Action] = TypeAdapter(Action)

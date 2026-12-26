@@ -181,6 +181,21 @@ class GenerationInputRepository:
         return tuple(_passage_input(row) for row in rows)
 
 
+class LoadedPassageInputs:
+    """Read a finalized snapshot's evidence once for every step of one build."""
+
+    def __init__(self, source: PassageInputSource) -> None:
+        self._source = source
+        self._loaded: dict[UUID, tuple[PassageInput, ...]] = {}
+
+    async def load_passage_inputs(self, snapshot_id: UUID) -> tuple[PassageInput, ...]:
+        if snapshot_id not in self._loaded:
+            self._loaded[snapshot_id] = await self._source.load_passage_inputs(
+                snapshot_id
+            )
+        return self._loaded[snapshot_id]
+
+
 class GenerationDenseVectorSource:
     """Read dense vectors from another generation configuration's passages."""
 
@@ -319,7 +334,11 @@ async def write_generation_points(
             filter_=generation_filter(generation - 1), fields=["evidence_id"]
         )
         parent_ids = {cast(str, payload["evidence_id"]) for payload in visible}
-    new_ids = sorted(set(by_id) - parent_ids)
+    # A batch is padded to its longest text, so texts of similar length go together.
+    new_ids = sorted(
+        set(by_id) - parent_ids,
+        key=lambda evidence_id: (len(by_id[evidence_id].text), evidence_id),
+    )
     retired_ids = sorted(parent_ids - set(by_id))
 
     reused = 0

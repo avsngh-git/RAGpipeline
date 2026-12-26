@@ -1,14 +1,17 @@
 """Tests for the optional, source-linked Docling PDF adapter."""
 
+from pathlib import Path
 from types import SimpleNamespace
 from uuid import UUID
 
 import pytest
 
+from research_platform.ingestion import pdf_extraction
 from research_platform.ingestion.pdf_extraction import (
     DoclingPdfConfig,
     DoclingPdfExtractor,
     PdfExtractionError,
+    is_scan,
     tables_requiring_vision_review,
 )
 
@@ -260,3 +263,65 @@ def test_pdf_adapter_errors_do_not_expose_paths_or_parser_text(tmp_path) -> None
 
     assert error.value.category == "source_artifact_missing"
     assert "sensitive-title" not in str(error.value)
+
+
+@pytest.mark.parametrize(
+    ("page_text_lengths", "expected"),
+    [
+        ([3500, 3600, 90, 3400, 3700], False),  # one page holds only a figure
+        ([90, 80, 95], True),  # a scan with a download notice on every page
+        ([3500, 0, 0, 3600], True),
+    ],
+)
+def test_a_pdf_without_a_text_layer_counts_as_a_scan(
+    page_text_lengths: list[int], expected: bool
+) -> None:
+    assert is_scan(page_text_lengths) is expected
+
+
+def test_only_a_scan_is_read_with_ocr(
+    monkeypatch: pytest.MonkeyPatch, tmp_path: Path
+) -> None:
+    built: list[bool] = []
+    read_with: list[bool] = []
+
+    def build(self: DoclingPdfExtractor, *, ocr: bool) -> tuple[object, dict]:
+        built.append(ocr)
+
+        def convert(_path: str) -> SimpleNamespace:
+            read_with.append(ocr)
+            return SimpleNamespace(status="success", document=None)
+
+        return SimpleNamespace(convert=convert), {"do_ocr": ocr}
+
+    lengths = {"digital.pdf": [3500, 3600], "scan.pdf": [0, 0]}
+    monkeypatch.setattr(DoclingPdfExtractor, "_build_converter", build)
+    monkeypatch.setattr(
+        DoclingPdfExtractor,
+        "result_from_document",
+        lambda self, _document, **values: values["pipeline_options"],
+    )
+    monkeypatch.setattr(
+        pdf_extraction, "_page_text_lengths", lambda path: lengths[path.name]
+    )
+    extractor = DoclingPdfExtractor(DoclingPdfConfig(ocr="scans"))
+
+    recorded = []
+    for name in ("digital.pdf", "scan.pdf", "scan.pdf", "digital.pdf"):
+        path = tmp_path / name
+        path.write_bytes(b"%PDF")
+        recorded.append(
+            extractor.extract(
+                path, document_id=DOCUMENT_ID, extraction_id=EXTRACTION_ID
+            )
+        )
+
+    assert read_with == [False, True, True, False]
+    assert built == [False, True]
+    # Both kinds keep the identity that the job was prepared with.
+    assert recorded == [{"do_ocr": False}] * 4
+
+
+def test_default_configuration_keeps_its_identity() -> None:
+    assert "ocr" not in DoclingPdfConfig().to_dict()
+    assert DoclingPdfConfig(ocr="scans").to_dict()["ocr"] == "scans-v1"

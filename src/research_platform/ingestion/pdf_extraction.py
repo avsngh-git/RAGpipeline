@@ -11,7 +11,7 @@ import importlib
 import importlib.metadata
 import importlib.resources
 import json
-from collections.abc import Mapping
+from collections.abc import Mapping, Sequence
 from dataclasses import dataclass
 from pathlib import Path
 from typing import Any, Literal
@@ -31,6 +31,10 @@ DOCLING_VERSION = "2.130.0"
 GRANITE_DOCLING_REVISION = "982fe3b40f2fa73c365bdb1bcacf6c81b7184bfe"
 DOCLING_LAYOUT_REVISION = "8f39ad3c0b4c58e9c2d2c84a38465abf757272d8"
 TABLEFORMER_REVISION = "v2.3.0"
+# In 69 papers, 21 of 1,341 pages had fewer characters than this. A scan has almost none,
+# or only a stamp such as a download notice.
+_PAGE_TEXT_CHARACTERS = 200
+_MAX_SHARE_WITHOUT_TEXT = 0.2
 
 
 @dataclass(frozen=True)
@@ -41,10 +45,15 @@ class DoclingPdfConfig:
     device: Literal["auto", "cpu", "cuda"] = "auto"
     num_threads: int = 4
     expected_version: str = DOCLING_VERSION
+    # Docling reads text out of images on every page, which takes about half of the time
+    # for a PDF. "scans" does that only for a PDF without a text layer.
+    ocr: Literal["always", "scans"] = "always"
 
     def __post_init__(self) -> None:
         if self.pipeline not in {"standard", "granite-vlm"}:
             raise ValueError("unsupported Docling PDF pipeline")
+        if self.ocr not in {"always", "scans"}:
+            raise ValueError("ocr must be always or scans")
         if self.device not in {"auto", "cpu", "cuda"}:
             raise ValueError("device must be auto, cpu or cuda")
         if (
@@ -90,6 +99,8 @@ class DoclingPdfConfig:
             # Added 2026-10-08. Extractions without this field emitted text inside
             # pictures as unlabelled body sections.
             "picture_children": "labelled-figure-text",
+            # Left out for "always", so that existing extractions keep their identity.
+            **({"ocr": "scans-v1"} if self.ocr == "scans" else {}),
         }
 
     @property
@@ -116,11 +127,14 @@ class DoclingPdfExtractor:
     def __init__(self, config: DoclingPdfConfig = DoclingPdfConfig()) -> None:
         self.config = config
         self._prepared_converter: tuple[Any, dict[str, object]] | None = None
+        self._scan_converter: Any | None = None
 
     def prepare(self) -> tuple[dict[str, object], str]:
         """Load the pinned pipeline once and return its effective identity."""
         if self._prepared_converter is None:
-            self._prepared_converter = self._build_converter()
+            self._prepared_converter = self._build_converter(
+                ocr=self.config.ocr == "always"
+            )
         _converter, pipeline_options = self._prepared_converter
         configuration = self._effective_configuration(pipeline_options)
         return configuration, _configuration_id(configuration)
@@ -137,8 +151,13 @@ class DoclingPdfExtractor:
             raise PdfExtractionError("source_artifact_missing")
         try:
             if self._prepared_converter is None:
-                self._prepared_converter = self._build_converter()
+                self.prepare()
+            assert self._prepared_converter is not None
             converter, pipeline_options = self._prepared_converter
+            if self.config.ocr == "scans" and is_scan(_page_text_lengths(pdf_path)):
+                if self._scan_converter is None:
+                    self._scan_converter, _ = self._build_converter(ocr=True)
+                converter = self._scan_converter
             conversion = converter.convert(str(pdf_path))
         except PdfExtractionError:
             raise
@@ -285,7 +304,7 @@ class DoclingPdfExtractor:
         )
         return configuration
 
-    def _build_converter(self) -> tuple[Any, dict[str, object]]:
+    def _build_converter(self, *, ocr: bool) -> tuple[Any, dict[str, object]]:
         try:
             accelerator_module = importlib.import_module(
                 "docling.datamodel.accelerator_options"
@@ -344,6 +363,7 @@ class DoclingPdfExtractor:
             )
             options = PdfPipelineOptions(
                 layout_options=pinned_layout,
+                do_ocr=ocr,
                 accelerator_options=accelerator,
                 enable_remote_services=False,
                 generate_page_images=False,
@@ -635,6 +655,18 @@ def _label(item: Any) -> str:
     label = getattr(item, "label", "")
     value = getattr(label, "value", label)
     return value if isinstance(value, str) else ""
+
+
+def is_scan(page_text_lengths: Sequence[int]) -> bool:
+    """Whether too many pages lack a text layer to read the PDF without OCR."""
+    without_text = sum(length < _PAGE_TEXT_CHARACTERS for length in page_text_lengths)
+    return without_text > _MAX_SHARE_WITHOUT_TEXT * len(page_text_lengths)
+
+
+def _page_text_lengths(pdf_path: Path) -> list[int]:
+    pdfium = importlib.import_module("pypdfium2")
+    with pdfium.PdfDocument(str(pdf_path)) as document:
+        return [page.get_textpage().count_chars() for page in document]
 
 
 def _json_options(options: Any) -> dict[str, object]:

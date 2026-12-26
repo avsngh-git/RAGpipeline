@@ -98,6 +98,7 @@ class OnlineIngestionService:
             chunking_configuration = cast(Mapping[str, object], chunking_payload)
         self._chunking = ChunkingConfig.from_dict(chunking_configuration)
         self._device = device
+        self._processor: PdfEvidenceProcessor | None = None
 
     async def ingest_paper(
         self, paper_id: str, *, run_id: UUID | None
@@ -326,8 +327,13 @@ class OnlineIngestionService:
     async def _extract_and_chunk(
         self, *, paper_id: str, document_id: UUID, artifact_sha256: str
     ) -> PaperIngestOutcome:
-        parser_config = DoclingPdfConfig(device=self._device)  # type: ignore[arg-type]
-        processor = PdfEvidenceProcessor(
+        parser_config = DoclingPdfConfig(
+            device=self._device,  # type: ignore[arg-type]
+            ocr="scans",
+        )
+        # Loading the PDF models takes seconds, so the papers of one request share them.
+        # A failed paper drops them, so that it cannot affect the next one.
+        processor = self._processor or PdfEvidenceProcessor(
             self._pool,
             snapshot_id=None,
             artifact_root=self._artifact_root,
@@ -338,6 +344,7 @@ class OnlineIngestionService:
             # rest of the paper is imported.
             omit_flagged_tables=True,
         )
+        self._processor = None
         prepared = await processor.prepare()
         configuration: dict[str, object] = {
             "schema_version": 1,
@@ -390,6 +397,7 @@ class OnlineIngestionService:
                 extraction_id=uuid5(document_id, prepared.extraction_configuration_id),
                 chunking_configuration_id=prepared.chunking_configuration_id,
             )
+        self._processor = processor
         extraction_id = uuid5(document_id, prepared.extraction_configuration_id)
         return PaperIngestOutcome(
             paper_id,

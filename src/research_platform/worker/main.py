@@ -68,7 +68,7 @@ async def run_worker(
     handler: IngestionHandler,
     *,
     worker_id: str,
-    poll_seconds: float = 5.0,
+    poll_seconds: float = 1.0,
     stop: asyncio.Event,
 ) -> None:
     """Claim, heartbeat and complete requests until the stop event is set."""
@@ -294,7 +294,7 @@ async def _run_main() -> None:
     worker_id = os.environ.get(
         "RESEARCH_PLATFORM_WORKER_ID", f"{socket.gethostname()}:{os.getpid()}"
     )
-    poll_seconds = float(os.environ.get("RESEARCH_PLATFORM_WORKER_POLL_SECONDS", "5"))
+    poll_seconds = float(os.environ.get("RESEARCH_PLATFORM_WORKER_POLL_SECONDS", "1"))
     handler_name = os.environ.get("RESEARCH_PLATFORM_INGESTION_HANDLER", "noop")
     stop = asyncio.Event()
     loop = asyncio.get_running_loop()

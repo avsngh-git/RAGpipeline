@@ -12,13 +12,14 @@ import logging
 from collections.abc import AsyncIterator, Sequence
 from contextlib import asynccontextmanager
 from dataclasses import dataclass, replace
-from typing import Protocol
 from uuid import UUID
 
 import asyncpg  # type: ignore[import-untyped]
 
 from research_platform.ingestion.generation_build import (
     GenerationInputRepository,
+    LoadedPassageInputs,
+    PassageInputSource,
     build_generation_passages,
 )
 from research_platform.ingestion.generation_index import (
@@ -35,10 +36,9 @@ from research_platform.ingestion.online_ingestion import PaperIngestOutcome
 from research_platform.ingestion.paper_index import PaperIndexRepository, sync_papers
 from research_platform.ingestion.provenance import code_revision
 from research_platform.ingestion.snapshots import SnapshotRepository
-from research_platform.ingestion.sparse_build import (
-    SparseEncoder,
-    compute_lexical_averages,
-)
+from research_platform.ingestion.sparse_build import SparseEncoder
+from research_platform.search.lexical_analyzer import tokenize_scientific_english
+from research_platform.search.sparse_lexical import average_length
 
 ONLINE_REVIEWER = "policy:online-ingestion-v1"
 DRIFT_LIMIT = 0.10
@@ -59,23 +59,6 @@ class AppendValidationError(RuntimeError):
     """The child snapshot failed validation for reasons beyond the new papers."""
 
 
-class _AverageSource(Protocol):
-    async def evidence_average_length(self, snapshot_id: UUID) -> float: ...
-
-
-class _LexicalAverages:
-    def __init__(self, pool: asyncpg.Pool) -> None:
-        self._pool = pool
-
-    async def evidence_average_length(self, snapshot_id: UUID) -> float:
-        averages = await compute_lexical_averages(
-            GenerationInputRepository(self._pool),
-            PaperIndexRepository(self._pool),
-            snapshot_id,
-        )
-        return averages.evidence_average_length
-
-
 class GenerationAppender:
     """Turn ingested papers into a child snapshot and the next published generation."""
 
@@ -90,7 +73,6 @@ class GenerationAppender:
         papers: GenerationQdrantCollection,
         embedder: VectorEmbedder,
         sparse_encoder: SparseEncoder | None,
-        averages: _AverageSource | None = None,
     ) -> None:
         self._pool = pool
         self._registry = registry
@@ -100,7 +82,6 @@ class GenerationAppender:
         self._papers = papers
         self._embedder = embedder
         self._sparse_encoder = sparse_encoder
-        self._averages = averages or _LexicalAverages(pool)
 
     async def append(
         self,
@@ -125,9 +106,10 @@ class GenerationAppender:
             )
             if not added:
                 return AppendReport(published.generation, None, None, (), results, 0.0)
+            inputs = LoadedPassageInputs(GenerationInputRepository(self._pool))
             report = await build_generation_passages(
                 registry=self._registry,
-                inputs=GenerationInputRepository(self._pool),
+                inputs=inputs,
                 passages=self._passages,
                 embedder=self._embedder,
                 configuration=self._configuration,
@@ -153,7 +135,7 @@ class GenerationAppender:
                 raise
             verification = await verify_generation(
                 registry=self._registry,
-                inputs=GenerationInputRepository(self._pool),
+                inputs=inputs,
                 papers_repository=PaperIndexRepository(self._pool),
                 passages=self._passages,
                 papers=self._papers,
@@ -163,7 +145,7 @@ class GenerationAppender:
             )
             if not verification.passed:
                 raise RuntimeError(f"generation {generation} failed verification")
-            drift = await self._drift(snapshot_id)
+            drift = await self._drift(inputs, snapshot_id)
             if drift > DRIFT_LIMIT:
                 _LOG.warning(
                     "evidence average length drifted; a new configuration is recommended",
@@ -305,11 +287,14 @@ class GenerationAppender:
                 reason="superseded",
             )
 
-    async def _drift(self, snapshot_id: UUID) -> float:
+    async def _drift(self, inputs: PassageInputSource, snapshot_id: UUID) -> float:
         lexical = self._configuration.lexical
         if lexical is None:
             return 0.0
-        average = await self._averages.evidence_average_length(snapshot_id)
+        average = average_length(
+            tokenize_scientific_english(item.text)
+            for item in await inputs.load_passage_inputs(snapshot_id)
+        )
         return abs(average - lexical.evidence_average_length) / (
             lexical.evidence_average_length
         )

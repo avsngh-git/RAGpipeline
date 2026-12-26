@@ -62,7 +62,7 @@ Claims queued ingestion requests from the PostgreSQL outbox, one at a time, and 
 | --- | --- | --- |
 | `RESEARCH_PLATFORM_INGESTION_HANDLER` | `noop` | `online` to really acquire, extract and publish |
 | `RESEARCH_PLATFORM_ARTIFACT_ROOT` | `data/artifacts` | Where PDFs are stored |
-| `RESEARCH_PLATFORM_WORKER_POLL_SECONDS` | `5` | Queue poll interval |
+| `RESEARCH_PLATFORM_WORKER_POLL_SECONDS` | `1` | Queue poll interval |
 | `RESEARCH_PLATFORM_WORKER_METRICS_PORT` | `9101` | Prometheus port on 127.0.0.1; `0` disables it |
 
 `SIGINT` or `SIGTERM` stops it cleanly. A crashed worker's request is reclaimed when its lease expires. The worker needs the `pdf` extra (Docling) and runs in the host Conda environment; the released image does not include Docling.
