@@ -179,6 +179,23 @@ keys, scopes, rate limits, run ownership, request limits, host/origin checks, te
 exposure, and cursor tampering. See the [Phase 3 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3-evaluation-report.md)
 and [Phase 5 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-5-gate-report.md).
 
+## Answer quality baseline
+
+The first run of the [answer-quality check](../operations/evaluation.md#checking-that-answers-did-not-get-worse)
+on the app, on 26 December 2026: quick mode at commit `2e404c2`, 35 questions, judged by Claude Sonnet
+(experiment `05bded7b`).
+
+| Measure | Result |
+| --- | --- |
+| Runs finished | 35 of 35 |
+| Claims on the 24 covered questions | 120: 57 useful, 21 weak, 42 filler |
+| Covered questions with a useful point | 21 of 24 |
+| The 11 questions outside the library | 4 got no claims; 7 got 31 claims, all with the warning |
+| Median active time | 34 s |
+
+Later changes are compared with this run. The labels come from one model and one run per question, and the
+judge is stricter than the reviews of earlier rounds ([ADR-0039](../adr/0039-answer-quality-gate.md)).
+
 ## Reproduce
 
 The repository documents these commands for inspecting stored evaluations and run

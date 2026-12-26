@@ -485,3 +485,31 @@ async def test_an_unchanged_answer_keeps_its_baseline_labels() -> None:
 
     assert same == before
     assert (changed["useful_points"], changed["weak_claims"]) == (0, 1)
+
+
+@pytest.mark.anyio
+async def test_waits_when_the_api_limits_new_runs(tmp_path: Path) -> None:
+    task_path = _task_file(tmp_path / "tasks.json")
+    accept, _ = _transport()
+    refused = [httpx.Response(429, headers={"retry-after": "7"})]
+    waits: list[float] = []
+
+    def handle(request: httpx.Request) -> httpx.Response:
+        if request.method == "POST" and refused:
+            return refused.pop()
+        return accept.handle_request(request)
+
+    async def sleep(seconds: float) -> None:
+        waits.append(seconds)
+
+    store = InMemoryRunStore()
+    await store.save_run_configuration(
+        CONFIGURATION_ID, _configuration(), provenance_version=2
+    )
+    async with httpx.AsyncClient(transport=httpx.MockTransport(handle)) as client:
+        outcome = await AgentDevSuite(client=client, store=store, sleep=sleep).run(
+            _context(tmp_path, task_path, modes="quick")
+        )
+
+    assert waits[0] == 7
+    assert outcome.metrics["completed"] == 2
