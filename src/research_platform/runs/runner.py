@@ -138,16 +138,6 @@ def torch_version() -> str | None:
         return None
 
 
-def load_serving_identity(path: Path | None = None) -> ServingIdentity:
-    """Load the effective frozen serving profile identity."""
-    profile_path = resolve_frozen_profile_path(path)
-    profile = load_frozen_profile(profile_path)
-    return ServingIdentity(
-        snapshot_id=profile.snapshot.snapshot_id,
-        retrieval_profile_id=profile.profile_id,
-    )
-
-
 async def serving_identity_resolver(
     settings: Settings, pool: asyncpg.Pool, path: Path | None = None
 ) -> Callable[[], Awaitable[ServingIdentity]]:

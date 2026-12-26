@@ -18,10 +18,9 @@ from research_platform.evaluation.experiments import (
     file_sha256,
 )
 from research_platform.evaluation.matching import SourceEvidenceRegion
-from research_platform.evaluation.runner import EvaluationOptions, evaluate_calibration
+from research_platform.evaluation.runner import QueryResult, evaluate_calibration
 from research_platform.evaluation.source_alignment import load_source_alignment
 from research_platform.evaluation.suites.base import SuiteContext
-from research_platform.ingestion.provenance import code_revision
 from research_platform.search.application import create_phase2_runtime
 from research_platform.search.contracts import RetrievalMode
 
@@ -108,15 +107,13 @@ def summarize(records: Sequence[Mapping[str, Any]]) -> dict[str, object]:
     return summary
 
 
-def _item_from_record(record: Any) -> dict[str, object]:
-    score = record.score
+def _item(result: QueryResult) -> dict[str, object]:
+    score = result.score
     return {
-        "item_id": f"{record.family_id}:{record.query_id}",
-        "family_id": record.family_id,
-        "query_id": record.query_id,
-        "failed_attempts": sum(
-            attempt.status == "failed" for attempt in record.attempts
-        ),
+        "item_id": f"{result.family_id}:{result.query_id}",
+        "family_id": result.family_id,
+        "query_id": result.query_id,
+        "failed_attempts": result.failed_searches,
         **{
             group: None
             if score is None
@@ -166,20 +163,14 @@ class RetrievalDevSuite:
                     _Proxy(search, regions),
                     dataset,
                     alignment,
-                    options=EvaluationOptions(
-                        retrieval_profile_id=profile_id,
-                        mode=mode,
-                        calibration_sha256=file_sha256(calibration_path),
-                        source_alignment_sha256=file_sha256(alignment_path),
-                        code_revision=code_revision(),
-                        limit=limit,
-                        experiment_id=str(context.experiment_id),
-                    ),
+                    retrieval_profile_id=profile_id,
+                    mode=mode,
+                    limit=limit,
                     regions_by_evidence_id=regions,
                     eligible_paper_ids_by_query=eligible,
                 )
-                for record in results:
-                    item = _item_from_record(record)
+                for result in results:
+                    item = _item(result)
                     context.writer.append(item)
                     item["family"] = item.pop("family_id")
                     item["query"] = item.pop("query_id")

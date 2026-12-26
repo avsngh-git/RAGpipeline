@@ -7,6 +7,7 @@ import json
 import stat
 from pathlib import Path
 
+from research_platform.observability import tracing
 from research_platform.observability.content import TraceContent
 from research_platform.observability.span_export import read_run_spans
 from research_platform.observability.tracing import (
@@ -18,7 +19,6 @@ from research_platform.observability.tracing import (
     set_id_attribute,
     set_text_attribute,
     shutdown_tracing,
-    trace_content,
 )
 
 
@@ -37,8 +37,8 @@ def test_capture_restores_previous_state() -> None:
     )
     try:
         with capture_spans(TraceContent.IDS):
-            assert trace_content() is TraceContent.IDS
-        assert trace_content() is TraceContent.FULL
+            assert tracing._content is TraceContent.IDS
+        assert tracing._content is TraceContent.FULL
     finally:
         shutdown_tracing()
 

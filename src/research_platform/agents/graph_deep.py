@@ -32,7 +32,7 @@ from research_platform.agents.nodes import (
     NodeDependencies,
     answer_node,
     record_observation,
-    run_action_observed,
+    run_action,
     traced_node,
 )
 from research_platform.agents.prompts import (
@@ -259,7 +259,7 @@ def build_deep_graph(
                 )
                 current.update(await record_observation(deps, action_state, rejected))
                 continue
-            update, observation = await run_action_observed(deps, action_state, action)
+            update, observation = await run_action(deps, action_state, action)
             current.update(update)
             if isinstance(action, DiscoverPapersAction):
                 current["searched_online"] = True

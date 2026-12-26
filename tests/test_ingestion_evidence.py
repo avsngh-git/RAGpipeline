@@ -6,7 +6,6 @@ from uuid import UUID
 import pytest
 import tomllib
 
-from research_platform.evaluation.matching import region_from_evidence_unit
 from research_platform.ingestion.evidence import (
     ChunkingConfig,
     ExtractedSection,
@@ -146,12 +145,6 @@ def test_fixed_windows_cross_sections_and_keep_each_source_locator() -> None:
     assert spans[0].source_location.page_index_zero_based == 2
     assert spans[1].source_location.bounding_box == (0.1, 0.2, 0.8, 0.7)
     assert spans[1].chunk_start_offset == 12
-    region = region_from_evidence_unit(chunks[0])
-    assert region.section_ordinal == 0
-    assert [
-        (span.section_ordinal, span.start_offset, span.end_offset)
-        for span in region.additional_spans
-    ] == [(1, 0, 5)]
     assert config == ChunkingConfig.from_dict(config.to_dict())
     assert config.config_id != ChunkingConfig(3, 1, 2).config_id
 

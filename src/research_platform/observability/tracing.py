@@ -95,7 +95,6 @@ ATTR_LLM_THINK: Final = "research.llm.think"
 ATTR_LLM_PROMPT_VERSION: Final = "research.llm.prompt_version"
 ATTR_LLM_PROMPT_FINGERPRINT: Final = "research.llm.prompt_fingerprint"
 ATTR_CLAIMS_DRAFTED: Final = "research.claims.drafted"
-ATTR_SYNTHESIS_ATTEMPTS: Final = "research.synthesis.attempts"
 ATTR_CLAIMS_KEPT: Final = "research.claims.kept"
 ATTR_CLAIMS_REJECTED: Final = "research.claims.rejected"
 ATTR_CLAIMS_UNSUPPORTED: Final = "research.claims.unsupported"
@@ -272,11 +271,6 @@ def mark_span_error(span: Span, error: BaseException) -> None:
 def get_tracer() -> PrivateTracer:
     """The tracer to use at call time; a no-op tracer when tracing is off."""
     return PrivateTracer((_provider or NoOpTracerProvider()).get_tracer(TRACER_NAME))
-
-
-def trace_content() -> TraceContent:
-    """The content level spans may hold."""
-    return _content
 
 
 def set_id_attribute(span: Span, key: str, value: AttributeValue | None) -> None:

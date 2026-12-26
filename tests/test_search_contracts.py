@@ -8,7 +8,6 @@ from pydantic import ValidationError
 from research_platform.api.schemas.search import (
     EvidenceSearchRequest,
     EvidenceSearchResponse,
-    PaperMetadataResponse,
     PaperSearchResponse,
     SearchFiltersModel,
 )
@@ -282,44 +281,6 @@ def test_response_distinguishes_empty_eligibility_from_no_returned_candidates() 
     )
     assert ranked.result_status is SearchResultStatus.RANKED_CANDIDATES
     assert ranked.ranking_interpretation is SearchRankingInterpretation.RANKING_ONLY
-    serialized = PaperMetadataResponse.from_contract(empty_scope)
-    assert serialized.result_status is SearchResultStatus.NO_ELIGIBLE_RECORDS
-    assert serialized.eligible_count == 0
-    assert serialized.ranking_interpretation is SearchRankingInterpretation.RANKING_ONLY
-
-
-def test_metadata_response_has_no_evidence_or_passage_field() -> None:
-    metadata_response = SearchResponse[PaperMetadataHit](
-        request_id="request-meta",
-        snapshot_id=SNAPSHOT_ID,
-        retrieval_profile_id=PROFILE_ID,
-        effective_configuration_id="sha256:" + "e" * 64,
-        requested_mode=RetrievalMode.LEXICAL,
-        effective_mode=RetrievalMode.LEXICAL,
-        eligible_count=1,
-        hits=(
-            PaperMetadataHit(
-                paper_id="W123",
-                title="A study",
-                publication_year=2022,
-                rank=1,
-                component_scores=ComponentScores(
-                    lexical=RankedComponent(rank=1, score=4.0)
-                ),
-            ),
-        ),
-    )
-
-    serialized = PaperMetadataResponse.from_contract(metadata_response)
-    assert serialized.hits[0].paper_id == "W123"
-    assert not hasattr(serialized.hits[0], "supporting_evidence")
-    with pytest.raises(ValidationError, match="extra_forbidden"):
-        PaperMetadataResponse.model_validate(
-            {
-                **metadata_response.__dict__,
-                "hits": [{"paper_id": "W123", "text": "private passage"}],
-            }
-        )
 
 
 def test_response_schema_enforces_result_and_per_paper_evidence_bounds() -> None:

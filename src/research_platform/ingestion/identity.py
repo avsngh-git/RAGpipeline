@@ -4,7 +4,6 @@ from __future__ import annotations
 
 import re
 from dataclasses import dataclass
-from datetime import datetime, timezone
 from typing import Literal
 
 IdentifierNamespace = Literal["openalex", "doi", "arxiv", "pmid"]
@@ -85,57 +84,3 @@ class ExternalIdentifier:
                 raise ValueError("PMID must contain only digits")
             return normalized
         raise ValueError(f"unsupported identifier namespace: {namespace}")
-
-
-@dataclass(frozen=True)
-class DocumentVersion:
-    document_id: str
-    kind: DocumentVersionKind
-    indexing_permitted: bool
-    published_at: datetime | None = None
-    source_type: str = ""
-    version_label: str = ""
-
-
-def choose_preferred_document_version(
-    versions: tuple[DocumentVersion, ...],
-) -> DocumentVersion | None:
-    """Prefer an index-permitted published copy, then an eligible preprint."""
-    eligible = [
-        version
-        for version in versions
-        if version.indexing_permitted and version.kind in {"published", "preprint"}
-    ]
-    if not eligible:
-        return None
-    preferred_kind = (
-        "published" if any(v.kind == "published" for v in eligible) else "preprint"
-    )
-    preferred = [version for version in eligible if version.kind == preferred_kind]
-
-    def sort_key(version: DocumentVersion) -> tuple[object, ...]:
-        published_at = version.published_at
-        if published_at is None:
-            date_key: tuple[int, ...] = (1, 0, 0, 0, 0, 0, 0)
-        else:
-            if published_at.tzinfo is None:
-                published_at = published_at.replace(tzinfo=timezone.utc)
-            published_at = published_at.astimezone(timezone.utc)
-            date_key = (
-                0,
-                -published_at.year,
-                -published_at.month,
-                -published_at.day,
-                -published_at.hour,
-                -published_at.minute,
-                -published_at.second,
-                -published_at.microsecond,
-            )
-        return (
-            *date_key,
-            version.source_type,
-            version.version_label,
-            version.document_id,
-        )
-
-    return min(preferred, key=sort_key)

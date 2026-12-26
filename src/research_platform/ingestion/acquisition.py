@@ -20,11 +20,6 @@ import httpx
 from research_platform.ingestion.artifacts import ArtifactStore, StoredArtifact
 
 OPENALEX_CONTENT_BASE = "https://content.openalex.org"
-DIRECT_SOURCE_HOSTS = (
-    "link.springer.com",
-    "arxiv.org",
-    "eprints.gla.ac.uk",
-)
 _DIRECT_SOURCE_NAMES = {
     "link.springer.com": "springer-nature",
     "arxiv.org": "arxiv",

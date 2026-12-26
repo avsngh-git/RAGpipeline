@@ -14,10 +14,8 @@ from research_platform.evaluation.source_alignment import (
     TextAnchorAlignment,
 )
 from research_platform.ingestion.evidence import (
-    EvidenceUnit,
     ExtractedTable,
     TableCell,
-    source_spans_for_evidence_unit,
 )
 from research_platform.search.contracts import EvidenceHit
 
@@ -181,131 +179,6 @@ class SourceAnchorMatch:
         return self.fully_supported or (
             bool(self.matched_cells) and not self.missing_context
         )
-
-
-def region_from_evidence_unit(
-    unit: EvidenceUnit,
-    *,
-    table: ExtractedTable | None = None,
-    cell_token_counts: Mapping[CellCoordinate, int] | None = None,
-) -> SourceEvidenceRegion:
-    """Convert persisted source provenance to a matchable canonical region.
-
-    For a long table cell split across token windows, pass the total token count for
-    that source cell. Without it, the matcher fails closed instead of calling a
-    partial cell a complete result.
-    """
-    if unit.kind == "text":
-        try:
-            source_spans = source_spans_for_evidence_unit(unit)
-        except ValueError as error:
-            raise SourceMatchingError(str(error)) from error
-        if not source_spans:
-            raise SourceMatchingError("text evidence has no valid source spans")
-        first, *additional = source_spans
-        return TextEvidenceRegion(
-            evidence_id=unit.id,
-            document_id=unit.document_id,
-            extraction_id=unit.extraction_id,
-            section_ordinal=first.section_ordinal,
-            start_offset=first.start_offset,
-            end_offset=first.end_offset,
-            additional_spans=tuple(
-                TextEvidenceSpan(
-                    span.section_ordinal, span.start_offset, span.end_offset
-                )
-                for span in additional
-            ),
-        )
-    if unit.kind not in {"table", "table_row_group"}:
-        return UnalignedEvidenceRegion(
-            evidence_id=unit.id,
-            document_id=unit.document_id,
-            extraction_id=unit.extraction_id,
-        )
-    if table is None:
-        raise SourceMatchingError(
-            "table evidence requires its canonical ExtractedTable"
-        )
-    if (
-        table.section_ordinal != unit.section_ordinal
-        or table.ordinal
-        != _metadata_integer(unit.metadata.get("table_ordinal"), "table_ordinal")
-    ):
-        raise SourceMatchingError("table evidence does not match its canonical table")
-    if not unit.document_id or not unit.extraction_id:
-        raise SourceMatchingError(
-            "table evidence is missing document or extraction identity"
-        )
-
-    context_types = _rendered_table_context(unit.metadata, table)
-    covered_cells: dict[CellCoordinate, TableCellCoverage] = {}
-    cell_row = unit.metadata.get("cell_row")
-    cell_column = unit.metadata.get("cell_column")
-    if cell_row is not None or cell_column is not None:
-        if cell_row is None or cell_column is None:
-            raise SourceMatchingError(
-                "segmented table evidence has incomplete cell identity"
-            )
-        coordinate = CellCoordinate(
-            _metadata_integer(cell_row, "cell_row"),
-            _metadata_integer(cell_column, "cell_column"),
-        )
-        source_cell = _table_cell(table, coordinate)
-        token_start = _metadata_integer(
-            unit.metadata.get("cell_token_start"), "cell_token_start"
-        )
-        token_end = _metadata_integer(
-            unit.metadata.get("cell_token_end_exclusive"), "cell_token_end_exclusive"
-        )
-        total_tokens = (cell_token_counts or {}).get(coordinate)
-        if total_tokens is None:
-            raise SourceMatchingError(
-                f"segmented table cell {coordinate} requires its source token count"
-            )
-        covered_cells[coordinate] = TableCellCoverage(
-            cell=coordinate,
-            start=token_start,
-            end=token_end,
-            total_units=total_tokens,
-        )
-        for context_cell in _cell_context(source_cell, table):
-            covered_cells[context_cell] = TableCellCoverage(
-                cell=context_cell, start=0, end=1, total_units=1
-            )
-    else:
-        row_start = _metadata_integer(
-            unit.metadata.get("row_start_inclusive"), "row_start_inclusive"
-        )
-        row_end = _metadata_integer(
-            unit.metadata.get("row_end_exclusive"), "row_end_exclusive"
-        )
-        header_rows = _metadata_integer(
-            unit.metadata.get("header_rows_repeated"), "header_rows_repeated"
-        )
-        if (
-            row_start < header_rows
-            or row_end <= row_start
-            or row_end > table.row_count
-            or header_rows != table.header_rows
-        ):
-            raise SourceMatchingError(
-                "table row range or repeated headers are inconsistent"
-            )
-        for cell in table.cells:
-            if row_start <= cell.row < row_end or cell.row < header_rows:
-                coordinate = CellCoordinate(cell.row, cell.column)
-                covered_cells[coordinate] = TableCellCoverage(
-                    cell=coordinate, start=0, end=1, total_units=1
-                )
-    return TableEvidenceRegion(
-        evidence_id=unit.id,
-        document_id=unit.document_id,
-        extraction_id=unit.extraction_id,
-        table_ordinal=table.ordinal,
-        cells=tuple(covered_cells[key] for key in sorted(covered_cells)),
-        context_types=frozenset(context_types),
-    )
 
 
 def regions_from_search_hits(
@@ -571,50 +444,6 @@ def _table_cell(table: ExtractedTable, coordinate: CellCoordinate) -> TableCell:
     if cell is None:
         raise SourceMatchingError(f"source table has no cell at {coordinate}")
     return cell
-
-
-def _cell_context(cell: TableCell, table: ExtractedTable) -> tuple[CellCoordinate, ...]:
-    row = cell.row
-    column = cell.column
-    row_headers = cell.row_header_cells
-    column_headers = cell.column_header_cells
-    cell_coordinates = {(item.row, item.column) for item in table.cells}
-    contexts = set(row_headers) | set(column_headers)
-    if not row_headers and column > 0 and (row, 0) in cell_coordinates:
-        contexts.add((row, 0))
-    if not column_headers:
-        contexts.update(
-            (header_row, column)
-            for header_row in range(table.header_rows)
-            if (header_row, column) in cell_coordinates
-        )
-    return tuple(CellCoordinate(r, c) for r, c in sorted(contexts))
-
-
-def _rendered_table_context(
-    metadata: Mapping[str, object], table: ExtractedTable
-) -> set[str]:
-    contexts: set[str] = set()
-    if table.caption and metadata.get("caption") == table.caption:
-        contexts.add("caption")
-    if table.units and metadata.get("units") == table.units:
-        contexts.add("units")
-    footnotes = metadata.get("footnotes")
-    if (
-        table.footnotes
-        and isinstance(footnotes, list)
-        and tuple(footnotes) == table.footnotes
-    ):
-        contexts.add("footnotes")
-    return contexts
-
-
-def _metadata_integer(value: object, name: str) -> int:
-    if isinstance(value, bool) or not isinstance(value, int) or value < 0:
-        raise SourceMatchingError(
-            f"source metadata {name} must be a non-negative integer"
-        )
-    return value
 
 
 def _validate_region_identity(

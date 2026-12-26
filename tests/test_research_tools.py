@@ -27,7 +27,6 @@ from research_platform.discovery.online import (
 )
 from research_platform.ingestion.evidence import EvidenceSourceSpan
 from research_platform.runs.contracts import ResearchFilters, ResearchMode, RunBudgets
-from research_platform.search.access import EvidenceAccessDenied
 from research_platform.search.application_errors import (
     IncompatibleRetrievalProfile,
     RetrievalExecutionFailure,
@@ -962,7 +961,6 @@ async def test_get_paper_citations_references_and_related_summaries() -> None:
         (PaperIdentityConflict("ambiguous"), "invalid_argument", False),
         (IncompatibleRetrievalProfile("mismatch"), "invalid_argument", False),
         (ValueError("invalid"), "invalid_argument", False),
-        (EvidenceAccessDenied("forbidden"), "access_denied", False),
     ],
 )
 async def test_service_errors_map_to_failed_observations(

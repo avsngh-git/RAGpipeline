@@ -2,7 +2,6 @@
 
 from __future__ import annotations
 
-from dataclasses import replace
 from pathlib import Path
 
 import pytest
@@ -11,12 +10,9 @@ from research_platform.ingestion.indexing import IndexInput, SnapshotIndexMismat
 from research_platform.search.application import _resolve_serving_profiles
 from research_platform.search.contracts import SearchFilters
 from research_platform.search.dense_search import (
-    ProfileDenseIndexMismatch,
-    UnsupportedRetrievalProfile,
     _qdrant_payload_conditions,
     _validate_hydrated_filter_eligibility,
     _validate_normalized_query_vector,
-    _validate_search_request,
 )
 
 SERVING = _resolve_serving_profiles(
@@ -54,30 +50,6 @@ def test_invalid_query_vectors_are_rejected(
 ) -> None:
     with pytest.raises(ValueError, match=message):
         _validate_normalized_query_vector(vector, 2)
-
-
-def test_profile_stages_must_match_the_kind_of_dense_search() -> None:
-    configuration = SERVING.configuration
-    _validate_search_request(SERVING.dense, configuration, 50)
-    _validate_search_request(SERVING.hybrid, configuration, 50, hybrid_component=True)
-
-    with pytest.raises(UnsupportedRetrievalProfile, match="lexical or fusion"):
-        _validate_search_request(SERVING.hybrid, configuration, 50)
-    with pytest.raises(UnsupportedRetrievalProfile, match="requires lexical"):
-        _validate_search_request(
-            SERVING.dense, configuration, 50, hybrid_component=True
-        )
-    with pytest.raises(UnsupportedRetrievalProfile, match="reranking"):
-        _validate_search_request(SERVING.frozen, configuration, 50)
-    with pytest.raises(ValueError, match="dense candidate limit"):
-        _validate_search_request(SERVING.dense, configuration, 51)
-
-
-def test_profile_and_index_must_name_the_same_dense_model() -> None:
-    other = replace(SERVING.configuration, embedding_revision="other-revision")
-
-    with pytest.raises(ProfileDenseIndexMismatch):
-        _validate_search_request(SERVING.dense, other, 50)
 
 
 def test_every_filter_becomes_a_qdrant_condition() -> None:

@@ -37,9 +37,6 @@ def test_new_work_creates_paper_and_first_revision() -> None:
         assert result.paper_id == openalex_id
         assert result.created
         assert result.revision == 1
-        assert await CatalogRepository(pool).abstract_for(result.paper_id) == (
-            "A useful abstract."
-        )
         async with pool.acquire() as connection:
             paper = await connection.fetchrow(
                 "SELECT title, publication_year FROM papers WHERE id = $1",

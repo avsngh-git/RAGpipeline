@@ -23,7 +23,7 @@ from research_platform.agents.answering import generate_with_writer
 from research_platform.agents.nodes import (
     NodeDependencies,
     record_observation,
-    run_action_observed,
+    run_action,
 )
 from research_platform.agents.prompts import choose_messages, keyword_messages
 from research_platform.agents.state import ResearchState
@@ -95,7 +95,7 @@ async def discover_by_keywords(
     terms = tuple(term for term in reply.value.keywords if re.search("[A-Za-z]", term))
     if not terms:
         return update, None
-    searched, observation = await run_action_observed(
+    searched, observation = await run_action(
         deps,
         cast(ResearchState, {**state, **update}),
         DiscoverByKeywordsAction(
@@ -143,7 +143,7 @@ async def import_relevant_papers(
     if not chosen:
         return update, None
 
-    requested, observation = await run_action_observed(
+    requested, observation = await run_action(
         deps,
         cast(ResearchState, {**state, **update}),
         RequestIngestionAction(
@@ -165,7 +165,7 @@ async def search_imported_papers(
     )
     if not paper_ids:
         return {}
-    update, _ = await run_action_observed(
+    update, _ = await run_action(
         deps,
         state,
         SearchEvidenceAction(

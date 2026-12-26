@@ -18,14 +18,12 @@ from research_platform.ingestion.indexing import (
     SnapshotIndexMismatch,
 )
 from research_platform.search.contracts import (
-    DEFAULT_SEARCH_LIMITS,
     SearchFilters,
     SearchOperation,
     SearchResultStatus,
     _search_result_status,
     matches_filters,
 )
-from research_platform.search.profiles import RetrievalProfile
 
 
 class DenseQueryEmbedder(Protocol):
@@ -93,56 +91,6 @@ def _validate_normalized_query_vector(vector: Sequence[float], dimension: int) -
     norm = math.sqrt(math.fsum(value * value for value in values))
     if not math.isfinite(norm) or abs(norm - 1.0) > 1e-3:
         raise ValueError("query vector must be L2-normalized")
-
-
-def _validate_search_request(
-    profile: RetrievalProfile,
-    configuration: IndexConfiguration,
-    limit: int,
-    *,
-    hybrid_component: bool = False,
-) -> None:
-    if not isinstance(profile, RetrievalProfile):
-        raise ValueError("profile must be a RetrievalProfile")
-    if profile.reranker is not None:
-        raise UnsupportedRetrievalProfile(
-            "dense search cannot execute a profile requiring reranking"
-        )
-    if hybrid_component:
-        if profile.lexical_index is None or profile.fusion is None:
-            raise UnsupportedRetrievalProfile(
-                "hybrid dense component requires lexical and fusion profile stages"
-            )
-    elif profile.lexical_index is not None or profile.fusion is not None:
-        raise UnsupportedRetrievalProfile(
-            "dense-only search cannot execute a profile requiring lexical or fusion stages"
-        )
-    dense_identity = profile.dense_index
-    if dense_identity is None:
-        raise UnsupportedRetrievalProfile(
-            "dense search requires a dense index identity"
-        )
-    configured_limit = profile.candidate_limits.dense_top_k
-    if (
-        isinstance(limit, bool)
-        or not isinstance(limit, int)
-        or limit <= 0
-        or limit > DEFAULT_SEARCH_LIMITS.max_candidate_limit
-    ):
-        raise ValueError("limit is outside the supported candidate bounds")
-    if configured_limit is None or limit > configured_limit:
-        raise ValueError("limit exceeds the profile's dense candidate limit")
-    if (
-        dense_identity.model != configuration.embedding_model
-        or dense_identity.revision != configuration.embedding_revision
-        or dense_identity.preprocessing_revision != configuration.preprocessing_revision
-        or dense_identity.dimensions != configuration.vector_size
-        or dense_identity.maximum_input_tokens != configuration.maximum_input_tokens
-        or dense_identity.index_configuration_id != configuration.configuration_id
-    ):
-        raise ProfileDenseIndexMismatch(
-            "retrieval profile does not match the configured dense index"
-        )
 
 
 def _has_active_filters(filters: SearchFilters) -> bool:

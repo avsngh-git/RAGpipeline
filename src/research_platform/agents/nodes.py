@@ -13,7 +13,7 @@ from uuid import UUID
 
 from opentelemetry.trace import Status, StatusCode
 
-from research_platform.agents.actions import Action, RunnableAction
+from research_platform.agents.actions import RunnableAction
 from research_platform.agents.answering import (
     RankLines,
     WriterSlot,
@@ -175,13 +175,17 @@ def to_tool_call_record(observation: ToolObservation) -> ToolCallRecord:
     )
 
 
-async def _run_action(
+async def run_action(
     deps: NodeDependencies,
     state: ResearchState,
     action: RunnableAction,
     *,
     evidence_first: bool = False,
 ) -> tuple[dict[str, Any], ToolObservation]:
+    """Run and persist one action; return the state update and the observation.
+
+    ``evidence_first`` puts the new passages ahead of all earlier evidence.
+    """
     with get_tracer().start_as_current_span(f"tool.{action.tool}") as span:
         observation, ledger = await deps.tools.execute(
             action, context=effective_context(deps, state), ledger=state["ledger"]
@@ -230,28 +234,6 @@ async def _run_action(
             },
             observation,
         )
-
-
-async def run_action(
-    deps: NodeDependencies, state: ResearchState, action: Action
-) -> dict[str, Any]:
-    """Run and persist one action, adding only bounded model-facing history."""
-    update, _ = await _run_action(deps, state, action)
-    return update
-
-
-async def run_action_observed(
-    deps: NodeDependencies,
-    state: ResearchState,
-    action: RunnableAction,
-    *,
-    evidence_first: bool = False,
-) -> tuple[dict[str, Any], ToolObservation]:
-    """Like ``run_action``, also returning the observation.
-
-    ``evidence_first`` puts the new passages ahead of all earlier evidence.
-    """
-    return await _run_action(deps, state, action, evidence_first=evidence_first)
 
 
 async def record_observation(
