@@ -27,6 +27,10 @@ plan in [owner decision 9](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0
    evidence insufficient without calling it, code adds the search, once per run: in two live runs the
    2B model, which judged before, did exactly that, and the run went on to the answer. The owner asked
    for the model to decide (2026-12-24); before, every run searched online.
+   Papers from every subject count. Until 2026-12-26 only papers that OpenAlex files under Computer
+   Science were kept, which removed all 25 results for a question about text readability. In a replay (one AI review) of
+   the papers offered to the model, 8 questions between computing and another subject got 128 fitting
+   papers instead of 32, and 15 typical questions 183 instead of 184.
 2. **Choosing.** After a successful `discover_papers` call, the 4B writer model sees the 10 most
    similar papers that are not in the library and can be imported (since 2026-12-25), in one list with title and the first 600 characters of
    the abstract. It gives the numbers of up to five whose subject matches the question, or none, and the

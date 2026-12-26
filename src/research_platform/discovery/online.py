@@ -2,14 +2,13 @@
 
 Discovery uses OpenAlex semantic search, which matches a whole question by meaning. While
 OpenAlex is busy it refuses that search, so a run can search again with a few keywords
-instead; keyword ``search`` requires every word (ADR-0035). Semantic search does not support the ``primary_topic.field.id`` filter, so the field is checked
-here on each work. See https://help.openalex.org/api/semantic-search/ and
-https://help.openalex.org/api/filtering/.
+instead; keyword ``search`` requires every word (ADR-0035). See
+https://help.openalex.org/api/semantic-search/.
 """
 
 from __future__ import annotations
 
-from collections.abc import Mapping, Sequence
+from collections.abc import Sequence
 from dataclasses import dataclass
 from datetime import UTC, datetime
 from decimal import Decimal
@@ -263,7 +262,7 @@ class OnlineDiscovery:
         while terms and len(works) < (1 if isinstance(query, str) else _ENOUGH_PAPERS):
             search_query = openalex_search_query(" ".join(terms))
             if search_query:
-                found = await self._search(
+                works = await self._search(
                     self.openalex.semantic_search
                     if isinstance(query, str)
                     else self.openalex.keyword_search,
@@ -271,7 +270,6 @@ class OnlineDiscovery:
                     run_id=run_id,
                     extra_filter=filter_,
                 )
-                works = tuple(w for w in found if self._in_configured_field(w))
             terms = terms[:-1]
         works = works[: self.settings.results_per_request]
         if not works:
@@ -437,18 +435,6 @@ class OnlineDiscovery:
         with self.openalex.request_reservation_scope(reserve_request):
             page = await search(query, extra_filter=extra_filter)
         return page.results
-
-    def _in_configured_field(self, work: OpenAlexWork) -> bool:
-        """Keep works whose primary topic is in a configured OpenAlex field."""
-        topic = work.metadata.get("primary_topic")
-        field = topic.get("field") if isinstance(topic, Mapping) else None
-        field_id = field.get("id") if isinstance(field, Mapping) else None
-        if not isinstance(field_id, str):
-            return False
-        return field_id.removeprefix("https://openalex.org/") in {
-            configured if configured.startswith("fields/") else f"fields/{configured}"
-            for configured in self.settings.openalex_field_ids
-        }
 
 
 def _require_text(value: object, name: str) -> None:

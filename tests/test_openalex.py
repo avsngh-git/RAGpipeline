@@ -156,7 +156,6 @@ def test_semantic_search_sends_one_uncursored_page() -> None:
         "publication_year:2020-2026,language:en,"
         "publication_year:2022-2024,has_abstract:true"
     )
-    assert params["select"].endswith(",primary_topic")
     assert "test-secret" not in str(captured[0].url)
 
 

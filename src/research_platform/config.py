@@ -62,7 +62,6 @@ class DiscoverySettings:
     content_download_cost_usd: Decimal = Decimal("0.01")
     minimum_publication_year: int = 2020
     language: str = "en"
-    openalex_field_ids: tuple[str, ...] = ("fields/17",)
     results_per_request: int = 25
 
     def __post_init__(self) -> None:
@@ -86,20 +85,6 @@ class DiscoverySettings:
             )
         if self.language != "en":
             raise ValueError("online discovery language is fixed to 'en'")
-        if (
-            not isinstance(self.openalex_field_ids, tuple)
-            or not self.openalex_field_ids
-        ):
-            raise ValueError("openalex_field_ids must be a non-empty tuple")
-        if any(
-            not isinstance(field_id, str)
-            or not field_id.startswith("fields/")
-            or not field_id.removeprefix("fields/").isdigit()
-            for field_id in self.openalex_field_ids
-        ):
-            raise ValueError("OpenAlex field IDs must look like 'fields/17'")
-        if len(set(self.openalex_field_ids)) != len(self.openalex_field_ids):
-            raise ValueError("openalex_field_ids must not contain duplicates")
         if not isinstance(self.daily_spend_cap_usd, Decimal) or (
             not self.daily_spend_cap_usd.is_finite()
             or self.daily_spend_cap_usd <= 0

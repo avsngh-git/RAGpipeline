@@ -299,9 +299,7 @@ class OpenAlexClient:
         """Fetch one Works page for a query, cursor, and optional extra filter.
 
         OpenAlex combines comma-separated filters with AND and pipe-separated values
-        with OR. `primary_topic.field.id` is the field filter used by online discovery.
-        See https://help.openalex.org/data/fields/ and
-        https://help.openalex.org/api/filtering/ for the API syntax.
+        with OR. See https://help.openalex.org/api/filtering/ for the API syntax.
         """
         year_range = self._config.year_range
         filters = [
@@ -332,8 +330,7 @@ class OpenAlexClient:
 
         ``search.semantic`` compares embeddings, so a whole question can be the query.
         OpenAlex refuses it while it is busy, so one refusal raises at once and the
-        caller can use ``keyword_search``. It has no cursor paging and does not support
-        the ``primary_topic.field.id`` filter; the caller checks the field. See
+        caller can use ``keyword_search``. It has no cursor paging. See
         https://help.openalex.org/api/semantic-search/.
         """
         return await self._discovery_page(
@@ -375,7 +372,7 @@ class OpenAlexClient:
             **search,
             "filter": ",".join(filters),
             "per_page": str(min(self._config.limits.per_page, SEMANTIC_MAX_RESULTS)),
-            "select": f"{_SELECT_FIELDS},primary_topic",
+            "select": _SELECT_FIELDS,
         }
         payload, response = await self._get_json(
             "/works", params, max_retries=max_retries
