@@ -129,6 +129,29 @@ async def test_table_lines_are_rows_with_values_and_keep_their_caption() -> None
 
 
 @pytest.mark.anyio
+async def test_a_claim_that_no_single_line_covers_is_kept_but_marked() -> None:
+    result, _ = await _answer(
+        [
+            _write(
+                ([1], "Alpha retrieval improves recall in small corpora."),
+                (
+                    [1, 2],
+                    "Alpha retrieval improves recall while beta pruning lowers memory.",
+                ),
+            )
+        ],
+        "Alpha retrieval improves recall in small corpora.",
+        "Beta pruning lowers memory during index construction.",
+    )
+
+    assert [claim.support for claim in result.claims] == [
+        SupportLabel.SUPPORTED,
+        SupportLabel.PARTIAL,
+    ]
+    assert result.outcome is AnswerOutcome.ANSWERED
+
+
+@pytest.mark.anyio
 async def test_a_claim_that_fails_a_check_is_dropped_and_recorded() -> None:
     result, _ = await _answer(
         [

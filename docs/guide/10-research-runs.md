@@ -73,7 +73,11 @@ The checks are:
 - **`scope_words_from_source`**: words such as "significantly", "always", "only", "both", "all", "best" and "highest" are used only if the lines use them.
 - **`names_from_source`**: every method or dataset name occurs there.
 
-All drafted claims, with their verdicts and failed checks, are stored. The checks do not catch a claim that misreads its lines. In the development tests about 1 kept claim in 10 was wrong, so the run page shows the exact lines under each claim. Runs from before ADR-0036 have one quote per claim and can also show the verdicts `not_shown` and `kept_as_quote`.
+All drafted claims, with their verdicts and failed checks, are stored. The checks do not catch a claim that misreads its lines. In the development tests about 1 kept claim in 10 was wrong, so the run page shows the exact lines under each claim.
+
+A kept claim gets the support label `partial` when no single cited line holds about 55% of its content words. Such a claim often joins lines that belong apart, so the run page asks the reader to check it. The page also folds the answer after its first three claims, because later ones are more often beside the point. Nothing is removed ([ADR-0041](../adr/0041-fold-and-mark-claims.md)).
+
+Runs from before ADR-0036 have one quote per claim and can also show the verdicts `not_shown` and `kept_as_quote`.
 
 ## Outcomes
 

@@ -88,7 +88,7 @@ class ScriptedExecutor:
         await asyncio.sleep(self.step_seconds)
         await _append_model_call(self.store, run_id, CallKind.SYNTHESIZE, payload=True)
         await asyncio.sleep(self.step_seconds)
-        await _finish_run(self.store, run_id, "", ())
+        await _finish_run(self.store, run_id)
 
 
 async def seed_completed_run(
@@ -97,6 +97,8 @@ async def seed_completed_run(
     *,
     note: str = "",
     related: tuple[PaperSummary, ...] = (),
+    texts: tuple[str, ...] = (_CLAIM,),
+    support: SupportLabel = SupportLabel.SUPPORTED,
 ) -> UUID:
     """Write a completed synthetic run, including one call with no text payload."""
     run_id = await store.create_run(
@@ -133,7 +135,7 @@ async def seed_completed_run(
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SYNTHESIZE, payload=True)
-    await _finish_run(store, run_id, note, related)
+    await _finish_run(store, run_id, note, related, texts, support)
     return run_id
 
 
@@ -192,7 +194,12 @@ async def _append_model_call(
 
 
 async def _finish_run(
-    store: InMemoryRunStore, run_id: UUID, note: str, related: tuple[PaperSummary, ...]
+    store: InMemoryRunStore,
+    run_id: UUID,
+    note: str = "",
+    related: tuple[PaperSummary, ...] = (),
+    texts: tuple[str, ...] = (_CLAIM,),
+    support: SupportLabel = SupportLabel.SUPPORTED,
 ) -> None:
     await store.save_evidence(
         run_id,
@@ -216,12 +223,12 @@ async def _finish_run(
     await store.save_uningested_candidates(run_id, related, minimum_similarity=0.5)
     await store.complete_run(
         run_id,
-        answer=f"{note} {_CLAIM} [E1]".strip(),
+        answer=" ".join([note, *(f"{text} [E1]" for text in texts)]).strip(),
         outcome=AnswerOutcome.PARTIALLY_SUPPORTED,
-        claims=(
+        claims=tuple(
             ClaimResult(
-                claim_id="claim-1",
-                text=_CLAIM,
+                claim_id=f"claim-{number}",
+                text=text,
                 evidence=(
                     EvidenceCitation(
                         handle="E1",
@@ -230,8 +237,9 @@ async def _finish_run(
                         quote=_QUOTE,
                     ),
                 ),
-                support=SupportLabel.SUPPORTED,
-            ),
+                support=support,
+            )
+            for number, text in enumerate(texts, start=1)
         ),
         usage=RunUsage(plan_rounds=1, tool_calls=2, model_calls=2, active_seconds=1.0),
         drafts=(
