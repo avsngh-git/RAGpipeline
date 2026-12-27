@@ -2,7 +2,7 @@
 
 A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and can look up newer work on OpenAlex), gathers evidence passages and tables, and writes an answer in which **every claim shows the exact source lines it cites, so you can check it**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
 
-It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. No hosted LLM API is involved.
+It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. The app calls no hosted LLM API.
 
 > **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
 
@@ -102,6 +102,33 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 | Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, not gated. A gate exists since 26 December ([ADR-0039](docs/adr/0039-answer-quality-gate.md)). |
 | Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
 
+### Does a stronger model write better answers?
+
+**Yes, but none of the larger local models tested did.** The app's answers contain too much filler, and changing the prompt did not fix it. So on 27 December 2026 five models wrote answers from exactly the same evidence, and only the writing model changed. A blind AI judge then labelled every claim:
+
+- **Useful:** fully supported by its source lines, and adds a new point to the answer.
+- **Filler:** supported, but a repeat or no help with the question.
+- **Weakly supported:** its source lines state only a part of it, or none.
+
+![Claims per writing model: useful, filler and weakly supported](docs/reference/images/writer-model-claims.svg)
+
+| | Qwen3.5 4B (used by the app) | Claude Haiku 5.5 | Claude Sonnet 5.6 | Gemma 4 E4B | Qwen3.5 9B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Runs | locally | hosted | hosted | locally | locally |
+| Useful claims, 48 covered questions | 107 (45%) | 114 (61%) | **157 (80%)** | 115 (49%) | 103 (38%) |
+| Filler | 88 | 46 | 35 | 85 | 96 |
+| Weakly supported | 41 | 27 | **4** | 33 | 75 |
+| Declined, of 11 questions the library does not cover | 3 | 10 | 10 | 0 | 5 |
+| Median time per answer | 21 s | 7.5 s | 4.4 s | 16 s | 46 s |
+| Passes the rule written before the test | – | Yes | Yes | No | No |
+
+- **The writing model limits the answers here.** From the same source lines, Sonnet got more useful claims and almost no weak ones.
+- **Bigger is not automatically better.** The local 9B wrote more claims than the 4B, but the extra ones were mostly weak or filler.
+- **The app stays fully local.** A hosted writer would send every question and its passages to another company, so the 4B stays. The Claude models were used only in this test.
+- **Main caution:** Sonnet was also the judge. The judging was blind, but a different judge should confirm its lead.
+
+The full write-up explains the method, every result with its uncertainty, each model and the limits: **[Which model should write the answers?](docs/reference/writer-model-comparison.md)**
+
 Details, intervals and baselines (BM25-only, dense-only, hybrid without reranking, fixed-window chunking) are in [Benchmarks](docs/reference/benchmarks.md). Failed assessments and rejected experiments are in [Failure analysis](docs/reference/failure-analysis.md).
 
 ## Design decisions
@@ -138,7 +165,7 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 | --- | --- |
 | [Documentation guide](docs/guide/README.md) | Concepts, setup, how it works, API, MCP, CLI, configuration, operations, development |
 | [Architecture overview](docs/architecture/overview.md) | Components, request sequence, security model |
-| [Benchmarks](docs/reference/benchmarks.md) and [failure analysis](docs/reference/failure-analysis.md) | Measured results and known failures |
+| [Benchmarks](docs/reference/benchmarks.md), [writing-model comparison](docs/reference/writer-model-comparison.md) and [failure analysis](docs/reference/failure-analysis.md) | Measured results and known failures |
 | [Deployment and operations](docs/operations/deployment.md) | Releases, migrations, backup, rollback, recovery |
 | [Design](docs/design.md) | Purpose, how the parts fit together, rules and known limits |
 | [Earlier plans and reports](https://github.com/avsngh-git/RAGpipeline/tree/v1.0.0/docs) | The specification, plans and reports of each phase, as of v1.0.0 |
