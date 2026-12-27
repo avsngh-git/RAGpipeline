@@ -2,7 +2,7 @@
 
 Search is the foundation of every answer, and it is the most heavily evaluated part of the system. It serves both direct API calls and the agent's tools.
 
-## The served profile: `v10-qdrant`
+## The served profile: `v11-wide`
 
 A *retrieval profile* freezes every choice that affects ranking. The served one is [`frozen-profile-v11-wide.toml`](../../benchmarks/phase2/frozen-profile-v11-wide.toml), selected through [`active-profile.toml`](../../benchmarks/phase2/active-profile.toml).
 
@@ -65,7 +65,7 @@ Scores order results within one response. They are **not** probabilities of rele
 
 ## Performance
 
-With `v10`, on the RTX 3050, the held-out run measured a warm median of 790 ms and a p95 of 1,016 ms per request. Cold model loading took 6.5 s, and the models allocated 634 MB of GPU memory. CPU latency in the demo has not been benchmarked; reranking 16 long pairs on CPU took minutes in an earlier measurement, which is why live research runs keep retrieval on the GPU.
+The `v10` profile, which reranked 16 candidates instead of 50, was measured on the RTX 3050. The held-out run had a warm median of 790 ms and a p95 of 1,016 ms per request. Cold model loading took 6.5 s, and the models allocated 634 MB of GPU memory. `v11-wide` reranks more, so a search takes longer. CPU latency in the demo has not been benchmarked; reranking 16 long pairs on CPU took minutes in an earlier measurement, which is why live research runs keep retrieval on the GPU.
 
 ## Related papers and citations
 

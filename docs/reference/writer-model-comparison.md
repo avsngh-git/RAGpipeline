@@ -158,6 +158,8 @@ How this looks per answer:
 | Fewer useful claims than the 4B | – | 16 | 8 | 14 | 17 |
 | As many | – | 13 | 11 | 14 | 15 |
 
+Haiku's 27 answers without a weak claim include one answer without any claims.
+
 Filler consists of two kinds:
 
 | | Qwen3.5 4B | Haiku 5.5 | Sonnet 5.6 | Gemma 4 E4B | Qwen3.5 9B |
@@ -255,7 +257,8 @@ test gives a target for later local models: about 157 useful and 4 weak claims a
   lead is large, but a different judge should confirm it.
 - **The judge is a model, not a person.** It gave 246 of the 4B's 265 claims (93%) the same label as in the
   earlier test. In a check of 6 random answers, a second AI reader agreed with it on support for 28 of 34
-  claims. In the other 6, the judge was the stricter one.
+  claims. In the other 6, the judge was the stricter one. That reader knew which
+  model wrote one of the six answers.
 - **One run per question.** Repeat runs of the new models were not made.
 - **The setups differ.** The Claude models did some thinking, and they ran without the app's temperature
   and seed. The local models had thinking off. So the test compares setups, not only models.

@@ -32,9 +32,9 @@ Scopes are `read`, `research`, `ingest` and `admin`. Principal names use lower-c
 ## research-demo
 
 ```bash
-research-demo load --bundle /demo-data/research-demo-v1        # load PostgreSQL rows and Qdrant snapshots
+research-demo load --bundle /demo-data/research-demo-v2        # load PostgreSQL rows and Qdrant snapshots
 research-demo fetch-models                                     # download pinned embedding and reranker revisions
-research-demo export --snapshot-id ID --run-principal NAME --output DIR [--bundle-version v1]
+research-demo export --snapshot-id ID --run-principal NAME --output DIR [--bundle-version v2]
 ```
 
 `load` refuses to restore over existing Qdrant collections. `export` writes only allowlisted tables and display-cleared passages, plus a manifest and `ATTRIBUTION.md`. It is the owner's release step ([ADR-0032](../adr/0032-phase6-public-cc-by-demo-collection.md)).

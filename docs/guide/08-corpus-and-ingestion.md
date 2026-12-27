@@ -24,7 +24,7 @@ These come from the [corpus policy](https://github.com/avsngh-git/RAGpipeline/bl
 - **Real citations only.** Citation edges come from OpenAlex identifiers. Unresolved targets are kept as unresolved, never invented.
 - **Tables are first-class.** Headers, values, units, captions and footnotes are preserved. A results table that fails validation blocks the paper until it is reviewed; it is never silently dropped.
 - **Nothing is silently filtered.** Exclusions and replacements are explicit, recorded decisions.
-- **Drafts are not served.** Only a finalized snapshot, with validated membership, versions, configuration and index integrity, is used for research.
+- **Drafts are not served.** Only a finalized snapshot, with validated membership, versions and configuration, is used, and only after its index generation passes `verify` for research.
 
 ## Offline workflow
 
@@ -75,8 +75,10 @@ Code, not the model, decides each proposed paper against the `online-membership-
 1. claims the request with a lease;
 2. takes a PostgreSQL GPU advisory lock and unloads the Ollama model to free GPU memory;
 3. acquires each permitted PDF, reusing stored copies;
-4. extracts with Docling and chunks with the published snapshot's chunking configuration. Text inside images is read (OCR) only when a PDF has no text layer;
-5. finalizes a child snapshot and builds, verifies and publishes the next generation.
+4. extracts with Docling and chunks with the published snapshot's chunking configuration. Text inside images is read (OCR) only when a PDF has no text layer, and equations on their own line are kept;
+5. finalizes a child snapshot and builds, verifies and publishes the next generation. The running app then uses it without a restart.
+
+In one test on the RTX 3050 this took about 28 seconds per added paper.
 
 Papers without a permitted source stay metadata-only. A table that would need manual review is left out, and the rest of the paper is imported. Budgets are enforced in code: 10 searches and 5 downloads per run, 3 papers per run, and a $0.50 daily spend cap. There is no recursive acquisition of referenced papers.
 

@@ -5,7 +5,7 @@ There are three ways to run the platform, in increasing order of effort:
 | Path | Needs | Gives you |
 | --- | --- | --- |
 | [CPU demo](#cpu-demo) | Docker, about 11.1 GB free disk, 8 GB RAM | Search over the 100-paper corpus, eight stored research runs, the web UI, the API and MCP |
-| [Live research runs](#live-research-runs-gpu) | The above, plus an NVIDIA GPU with the NVIDIA Container Toolkit | New research runs with the local model |
+| [Live research runs](#live-research-runs-gpu) | The above, plus an NVIDIA GPU with the NVIDIA Container Toolkit | New research runs with the local models |
 | [Development environment](#development-environment) | Conda, Docker | Running the tests, changing the code, building corpora |
 
 ## CPU demo
@@ -60,6 +60,8 @@ Measured on 2026-10-29, the parts add up to 9.2 GB: the API image (4.2 GB), the 
 
 ## Live research runs (GPU)
 
+This section describes the current `main` branch. The v1.0.0 image is older: it writes answers with the 2B model alone and does not use the 4B. For the current behaviour, check out `main` and set `RESEARCH_PLATFORM_IMAGE` to the image of that commit, `ghcr.io/avsngh-git/ragpipeline:sha-<first 12 characters of the commit>`. CI publishes one for every commit on `main` that passes its checks.
+
 Generating answers needs two local models, Qwen3.5-2B and 4B `Q4_K_M`, on Ollama with all layers on an NVIDIA GPU with 4 GB of memory. They run one after the other.
 
 ```bash
@@ -81,7 +83,7 @@ curl -s -X POST http://127.0.0.1:8000/v1/research \
   -d '{"question": "Does reranking improve retrieval-augmented generation?", "mode": "quick"}'
 ```
 
-Poll `GET /v1/research/{run_id}` until the status is `completed` or `failed`. With thinking enabled, a run takes about 2 to 7 minutes on an RTX 3050. In the Compose demo, retrieval still runs on CPU inside the API container, which is slower. For the fastest path, the owner's setup runs the API in the host Conda environment with retrieval on the GPU beside Ollama; see the [generator guide](../operations/phase-3-generator.md).
+Poll `GET /v1/research/{run_id}` until the status is `completed` or `failed`. On an RTX 3050 with retrieval on the GPU, a `quick` run took a median of 34 seconds over 35 questions ([benchmarks](../reference/benchmarks.md#answer-quality-baseline)). The first run after a start is slower, because the models have to load. A `deep_research` run takes several minutes when it imports papers. In the Compose demo, retrieval runs on CPU inside the API container, so runs there take longer; that has not been measured. For the fastest path, the owner's setup runs the API in the host Conda environment with retrieval on the GPU beside Ollama; see the [generator guide](../operations/phase-3-generator.md).
 
 Check the model is fully on the GPU:
 

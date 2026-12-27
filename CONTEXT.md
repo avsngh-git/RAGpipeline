@@ -91,13 +91,13 @@ The relationship between an experimental variant and the finalized snapshot sele
 One persisted execution of a research question in a research mode, with its status, answer, claims, tool calls, budgets and provenance.
 
 **Research mode**:
-How a research run gathers evidence: `quick` follows a fixed search sequence; `deep_research` lets the model plan action batches and decide when evidence is sufficient.
+How a research run gathers evidence: `quick` follows a fixed search sequence; `deep_research` also lets the models plan action batches and judge whether the evidence is sufficient, and can find and import papers online.
 
 **Action batch**:
 A validated list of typed tool calls proposed by the model in one planning or evaluation step and executed by code.
 
 **Evidence handle**:
-A short run-scoped label (`E1` to `E40`) shown to the model in place of a chunk ID and mapped back to the chunk by code.
+A short run-scoped label (`E1` to `E50`) shown to the model in place of a chunk ID and mapped back to the chunk by code.
 
 **Answer outcome**:
 How well a completed research run's answer is supported: answered, partially supported, or insufficient evidence.
@@ -106,15 +106,21 @@ How well a completed research run's answer is supported: answered, partially sup
 The fixed classification recorded when a research run fails, such as an invalid model output or an exhausted budget.
 
 **Support label**:
-The recorded support of one claim against its cited passage: supported, partial or unsupported. A claim kept by quote verification is supported; partial and unsupported appear only in runs checked by the earlier support judge.
+The recorded support of one claim against its cited passage: supported, partial or unsupported. A kept claim is supported, or partial when no single source line holds most of its words, so a reader should check it. In the oldest runs an earlier support judge set the label, and only those have unsupported claims.
 
-**Claim quote**:
-The sentence, or the part of one labeled table row, that a claim copies word for word from the passage it cites.
+**Source lines**:
+The sentences or labeled table rows that a claim names as its basis, stored word for word with the claim and shown under it.
 _Avoid_: snippet, excerpt
 
-**Quote verification**:
-The check that a claim's quote occurs in its cited passage and that the claim states nothing the quote does not; a claim that fails it is dropped.
+**Claim check**:
+The code check that a claim cites lines the writer was shown and takes its content words, numbers, names and scope words from them; a claim that fails it is dropped. It cannot catch every misreading.
 _Avoid_: support judge, faithfulness score
+
+**Weak evidence**:
+The state of a run whose best source line scores too low against the question, so the papers searched may not cover it. The answer then starts with a warning.
+
+**Claim quote**:
+In runs from before source lines, the one sentence or table-row part that a claim copied from its passage. Quote verification was the check of that time.
 
 **Labeled table row**:
 A table row shown with every value next to its column headers, so a value can be read without counting columns.
@@ -140,7 +146,7 @@ _Avoid_: log, trace when meaning the stored record
 How much content traces and stored model-call text may hold: `none` (names, timings, counts), `ids` (plus identifiers and scores) or `full` (plus prompts, model output and query text). Logs never hold text at any level.
 
 **Drafted claim**:
-A claim as the model wrote it during synthesis, before verification, kept with its verdict: kept, unknown handle, not shown, or failed checks.
+A claim as the model wrote it during synthesis, before verification, kept with its verdict: kept, unknown handle or failed checks. Older runs can also have not shown and kept as quote.
 
 **Diagnosis stage**:
 The single stage to which a failed or partial research run is attributed from its run records, such as retrieval, evidence, generation or verification.

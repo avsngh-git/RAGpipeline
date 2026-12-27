@@ -2,7 +2,7 @@
 
 ## Observability
 
-The platform produces three kinds of signal, and none of them is the only source of truth ([ADR-0026](../adr/0026-phase4-observability-and-run-records.md)).
+The platform produces four kinds of signal, and none of them is the only source of truth ([ADR-0026](../adr/0026-phase4-observability-and-run-records.md)).
 
 | Signal | What it holds | Where |
 | --- | --- | --- |

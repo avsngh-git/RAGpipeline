@@ -92,8 +92,8 @@ acceptance minimum, not because a table review is pending.
 The ingestion CLI can create and edit draft snapshots, validate their selected
 versions and permissions, and finalize them under a named reviewer. Finalization
 checks the 100-paper minimum by default, exact extraction source-artifact
-permission, usable chunk membership, Qdrant count and the fingerprint of the
-indexed evidence IDs. Use `--minimum-papers 10` only for a separately reviewed
+permission and usable chunk membership. The search index is checked separately, by
+`generations verify`. Use `--minimum-papers 10` only for a separately reviewed
 10-paper pilot snapshot; it does not meet the Phase 1 acceptance target.
 
 ```bash

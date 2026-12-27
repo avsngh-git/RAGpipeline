@@ -1,7 +1,7 @@
 # Phase 3 local generator
 
-This guide prepares the Phase 3 generator: the text-only Qwen3.5-2B `Q4_K_M` GGUF
-([ADR-0021](../adr/0021-phase3-qwen35-2b-gpu.md)), imported into Ollama with every layer
+This guide prepares the two local models: the text-only Qwen3.5-2B and 4B `Q4_K_M` GGUF files
+([ADR-0021](../adr/0021-phase3-qwen35-2b-gpu.md), [ADR-0036](../adr/0036-answers-from-selected-source-lines.md)), imported into Ollama with every layer
 on the GPU. Ollama runs in the optional Compose `llm` profile. The API runs in the host
 Conda environment, keeps the Phase 2 retrieval models (gte + Ettin) on the same GPU, and
 reaches Ollama at `http://127.0.0.1:11434`.
@@ -13,7 +13,7 @@ reaches Ollama at `http://127.0.0.1:11434`.
   nvidia/cuda:12.9.0-base-ubuntu22.04 nvidia-smi`.
 - An NVIDIA GPU and driver compatible with the installed container runtime.
 - WSL memory set to 12 GB (`%UserProfile%\\.wslconfig` on Windows).
-- About 1.5 GB free for the model file, plus Docker image and Ollama model storage.
+- About 4.5 GB free for the two model files, plus Docker image and Ollama model storage.
 
 The Compose service pins `ollama/ollama:0.35.0` to multi-platform index digest
 `sha256:2a6e883b917fc543389599dae79918f5cac9e1438890506982f44aa4f5625d01`.
@@ -43,7 +43,7 @@ docker compose --profile llm exec -T ollama ollama create qwen3.5-2b-text:q4_k_m
 `configs/ollama/qwen3.5-2b-text.Modelfile` uses the `qwen3.5` renderer and parser and
 sets `PARAMETER num_gpu 99`. Ollama's automatic layer fit otherwise leaves layers on the
 CPU even when GPU memory is free, which cut the 4B model to about 1 token/second.
-`configs/ollama/qwen3.5-4b-text.Modelfile` imports the 4B the same way (fetch it with `4b`); it writes the answers
+`configs/ollama/qwen3.5-4b-text.Modelfile` imports the 4B the same way (fetch it with `4b`). It judges the evidence, chooses papers and writes the answers
 ([ADR-0036](../adr/0036-answers-from-selected-source-lines.md)).
 
 Without the `llm` profile, `docker compose up` starts only PostgreSQL, Qdrant and the API.
@@ -95,7 +95,8 @@ Measured on 2026-10-03 on the RTX 3050 Laptop GPU (4,096 MiB; Ollama sees about
 Generation ran at 81.7 tokens/second alone and 63.5 tokens/second while reranking;
 reranking 16 pairs took 1.2 s either way. On CPU the same rerank took 183–216 s, so
 research runs keep retrieval on the GPU (`RESEARCH_PLATFORM_MODEL_DEVICE=auto` or `cuda`).
-The 4B text-only model needs 3,343 MiB by itself and does not fit beside retrieval.
+The 4B text-only model needs 3,343 MiB by itself and does not fit beside retrieval, so the
+retrieval models move to the CPU while it works and return afterwards.
 
 ## Host memory: llama-server prompt cache
 
@@ -191,7 +192,7 @@ research-runs show RUN_ID
 
 Since 2026-10-11 ([ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md)), a claim
 may use "both", "all", "best", "highest", "lowest", "worst", "largest" or "smallest" only
-if its quote does. Restart the API and worker to load it.
+if the lines it cites do. Restart the API and worker to load it.
 
 Since ADR-0036, the 2B model selects source lines and the 4B model writes the claims, both without
 thinking. The defaults are `RESEARCH_PLATFORM_LLM_THINKING=plan`, a 32,768-token context for
@@ -249,6 +250,9 @@ research-runs prune --older-than-days 30
 
 ## Phase 4 follow-up
 
+This section records the state after Phase 3. Answer quality now has a gate
+([ADR-0039](../adr/0039-answer-quality-gate.md)).
+
 The [Phase 3 evaluation report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3-evaluation-report.md) records the
 operational gate results and development-only answer measurements. Follow-up work should
 review the original categorized timeout and checkpoint recovery, improve run-event logging
@@ -270,10 +274,11 @@ Stop Ollama while retaining the imported models:
 docker compose --profile llm stop ollama
 ```
 
-Remove a model that is no longer needed, for example the 4B comparison model:
+Remove a model that is no longer needed. The app needs both `qwen3.5-2b-text:q4_k_m` and
+`qwen3.5-4b-text:q4_k_m`:
 
 ```bash
-docker compose --profile llm exec ollama ollama rm qwen3.5-4b-text:q4_k_m
+docker compose --profile llm exec ollama ollama rm MODEL_NAME
 ```
 
 Remove the `ollama_models` volume only after stopping the service and confirming no other
