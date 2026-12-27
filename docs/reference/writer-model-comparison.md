@@ -10,7 +10,8 @@ writing model changed.
 - **Neither larger local model passed.** Gemma 4 E4B was about level with the 4B, and Qwen3.5 9B was worse
   and twice as slow.
 
-The app still writes with the local 4B. The two Claude models were used only in this test.
+The app still writes with the local 4B. After seeing these results, the owner decided to keep the app fully
+local (27 December 2026), so the two Claude models were used only in this test.
 
 ## Why it was tested
 
