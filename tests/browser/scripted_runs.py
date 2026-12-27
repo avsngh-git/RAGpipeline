@@ -99,6 +99,7 @@ async def seed_completed_run(
     related: tuple[PaperSummary, ...] = (),
     texts: tuple[str, ...] = (_CLAIM,),
     support: SupportLabel = SupportLabel.SUPPORTED,
+    cited: tuple[str, ...] = ("E1",),
 ) -> UUID:
     """Write a completed synthetic run, including one call with no text payload."""
     run_id = await store.create_run(
@@ -135,7 +136,7 @@ async def seed_completed_run(
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SELECT, payload=True)
     await _append_model_call(store, run_id, CallKind.SYNTHESIZE, payload=True)
-    await _finish_run(store, run_id, note, related, texts, support)
+    await _finish_run(store, run_id, note, related, texts, support, cited)
     return run_id
 
 
@@ -200,6 +201,7 @@ async def _finish_run(
     related: tuple[PaperSummary, ...] = (),
     texts: tuple[str, ...] = (_CLAIM,),
     support: SupportLabel = SupportLabel.SUPPORTED,
+    cited: tuple[str, ...] = ("E1",),
 ) -> None:
     await store.save_evidence(
         run_id,
@@ -223,19 +225,23 @@ async def _finish_run(
     await store.save_uningested_candidates(run_id, related, minimum_similarity=0.5)
     await store.complete_run(
         run_id,
-        answer=" ".join([note, *(f"{text} [E1]" for text in texts)]).strip(),
+        answer=" ".join(
+            [note, *(f"{text} [{', '.join(cited)}]" for text in texts)]
+        ).strip(),
         outcome=AnswerOutcome.PARTIALLY_SUPPORTED,
         claims=tuple(
             ClaimResult(
                 claim_id=f"claim-{number}",
                 text=text,
-                evidence=(
+                # The database returns them in the order of their handles.
+                evidence=tuple(
                     EvidenceCitation(
-                        handle="E1",
-                        chunk_id="zq7731-chunk-1",
-                        paper_id=_PAPER_ID,
+                        handle=handle,
+                        chunk_id=f"zq7731-chunk-{handle[1:]}",
+                        paper_id=_PAPER_ID if handle == "E1" else "W200",
                         quote=_QUOTE,
-                    ),
+                    )
+                    for handle in sorted(cited)
                 ),
                 support=support,
             )
