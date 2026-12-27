@@ -2,7 +2,7 @@
 
 A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and can look up newer work on OpenAlex), gathers evidence passages and tables, and writes an answer in which **every claim shows the exact source lines it cites, so you can check it**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
 
-It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. No hosted LLM API is involved.
+It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. The app calls no hosted LLM API.
 
 > **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
 
@@ -102,6 +102,20 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 | Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, not gated. A gate exists since 26 December ([ADR-0039](docs/adr/0039-answer-quality-gate.md)). |
 | Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
 
+### Does a stronger model write better answers?
+
+Yes, but none of the larger local models tested did. Five models wrote answers from the same evidence for 48 questions that the library covers, and a blind AI judge labelled every claim:
+
+| Writing model | Useful claims | Filler | Weakly supported | Median time |
+| --- | ---: | ---: | ---: | ---: |
+| Qwen3.5 4B, local (used by the app) | 107 | 88 | 41 | 21 s |
+| Claude Haiku 5.5, hosted | 114 | 46 | 27 | 7.5 s |
+| Claude Sonnet 5.6, hosted | **157** | 35 | **4** | 4.4 s |
+| Gemma 4 E4B, local | 115 | 85 | 33 | 16 s |
+| Qwen3.5 9B, local | 103 | 96 | 75 | 46 s |
+
+Only the two hosted models passed the rule written before the test. The app keeps the 4B, so questions and passages stay on the machine. Sonnet was also the judge, so its lead needs confirming with another one. Method, intervals and limits: [Which model should write the answers?](docs/reference/writer-model-comparison.md)
+
 Details, intervals and baselines (BM25-only, dense-only, hybrid without reranking, fixed-window chunking) are in [Benchmarks](docs/reference/benchmarks.md). Failed assessments and rejected experiments are in [Failure analysis](docs/reference/failure-analysis.md).
 
 ## Design decisions
@@ -138,7 +152,7 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 | --- | --- |
 | [Documentation guide](docs/guide/README.md) | Concepts, setup, how it works, API, MCP, CLI, configuration, operations, development |
 | [Architecture overview](docs/architecture/overview.md) | Components, request sequence, security model |
-| [Benchmarks](docs/reference/benchmarks.md) and [failure analysis](docs/reference/failure-analysis.md) | Measured results and known failures |
+| [Benchmarks](docs/reference/benchmarks.md), [writing-model comparison](docs/reference/writer-model-comparison.md) and [failure analysis](docs/reference/failure-analysis.md) | Measured results and known failures |
 | [Deployment and operations](docs/operations/deployment.md) | Releases, migrations, backup, rollback, recovery |
 | [Design](docs/design.md) | Purpose, how the parts fit together, rules and known limits |
 | [Earlier plans and reports](https://github.com/avsngh-git/RAGpipeline/tree/v1.0.0/docs) | The specification, plans and reports of each phase, as of v1.0.0 |

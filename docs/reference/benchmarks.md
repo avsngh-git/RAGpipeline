@@ -196,6 +196,12 @@ on the app, on 26 December 2026: quick mode at commit `2e404c2`, 35 questions, j
 Later changes are compared with this run. The labels come from one model and one run per question, and the
 judge is stricter than the reviews of earlier rounds ([ADR-0039](../adr/0039-answer-quality-gate.md)).
 
+## Writing models compared
+
+On 27 December 2026 five models wrote answers from the same saved evidence. Claude Sonnet 5.6 had 157 useful
+and 4 weak claims on 48 covered questions, against 107 and 41 for the app's 4B. Neither larger local model
+passed the rule. See [Which model should write the answers?](writer-model-comparison.md)
+
 ## Reproduce
 
 The repository documents these commands for inspecting stored evaluations and run
