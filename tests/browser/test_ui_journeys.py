@@ -10,7 +10,7 @@ import pytest
 from playwright.async_api import Page, Route, expect
 
 from research_platform.agents.answering import WEAK_EVIDENCE_NOTE
-from research_platform.runs.contracts import PaperSummary
+from research_platform.runs.contracts import PaperSummary, SupportLabel
 from research_platform.runs.repository import ToolCallRecord
 from tests.browser.conftest import UIServer
 from tests.browser.scripted_runs import seed_completed_run
@@ -159,6 +159,34 @@ async def test_a_weak_answer_shows_its_warning_before_the_claims(
         has=page.get_by_role("heading", name="Possibly related papers")
     )
     await expect(section.last).to_contain_text("Related 1")
+
+
+async def test_later_claims_start_folded_and_doubtful_ones_are_marked(
+    page: Page, ui_server: UIServer
+) -> None:
+    texts = tuple(f"zq7731 finding number {n}." for n in range(1, 6))
+    run_id = asyncio.run_coroutine_threadsafe(
+        seed_completed_run(
+            ui_server.store,
+            "alice",
+            note=WEAK_EVIDENCE_NOTE,
+            texts=texts,
+            support=SupportLabel.PARTIAL,
+        ),
+        ui_server.server_loop,
+    ).result(timeout=5)
+    await _connect(page, ui_server)
+    await page.goto(f"{ui_server.base_url}/#/runs/{run_id}")
+
+    first, later = page.locator("p.answer").first, page.locator(".more-points .answer")
+    await expect(first).to_contain_text(texts[2])
+    await expect(first).not_to_contain_text(texts[3])
+    await expect(later).not_to_be_visible()
+    await page.get_by_text("2 more points").click()
+    await expect(later).to_contain_text(texts[3])
+    await expect(later).to_contain_text(texts[4])
+    await expect(page.locator(".claim")).to_have_count(5)
+    await expect(page.get_by_text("Joins or rewords its lines.")).to_have_count(5)
 
 
 async def test_papers_found_online_show_what_became_of_them(

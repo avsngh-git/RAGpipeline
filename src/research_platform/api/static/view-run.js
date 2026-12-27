@@ -78,6 +78,18 @@ function claimForHandle(claims) {
 // The answer starts with this sentence when the evidence is weak (WEAK_EVIDENCE_NOTE).
 const WEAK_EVIDENCE_NOTE = "The best lines found match this question only weakly, so the papers searched may not cover it.";
 
+// The first claims hold most of the useful points, so later ones start folded (ADR-0041).
+const MAIN_CLAIMS = 3;
+
+function mainClaimsLength(answer, claims) {
+  if (!claims || claims.length <= MAIN_CLAIMS) return 0;
+  const main = claims.slice(0, MAIN_CLAIMS)
+    .map((claim) => `${claim.text} [${(claim.evidence || []).map((evidence) => evidence.handle).join(", ")}]`)
+    .join(" ");
+  // Older answers were not joined from their claims, so they stay whole.
+  return answer.startsWith(`${main} `) ? main.length : 0;
+}
+
 function renderAnswer(answer, claims, state) {
   if (answer?.startsWith(WEAK_EVIDENCE_NOTE)) {
     return h("div", { class: "stack" },
@@ -85,6 +97,17 @@ function renderAnswer(answer, claims, state) {
       renderAnswer(answer.slice(WEAK_EVIDENCE_NOTE.length).trim(), claims, state));
   }
   if (!answer) return h("p", { class: "muted", text: "The agent is still gathering evidence. The answer appears here when synthesis and verification finish." });
+  const cut = mainClaimsLength(answer, claims);
+  if (!cut) return renderAnswerText(answer, claims);
+  const more = claims.length - MAIN_CLAIMS;
+  return h("div", { class: "stack" },
+    renderAnswerText(answer.slice(0, cut), claims),
+    h("details", { class: "more-points" },
+      h("summary", { text: `${more} more ${more === 1 ? "point" : "points"}, often less relevant` }),
+      renderAnswerText(answer.slice(cut).trim(), claims)));
+}
+
+function renderAnswerText(answer, claims) {
   const sourceClaims = claimForHandle(claims);
   const output = h("p", { class: "answer" });
   let offset = 0;
@@ -130,7 +153,8 @@ function renderClaims(claims, papers) {
         h("a", { href: `#/papers/${encodeURIComponent(evidence.paper_id)}`, text: paperLabel(papers, evidence.paper_id) }),
         ` · ${evidence.handle}`),
     ]),
-    claim.support && claim.support !== "supported" ? pill(claim.support.replaceAll("_", " "), "warn") : null));
+    claim.support === "partial" ? pill("Joins or rewords its lines. Check them.", "warn")
+      : claim.support && claim.support !== "supported" ? pill(claim.support.replaceAll("_", " "), "warn") : null));
   const showsLines = claims.some((claim) => (claim.evidence || []).some((evidence) => evidence.quote));
   return h("section", null, h("h2", { text: "Claims and their sources" }),
     showsLines ? h("p", { class: "muted", text: "A small model wrote these claims. It can misread a source, and it can write claims beside the point when the library does not cover the question. Under each claim are the exact lines it cites, so you can check it." }) : null,

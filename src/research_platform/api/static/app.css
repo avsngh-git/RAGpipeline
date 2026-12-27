@@ -136,6 +136,8 @@ main.page section > h2 { font-family: var(--read); font-size: 1.25rem; font-weig
 .claim-text { font-weight: 550; }
 .claim.flash { animation: claim-flash 1.4s ease-out; }
 @keyframes claim-flash { 0%, 45% { background: var(--mark); } 100% { background: transparent; } }
+.more-points summary { cursor: pointer; color: var(--accent); }
+.more-points .answer { margin-top: var(--s2); }
 .citation-link { border: 0; border-radius: 999px; background: var(--accent-soft); color: var(--accent); font: inherit; font-size: .72em; font-weight: 700; min-width: 1.4em; padding: 0 .25em; cursor: pointer; }
 .dropped-list { display: flex; flex-direction: column; gap: var(--s3); list-style: none; padding-left: 0; }
 .dropped { padding: var(--s3); border: 1px solid var(--line); border-radius: var(--r); }

@@ -67,8 +67,9 @@ class FailureCategory(StrEnum):
 class SupportLabel(StrEnum):
     """Evidence support recorded for a claim.
 
-    Claims kept by quote verification are recorded as ``supported``; ``partial`` and
-    ``unsupported`` remain for runs judged by the earlier LLM support judge.
+    A kept claim is ``partial`` when no single cited line holds most of its words, and
+    ``supported`` otherwise (ADR-0041). ``unsupported`` remains for runs judged by the
+    earlier LLM support judge.
     """
 
     SUPPORTED = "supported"

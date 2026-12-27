@@ -22,7 +22,7 @@ from research_platform.agents.prompts import (
     select_messages,
     write_messages,
 )
-from research_platform.agents.verification import failed_checks
+from research_platform.agents.verification import content_overlap, failed_checks
 from research_platform.llm.contracts import LLMClient, StructuredCall, StructuredResult
 from research_platform.llm.types import CallKind
 from research_platform.observability.tracing import (
@@ -58,6 +58,9 @@ WEAK_EVIDENCE_NOTE = (
 # Measured with the Ettin reranker (ADR-0036); another reranker needs its own value.
 _WEAK_LINE_SCORE = 8.5
 _MAX_FACTS = 24
+# A claim is marked when none of its lines holds this share of its content words. About
+# half of the marked claims were weak, against 18% of all claims (ADR-0041).
+_MIN_LINE_OVERLAP = 0.545
 _MIN_SENTENCE_CHARS = 25
 _SELECT_OUTPUT_TOKENS = 200
 _WRITE_OUTPUT_TOKENS = 1500
@@ -314,7 +317,7 @@ def _verify(
                         text=text,
                         quote=None,
                         evidence=evidence,
-                        support=SupportLabel.SUPPORTED,
+                        support=_support(text, cited),
                     )
                 )
         verdicts = [outcome.verdict for outcome in outcomes]
@@ -344,6 +347,14 @@ def _verify(
         model_calls=model_calls,
         drafts=tuple(outcomes),
         synthesis=synthesis,
+    )
+
+
+def _support(text: str, cited: Sequence[Fact]) -> SupportLabel:
+    """``partial`` for a claim that no single cited line covers, so readers check it."""
+    overlap = max(content_overlap(text, fact.line) for fact in cited)
+    return (
+        SupportLabel.SUPPORTED if overlap >= _MIN_LINE_OVERLAP else SupportLabel.PARTIAL
     )
 
 
