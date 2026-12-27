@@ -172,6 +172,7 @@ async def test_later_claims_start_folded_and_doubtful_ones_are_marked(
             note=WEAK_EVIDENCE_NOTE,
             texts=texts,
             support=SupportLabel.PARTIAL,
+            cited=("E2", "E1"),
         ),
         ui_server.server_loop,
     ).result(timeout=5)

@@ -83,11 +83,16 @@ const MAIN_CLAIMS = 3;
 
 function mainClaimsLength(answer, claims) {
   if (!claims || claims.length <= MAIN_CLAIMS) return 0;
-  const main = claims.slice(0, MAIN_CLAIMS)
-    .map((claim) => `${claim.text} [${(claim.evidence || []).map((evidence) => evidence.handle).join(", ")}]`)
-    .join(" ");
-  // Older answers were not joined from their claims, so they stay whole.
-  return answer.startsWith(`${main} `) ? main.length : 0;
+  let end = 0;
+  for (const claim of claims.slice(0, MAIN_CLAIMS)) {
+    // Older answers were not joined from their claims, so they stay whole. The handles
+    // are not compared: the API lists them in another order than the answer.
+    const start = `${end ? " " : ""}${claim.text} [`;
+    if (!answer.startsWith(start, end)) return 0;
+    end = answer.indexOf("]", end + start.length) + 1;
+    if (!end) return 0;
+  }
+  return end;
 }
 
 function renderAnswer(answer, claims, state) {
