@@ -104,17 +104,30 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 
 ### Does a stronger model write better answers?
 
-Yes, but none of the larger local models tested did. Five models wrote answers from the same evidence for 48 questions that the library covers, and a blind AI judge labelled every claim:
+**Yes, but none of the larger local models tested did.** The app's answers contain too much filler, and changing the prompt did not fix it. So on 27 December 2026 five models wrote answers from exactly the same evidence, and only the writing model changed. A blind AI judge then labelled every claim:
 
-| Writing model | Useful claims | Filler | Weakly supported | Median time |
-| --- | ---: | ---: | ---: | ---: |
-| Qwen3.5 4B, local (used by the app) | 107 | 88 | 41 | 21 s |
-| Claude Haiku 5.5, hosted | 114 | 46 | 27 | 7.5 s |
-| Claude Sonnet 5.6, hosted | **157** | 35 | **4** | 4.4 s |
-| Gemma 4 E4B, local | 115 | 85 | 33 | 16 s |
-| Qwen3.5 9B, local | 103 | 96 | 75 | 46 s |
+- **Useful:** fully supported by its source lines, and adds a new point to the answer.
+- **Filler:** supported, but a repeat or no help with the question.
+- **Weakly supported:** its source lines state only a part of it, or none.
 
-Only the two hosted models passed the rule written before the test. The app keeps the 4B, so questions and passages stay on the machine. Sonnet was also the judge, so its lead needs confirming with another one. Method, intervals and limits: [Which model should write the answers?](docs/reference/writer-model-comparison.md)
+![Claims per writing model: useful, filler and weakly supported](docs/reference/images/writer-model-claims.svg)
+
+| | Qwen3.5 4B (used by the app) | Claude Haiku 5.5 | Claude Sonnet 5.6 | Gemma 4 E4B | Qwen3.5 9B |
+| --- | ---: | ---: | ---: | ---: | ---: |
+| Runs | locally | hosted | hosted | locally | locally |
+| Useful claims, 48 covered questions | 107 (45%) | 114 (61%) | **157 (80%)** | 115 (49%) | 103 (38%) |
+| Filler | 88 | 46 | 35 | 85 | 96 |
+| Weakly supported | 41 | 27 | **4** | 33 | 75 |
+| Declined, of 11 questions the library does not cover | 3 | 10 | 10 | 0 | 5 |
+| Median time per answer | 21 s | 7.5 s | 4.4 s | 16 s | 46 s |
+| Passes the rule written before the test | – | Yes | Yes | No | No |
+
+- **The writing model limits the answers here.** From the same source lines, Sonnet got more useful claims and almost no weak ones.
+- **Bigger is not automatically better.** The local 9B wrote more claims than the 4B, but the extra ones were mostly weak or filler.
+- **The app stays fully local.** A hosted writer would send every question and its passages to another company, so the 4B stays. The Claude models were used only in this test.
+- **Main caution:** Sonnet was also the judge. The judging was blind, but a different judge should confirm its lead.
+
+The full write-up explains the method, every result with its uncertainty, each model and the limits: **[Which model should write the answers?](docs/reference/writer-model-comparison.md)**
 
 Details, intervals and baselines (BM25-only, dense-only, hybrid without reranking, fixed-window chunking) are in [Benchmarks](docs/reference/benchmarks.md). Failed assessments and rejected experiments are in [Failure analysis](docs/reference/failure-analysis.md).
 
