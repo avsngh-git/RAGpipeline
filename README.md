@@ -1,10 +1,10 @@
 # Scientific Research Platform
 
-A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and can look up newer work on OpenAlex), gathers evidence passages and tables, and writes an answer in which **every claim shows the exact source lines it cites, so you can check it**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
+A self-hosted research assistant for scientific literature. You ask a research question; it searches its indexed collection of papers (and in deep research can find newer papers on OpenAlex and add them), gathers evidence passages and tables, and writes an answer in which **every claim shows the exact source lines it cites, so you can check it**. Each answer is stored with enough provenance (snapshot, index generation, models, prompts, configuration hash, trace) to explain how it was produced and to rebuild its configuration later.
 
 It runs entirely on local infrastructure: FastAPI, PostgreSQL, Qdrant, a LangGraph agent and two small local language models (Qwen3.5-2B and 4B on Ollama). It was developed on a laptop with a 4 GB RTX 3050. The app calls no hosted LLM API.
 
-> **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations).
+> **Status:** v1.0.0 is released and Phase 6 is complete: the CPU demo passes its smoke checks on a fresh GitHub runner ([Phase 6 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-6-gate-report.md)). Answer quality is the main open problem; see [Limitations](#limitations). This page describes the current `main` branch, which is ahead of that release; see [Since v1.0.0](#since-v100).
 
 ## Video
 
@@ -41,13 +41,27 @@ flowchart LR
 1. **Corpus.** Papers are discovered through OpenAlex and downloaded only when a license record permits it. Docling extracts their sections and tables, which are chunked by section into source-linked evidence units. The accepted corpus is 100 CC BY papers and 44,277 searchable chunks, frozen as a *finalized snapshot*.
 2. **Index.** Each finalized snapshot is published to Qdrant as a numbered *index generation*, which holds dense vectors, sparse lexical vectors and the evidence text. PostgreSQL stays authoritative, so the index can be verified against it and rebuilt from it.
 3. **Search.** A query runs lexical (BM25 over Qdrant sparse vectors) and dense (`gte-modernbert-base`) retrieval. Reciprocal Rank Fusion combines them, and the `Ettin-150M` cross-encoder reranks the top 50. Results keep every component rank and score.
-4. **Research run.** `POST /v1/research` queues a run. In `quick` mode the agent follows a fixed search → evidence → answer path. In `deep_research` mode the model plans batches of typed tool calls (search, citations, related papers, OpenAlex discovery, ingestion requests) and decides when evidence suffices. Code enforces budgets on rounds, tool calls, time and retries.
-5. **Answer.** The 2B model picks the lines of each passage that answer the question, the reranker orders them, and the 4B model writes claims that each name their lines. Code checks each claim, then assigns an outcome: `answered`, `partially_supported` or `insufficient_evidence`.
+4. **Research run.** `POST /v1/research` queues a run. `quick` mode uses only the library: a fixed search → evidence → answer path. `deep_research` starts with the same kind of searches, adds the 2B model's own (citations, related papers, more searches), and lets the 4B model judge whether the evidence suffices. If it does not, the run searches OpenAlex, the 4B chooses relevant papers, and at most three with a permitted copy are imported and searched before the answer. Code enforces budgets on rounds, tool calls, time and retries.
+5. **Answer.** The 2B model picks the lines of each passage that answer the question, the reranker orders them, and the 4B model writes claims that each name their lines. Code checks each claim, then assigns an outcome: `answered`, `partially_supported` or `insufficient_evidence`. The answer starts with a warning when the papers probably do not cover the question, claims that no single line mostly covers are marked for checking, and the page folds an answer after three claims.
 6. **Record.** PostgreSQL stores the effective configuration, every tool call, model call and drafted claim with its verdict. `research-runs explain` names the stage where a run lost its answer.
 
 The same capabilities serve HTTP routes, the agent's tools and an MCP server. CI checks that the three surfaces return the same results and that the MCP adapter cannot import storage or ranking code directly.
 
 The [documentation guide](docs/guide/README.md) explains each step in depth.
+
+### Since v1.0.0
+
+The demo below runs v1.0.0, from October 2026. The main changes on `main` since then, all from December 2026:
+
+| Change | Effect | ADR |
+| --- | --- | --- |
+| Answers from selected source lines, written by the 4B model | Every claim shows its exact lines | [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
+| Deep research finds, chooses and imports papers | It adds relevant papers from any subject when the library is not enough | [0035](docs/adr/0035-code-driven-paper-import.md) |
+| One search path, with wider limits | 50 candidates are reranked instead of 16, and a run reads 30 passages | [0037](docs/adr/0037-one-search-path.md), [0038](docs/adr/0038-wider-search.md) |
+| Faster and more complete imports | About 28 s per added paper in one test, against 52 to 62 s before; equations are kept | – |
+| A gate for answer quality | A change can be compared with the version before it | [0039](docs/adr/0039-answer-quality-gate.md) |
+| Folded and marked claims | Doubtful claims ask the reader to check them | [0041](docs/adr/0041-fold-and-mark-claims.md) |
+| Less code | Unused engines, Langfuse and the reproduce command are gone | [0037](docs/adr/0037-one-search-path.md), [0040](docs/adr/0040-remove-langfuse-and-reproduce.md) |
 
 ## Try it (about 10 minutes, CPU only)
 
@@ -96,11 +110,10 @@ All numbers come from one 100-paper corpus with assistant-reviewed relevance lab
 
 | What was measured | Result | Caveat |
 | --- | --- | --- |
-| Retrieval, one-time held-out assessment (30 question families) | 16 of 16 frozen gates passed; evidence nDCG@10 0.407, paper nDCG@10 0.652, warm p95 1.0 s on the RTX 3050 | Three quality gates passed by margins inside sampling noise, and their thresholds were lowered for that one fresh set after v13 failed ([ADR-0015](docs/adr/0015-phase2-acceptance-gate-revision.md)). Dense-only search ranked *papers* better (0.718). |
+| Answers now (26 December, quick mode, 35 questions, judged by an AI model) | 35 of 35 runs finished. 120 claims on the 24 covered questions: 57 useful, 42 filler, 21 not fully supported. 21 of 24 questions got a useful point; median 34 s | One run per question. On 11 questions the library does not cover, 4 were declined and 7 answered with a warning ([Benchmarks](docs/reference/benchmarks.md#answer-quality-baseline)). |
+| Retrieval, one-time held-out assessment (30 question families) | 16 of 16 frozen gates passed; evidence nDCG@10 0.407, paper nDCG@10 0.652, warm p95 1.0 s on the RTX 3050 | Measured with the earlier limits, before [ADR-0038](docs/adr/0038-wider-search.md). Three quality gates passed by margins inside sampling noise, and their thresholds were lowered for that one fresh set after v13 failed ([ADR-0015](docs/adr/0015-phase2-acceptance-gate-revision.md)). Dense-only search ranked *papers* better (0.718). |
 | Reranking, paired on the same set | Evidence nDCG@10 +0.043 (95% CI +0.010 to +0.075); direct-evidence MRR@10 +0.204 | No effect on paper ranking. |
-| Agent runs (21 development tasks × 2 modes) | 42 of 42 completed within budget, with no unknown evidence handles | Operational gate only. |
-| Answers on the same tasks | Latest 42-run sweep: 5 answered, 25 partially supported, 12 insufficient evidence | Answer quality was reported, not gated. A gate exists since 26 December ([ADR-0039](docs/adr/0039-answer-quality-gate.md)). |
-| Quote verification, reviewed sample | Rejected 7 of 15 partial or unsupported claims and 2 of 60 supported ones | It filters bad claims but also drops some good ones. |
+| Agent runs, October (21 development tasks × 2 modes) | 42 of 42 completed within budget, with no unknown evidence handles | Operational gate only. |
 
 ### Does a stronger model write better answers?
 
@@ -139,9 +152,10 @@ Each choice has an Architecture Decision Record (ADR) in [`docs/adr/`](docs/adr/
 | --- | --- | --- |
 | PostgreSQL is authoritative; Qdrant is a derived, rebuildable index | Provenance and permissions must survive an index loss or rebuild | [0022](docs/adr/0022-phase35-qdrant-search-and-content.md), [0023](docs/adr/0023-phase35-index-generations.md) |
 | Numbered index generations; each run pins one | Adding papers must not silently change a running or past run's corpus | [0023](docs/adr/0023-phase35-index-generations.md) |
-| Hybrid search with a reranker, chosen by held-out evaluation | Measured against lexical-only, dense-only and unreranked hybrid | [0017](docs/adr/0017-phase2-accepted-profile-v10.md) |
+| Hybrid search with a reranker, chosen by held-out evaluation and later widened | Measured against lexical-only, dense-only and unreranked hybrid | [0017](docs/adr/0017-phase2-accepted-profile-v10.md), [0038](docs/adr/0038-wider-search.md) |
 | One bounded LangGraph agent, not a multi-agent cast | Fewer moving parts; budgets and stop conditions enforced in code | [0019](docs/adr/0019-phase3-research-run-execution.md) |
 | A 2B local model plans and selects; a 4B model judges the evidence and writes | The 2B fits beside retrieval on a 4 GB GPU; the 4B writes better and borrows the GPU for each call | [0021](docs/adr/0021-phase3-qwen35-2b-gpu.md), [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
+| Code runs deep research's paper import; the model only judges and chooses | The small model never asked for an import on its own | [0035](docs/adr/0035-code-driven-paper-import.md) |
 | Claims checked in code and shown with their source lines, not graded by an LLM judge | Explainable and testable; no local judge separated wrong claims from good ones | [0036](docs/adr/0036-answers-from-selected-source-lines.md) |
 | Hashed API keys with scopes, per-key rate limits, run ownership | Enough security for a self-hosted service | [0027](docs/adr/0027-phase4-authentication-and-rate-limits.md) |
 | OpenTelemetry traces with content levels, plus PostgreSQL run records | Traces explain timing; run records decide what happened | [0026](docs/adr/0026-phase4-observability-and-run-records.md) |
@@ -153,8 +167,9 @@ The project deliberately leaves out generator fine-tuning, Kubernetes, a graph d
 ## Limitations
 
 - **Small corpus.** 100 papers on retrieval and RAG. Results do not generalize beyond it.
-- **Answer quality.** The 2B model often declares evidence insufficient when reviewed evidence partly answers the question (57 of 131 synthesis calls in one review). Two prompt trials did not fix this.
-- **Planner.** The 2B planner rarely proposes useful searches on its own. Code therefore starts every `deep_research` run with whole-question searches. When the model then finds the evidence insufficient, code makes sure that OpenAlex is searched ([ADR-0035](docs/adr/0035-code-driven-paper-import.md)). That verdict errs towards searching: in a test on 33 sets of evidence the 4B model caught 11 of 12 insufficient ones, but also flagged 7 of 12 sufficient ones.
+- **Answer quality.** In the December baseline 42 of 120 claims were filler and 21 were not fully supported by their lines. Stricter prompts and rules that drop claims lost too many useful points ([ADR-0041](docs/adr/0041-fold-and-mark-claims.md)), and no larger local model tested did clearly better.
+- **Uncovered questions.** The app warns when the library probably does not cover a question, but it usually still answers.
+- **Planner.** The 2B planner rarely proposes useful searches on its own. Code therefore starts every `deep_research` run with whole-question searches. When the 4B model then finds the evidence insufficient, code makes sure that OpenAlex is searched ([ADR-0035](docs/adr/0035-code-driven-paper-import.md)). That verdict errs towards searching: in a test on 33 sets of evidence the 4B model caught 11 of 12 insufficient ones, but also flagged 7 of 12 sufficient ones.
 - **Automatic ingestion.** About half of the useful papers in one test had no licence that allows import. Tables flagged for manual review are left out of imported papers.
 - **Labels.** Relevance labels and judgments are assistant-reviewed, not independently human-verified.
 - **CPU mode.** The demo runs retrieval on CPU. Its latency is not benchmarked, and new research runs need a GPU.

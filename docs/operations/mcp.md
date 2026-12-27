@@ -44,7 +44,7 @@ never put it in a URL.
 ## Passage text
 
 The default `RESEARCH_PLATFORM_MCP_TEXT_POLICY=public_display_only` withholds passage text and
-claim quotes. `trusted_private_client` returns them only when
+the source lines of claims. `trusted_private_client` returns them only when
 `RESEARCH_PLATFORM_EVIDENCE_ACCESS_PROFILE=trusted_private_local`; startup refuses this policy
 in production. This is the owner's private-use decision. A client such as Claude Code sends tool
 results to its model provider.

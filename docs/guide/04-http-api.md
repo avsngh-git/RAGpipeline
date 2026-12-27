@@ -189,13 +189,13 @@ A completed run view looks like this (abridged):
     "prompt_versions": {"...": "..."}, "budgets": {"max_tool_calls": 12, "...": "..."},
     "trace_id": "...", "provenance_version": 2
   },
-  "usage": {"plan_rounds": 0, "tool_calls": 2, "model_calls": 21, "active_seconds": 214.7,
+  "usage": {"plan_rounds": 0, "tool_calls": 2, "model_calls": 21, "active_seconds": 34.2,
             "resumes": 0, "rejected_claims": 1, "unsupported_claims": 0},
   "created_at": "...", "completed_at": "..."
 }
 ```
 
-A claim's own `quote` is set only on runs from before ADR-0036. A failed run has `status: "failed"`, a `failure_category` and no `answer_outcome`. [Research runs](10-research-runs.md) explains every field.
+`support` is `supported`, or `partial` when no single cited line holds most of the claim's words, so the claim deserves a check ([ADR-0041](../adr/0041-fold-and-mark-claims.md)). The view always holds every kept claim; only the web page folds the later ones. A claim's own `quote` is set only on runs from before ADR-0036. A failed run has `status: "failed"`, a `failure_category` and no `answer_outcome`. [Research runs](10-research-runs.md) explains every field.
 
 ## Ingestion
 

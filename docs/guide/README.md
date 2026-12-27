@@ -8,7 +8,7 @@ Read the chapters in order the first time; afterwards use them as reference.
 | --- | --- |
 | [1. Concepts](01-concepts.md) | What the platform does and the vocabulary used everywhere else |
 | [2. Getting started](02-getting-started.md) | The CPU demo, live research runs on a GPU, and a development environment |
-| [3. How it works](03-how-it-works.md) | The architecture and the path from PDF to verified answer |
+| [3. How it works](03-how-it-works.md) | The architecture and the path from PDF to checked answer |
 | [4. HTTP API](04-http-api.md) | Endpoints, authentication, request and response shapes, errors, limits |
 | [5. MCP server](05-mcp.md) | Tools and resources for external AI clients |
 | [6. Command-line tools](06-cli.md) | The eight `research-*` commands |
@@ -26,8 +26,8 @@ Read the chapters in order the first time; afterwards use them as reference.
 The guide summarizes and links to these; they hold the full detail.
 
 - [Architecture overview](../architecture/overview.md): component table and sequence diagrams.
-- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0038).
-- [Benchmarks](../reference/benchmarks.md) and [failure analysis](../reference/failure-analysis.md): measured results.
+- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0041).
+- [Benchmarks](../reference/benchmarks.md), the [writing-model comparison](../reference/writer-model-comparison.md) and [failure analysis](../reference/failure-analysis.md): measured results.
 - [Operations guides](../operations/): procedures for deployment, search, the generator, MCP, authentication, observability, evaluation and retention.
 - [Design](../design.md): purpose, how the parts fit together, rules and known limits. Where this guide and the design disagree, the design wins.
 - [Glossary](../../CONTEXT.md): the canonical domain vocabulary.

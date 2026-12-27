@@ -29,7 +29,7 @@ A `deep_research` run started without the `ingest` scope cannot add papers; the 
 
 ## Passage text
 
-What an external client receives may leave the machine, for example to the client's own model provider. Passage text and claim quotes are therefore controlled by a server-wide policy ([ADR-0031](../adr/0031-phase5-external-passage-exposure.md)):
+What an external client receives may leave the machine, for example to the client's own model provider. Passage text and the source lines of claims are therefore controlled by a server-wide policy ([ADR-0031](../adr/0031-phase5-external-passage-exposure.md)):
 
 | `RESEARCH_PLATFORM_MCP_TEXT_POLICY` | Behaviour |
 | --- | --- |

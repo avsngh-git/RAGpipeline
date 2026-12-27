@@ -17,7 +17,7 @@ It is a backend system first. It exposes a versioned HTTP API, an MCP server for
 These come from the [design](../design.md) and the decision records, and explain most of the structure:
 
 - **Evidence before prose.** The system gathers and validates evidence before it writes anything.
-- **The agent decides; tools act.** The model chooses the next action. Typed tools perform it, and code enforces budgets and permissions. Prompts alone are never trusted to do this.
+- **Code owns the order; models answer small questions.** A model proposes an action, picks lines or writes claims. Typed tools do the work, and code enforces the order, budgets and permissions. Prompts alone are never trusted to do this.
 - **Provenance is a product feature.** Every claim traces to an immutable chunk identifier, a document version and a paper.
 - **Measure components separately.** A bad answer must be diagnosable as a retrieval, evidence, generation or verification failure.
 - **Configuration is versioned.** Models, prompts, the retrieval profile, the chunker and the parser all form part of a run's recorded configuration.
@@ -56,12 +56,13 @@ The canonical definitions are in the [glossary](../../CONTEXT.md). These are the
 | Term | Meaning |
 | --- | --- |
 | **Research run** | One persisted execution of a question. It has a status (`queued`, `running`, `waiting_for_ingestion`, `completed`, `failed`), an answer, claims, tool calls, budgets and provenance. |
-| **Research mode** | `quick` follows a fixed search sequence; `deep_research` lets the model plan tool calls and decide when evidence is sufficient. |
-| **Evidence handle** | A short run-local label (`E1` to `E40`) for a passage, used in answers instead of a chunk ID. |
+| **Research mode** | `quick` follows a fixed search sequence; `deep_research` starts with the same searches, then lets the models plan more tool calls and judge whether the evidence is sufficient. If it is not, the run can find papers online and import them. |
+| **Evidence handle** | A short run-local label (`E1` to `E50`) for a passage, used in answers instead of a chunk ID. |
 | **Source lines** | The sentences or labelled table rows a claim cites, stored word for word with the claim. |
 | **Claim check** | The code check that a claim takes its words, numbers and names from its source lines. It cannot catch every misreading. |
+| **Support label** | `supported`, or `partial` when no single cited line holds most of the claim's words. A `partial` claim is worth checking. |
 | **Answer outcome** | `answered`, `partially_supported` or `insufficient_evidence`. |
-| **Failure category** | Why a run failed: `model_unavailable`, `invalid_model_output`, `budget_exhausted`, `timeout`, `retrieval_error`, `resume_exhausted`, `configuration_changed` or `internal`. |
+| **Failure category** | Why a run failed: `model_unavailable`, `invalid_model_output`, `budget_exhausted`, `timeout`, `retrieval_error`, `resume_exhausted`, `configuration_changed`, `cancelled_by_principal` or `internal`. |
 | **Run record** | The authoritative PostgreSQL record of what a run did. Traces add timing; run records decide. |
 | **Diagnosis stage** | The single stage a failed or partial run is attributed to, such as `retrieval`, `evidence`, `generation` or `verification`. |
 

@@ -8,8 +8,8 @@ literature in general.
 ## How to read these numbers
 
 The Phase 2 and Phase 3 measurements use the accepted 100-paper snapshot with 44,277
-selected chunks. Phase 6 plans to package the 100 CC BY papers for the public demo;
-the bundle's per-document display review is a separate release check. See the
+selected chunks. The same 100 CC BY papers are in the public demo
+bundle, after a display review of each document. See the
 [Phase 2 acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md) and the
 [Phase 6 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-6-portfolio.md).
 
@@ -29,6 +29,10 @@ support directional conclusions, not precise estimates for the wider literature.
 See the [v14 method and caveats](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md).
 
 ## Retrieval
+
+These measurements are for the profile `v10`. The served profile, `v11-wide`, keeps its models
+and indexes but reranks 50 candidates instead of 16 and returns more text. It was compared with
+`v10` on development questions, not on a held-out set ([ADR-0038](../adr/0038-wider-search.md)).
 
 ### Held-out profile comparison
 
@@ -136,6 +140,10 @@ peak was 3,912 MiB. It does not measure CPU small-mode latency. See the
 [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md) and [Phase 6 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-6-portfolio.md).
 
 ## Agent and answer measurements
+
+The measurements in this section are from October 2026, before the answer step of
+[ADR-0036](../adr/0036-answers-from-selected-source-lines.md). The current state is in the
+[answer quality baseline](#answer-quality-baseline).
 
 The Phase 3 operational sweeps used 21 development families in both modes. In the
 recovered sweep, 41 of 42 runs completed within budget, including one categorized

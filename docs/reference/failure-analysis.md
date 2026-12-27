@@ -9,9 +9,12 @@ them as if they came from one comparable test.
 
 | Failure class | How often | Stage | Evidence | Status |
 | --- | --- | --- | --- | --- |
+| Answers are padded with filler | 42 of 120 claims on covered questions repeated a point or did not help (26 December 2026). | Generation | [Baseline](benchmarks.md#answer-quality-baseline), [ADR-0041](../adr/0041-fold-and-mark-claims.md) | Open. The page folds later claims; nothing tested reduced filler without losing useful points. |
+| Claims go beyond their source lines | 21 of the same 120 claims were only partly supported or unsupported. | Generation | [Baseline](benchmarks.md#answer-quality-baseline), [ADR-0041](../adr/0041-fold-and-mark-claims.md) | Open. Claims at risk are marked; the mark found 31 of 86 weak claims. |
+| Uncovered questions still get an answer | 7 of 11 questions outside the library got claims, all with a warning. | Evidence | [Baseline](benchmarks.md#answer-quality-baseline) | Open. The warning exists since December 2026. |
 | Direct evidence is missed at shallow ranks | The selected v14 profile found 72 of 126 direct source anchors at rank 10 and 82 of 126 at rank 50. | Retrieval | [Phase 2 acceptance report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md) | Retrieval gates passed, but the report calls the result directional; dense gte ranked papers better than the selected profile. |
-| Planner stays on local paper search | In the natural Phase 3.5 pass, 10 runs made 19 `search_papers` and 5 `search_evidence` calls, with no discovery or ingestion requests. | Planning | [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md); [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md) | Open in [backlog #115](https://github.com/avsngh-git/RAGpipeline/issues/115). |
-| Synthesis abstains on partly answerable evidence | 57 of 131 synthesis calls set `insufficient_evidence`; a source review marked 0 of 69 reviewed contexts insufficient. | Generation | [ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md) | Two prompt trials did not reduce abstention and were not adopted. |
+| Planner stays on local paper search | In the natural Phase 3.5 pass, 10 runs made 19 `search_papers` and 5 `search_evidence` calls, with no discovery or ingestion requests. | Planning | [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md); [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md) | Worked around in December 2026: code adds the searches and the online search, and the 4B judges and chooses ([ADR-0035](../adr/0035-code-driven-paper-import.md)). |
+| Synthesis abstains on partly answerable evidence | 57 of 131 synthesis calls set `insufficient_evidence`; a source review marked 0 of 69 reviewed contexts insufficient. | Generation | [ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md) | Belongs to the answer step that [ADR-0036](../adr/0036-answers-from-selected-source-lines.md) replaced. Two prompt trials did not reduce it. |
 
 The source-anchor counts are retrieval measurements on the v14 reviewed pool. The
 planner counts come from a separate development pass. The abstention counts use stored
@@ -43,7 +46,13 @@ any of its 10 runs. The report records 19 `search_papers` calls and 5
 `search_evidence` calls. A separate forced-trigger pass tested ingestion behavior, so
 its success does not show that the live planner would select those tools. The planner
 diagnosis found the prompt frames discovery as conditional on local evidence being
-insufficient. This remains backlog [#115](https://github.com/avsngh-git/RAGpipeline/issues/115).
+insufficient.
+
+Since December 2026 the model no longer has to choose. Code starts every deep research run
+with whole-question searches and adds an OpenAlex search when the 4B model finds the evidence
+insufficient ([ADR-0035](../adr/0035-code-driven-paper-import.md)). That verdict errs towards
+searching: on 33 sets of evidence it caught 11 of 12 insufficient ones, but also flagged 7 of
+12 sufficient ones.
 See the [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md) and
 [Phase 4 gate report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-4-gate-report.md).
 
@@ -70,6 +79,27 @@ generation, verification, model, budget, ingestion, and infrastructure. See the
 [evaluation operations guide](../operations/evaluation.md).
 
 ## Answer failures
+
+### Filler and weak claims
+
+These are the main open failures of the current answer step. In the first
+[baseline](benchmarks.md#answer-quality-baseline) 57 of 120 claims were useful, 42 were filler
+and 21 went beyond their lines. Two causes were found
+([ADR-0041](../adr/0041-fold-and-mark-claims.md)):
+
+- **Padding.** 16 of 24 answers had exactly six claims, the maximum. Claims 4 to 6 held 31 of
+  the 42 filler claims.
+- **Joining lines.** Claims that cite one line were weak in 5 of 66 cases, claims that cite
+  more in 16 of 54.
+
+A rule that drops risky claims and a stricter prompt were both tested against limits written
+down first, and both failed. So the page folds later claims and marks doubtful ones instead.
+The writing model itself matters most: with the same lines, a stronger hosted model had 4 weak
+claims where the 4B had 41, while two other local models did not pass the test's rule. See
+[Which model should write the answers?](writer-model-comparison.md).
+
+The next two sections describe the answer step before
+[ADR-0036](../adr/0036-answers-from-selected-source-lines.md), which used one quote per claim.
 
 ### Abstention and partial support
 
@@ -101,8 +131,9 @@ and [ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md).
 In the Phase 3.5 forced-trigger pass, 11 ingestion requests were refused with
 `flagged_table_review_pending`. Extraction had flagged results tables for manual
 review, and the existing finalization rule blocks publication until those tables are
-reviewed. No child generation was published by that pass. This is a deliberate
-quality safeguard that limits automatic ingestion of table-heavy papers. See the
+reviewed. No child generation was published by that pass. Since December 2026 an import
+leaves out a flagged table and adds the rest of the paper
+([ADR-0035](../adr/0035-code-driven-paper-import.md)). See the
 [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-evaluation-report.md).
 
 The same phase reports that a generation can signal configuration drift when evidence
@@ -119,6 +150,9 @@ See the [Phase 3.5 evaluation](https://github.com/avsngh-git/RAGpipeline/blob/v1
 | Phase 2 v12 | 8 of 14 gates passed; six quality and source-recall gates failed. | The set was sealed. Work returned to development data; v13 was a separately frozen assessment. | [Acceptance report, v12](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md) |
 | Phase 2 v13 | 10 of 14 gates passed; paper nDCG@10 and three evidence ranking gates failed. | After the failure, ADR-0015 lowered three thresholds using development data only, and ADR-0016 raised the warm p95 limit for the fresh assessment. A new v14 set was then used once. | [Acceptance report, v13](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-2-acceptance-report.md), [ADR-0015](../adr/0015-phase2-acceptance-gate-revision.md), [ADR-0016](../adr/0016-phase2-warm-latency-5000ms.md) |
 | Two Phase 4 prompt trials | Neither trial reduced abstention; the broad prompt had lower reviewed supported-and-relevant precision than the current prompt. | Neither trial was adopted. | [ADR-0029](../adr/0029-claim-scope-words-and-prompt-trials.md) |
+| Dropping claims by rule (December 2026) | On 24 new questions useful claims fell from 57 to 46, below the limit. | Not adopted; doubtful claims are marked instead. | [ADR-0041](../adr/0041-fold-and-mark-claims.md) |
+| Stricter writing prompt (December 2026) | Filler fell from 91 to 46, but useful claims from 107 to 83, and weak ones rose from 38 to 48. | Not adopted. | [ADR-0041](../adr/0041-fold-and-mark-claims.md) |
+| Gemma 4 E4B and Qwen3.5 9B as writers (December 2026) | Neither passed the rule written before the test. | The 4B stays. | [Comparison](writer-model-comparison.md) |
 | Built-in Qdrant BM25 candidate | In a small 12-family comparison, metrics disagreed by task and had low evidence judgment coverage. | The comparison did not change the selected lexical approach. | [Lexical parity report](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/reference/phase-3.5-lexical-parity-report.md) |
 | Local follow-up candidates | Evidence-packing, displayed-evidence, and context-budget patches remained unmerged in the Phase 4 closeout. | They are candidates for owner review, not accepted product behavior. | [Source of truth, Phase 4 inputs](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md) |
 
@@ -144,9 +178,9 @@ validation, public text policy, and cursor tampering. See the
 
 ## Open work
 
-The Phase 4 handoff keeps answer quality, the `answered` definition, the planner,
-flagged-table review policy, configuration-drift migration, the worker image, and a
+The Phase 4 handoff keeps answer quality, the `answered` definition, configuration-drift migration, the worker image, and a
 dense-search tie-breaker in backlog [#115](https://github.com/avsngh-git/RAGpipeline/issues/115).
-Phase 6 does not resolve that backlog. See the
+Its items on the planner and on flagged tables were settled by
+[ADR-0035](../adr/0035-code-driven-paper-import.md) for imports during a run. See the
 [source of truth, Phase 4 inputs](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/agents/scientific-research-platform-source-of-truth.md)
 and [Phase 6 plan](https://github.com/avsngh-git/RAGpipeline/blob/v1.0.0/docs/plans/phase-6-portfolio.md).

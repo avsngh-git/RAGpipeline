@@ -54,7 +54,11 @@ then they come back.
 
 ## Known limits
 
-- About 1 claim in 10 is wrong. That is why the source lines are shown.
+- About 1 claim in 10 is wrong, and a stricter judge found 21 of 120 not fully supported. That is why the
+  source lines are shown.
+- Answers contain filler: 42 of those 120 claims repeated a point or did not help. Among the models tested,
+  only hosted ones wrote clearly better, and the app stays local
+  ([comparison](reference/writer-model-comparison.md)).
 - The app warns when the library probably does not cover a question, but it still answers.
 - About half of the useful papers found online have no licence that allows import.
 - Labels in the tests were made by an AI reviewer, on small sets.

@@ -52,7 +52,7 @@ raises a 413 `HTTPException`; until 2026-10-08 such bodies got that 400.
 ## Small checks
 
 Create the regular project environment and install the package using the steps in the
-[README](../../README.md#development-environment). The small profile does not download
+[README](../../README.md#development). The small profile does not download
 model weights or require a GPU:
 
 ```bash
@@ -171,7 +171,7 @@ Code decides every proposed paper (`online-membership-v1`) and records it in
 `ingestion_decisions`; accepted papers become one `ingestion_requests` row.
 
 - **Budgets** (`DiscoverySettings`): 10 OpenAlex searches and 5 downloads per run, 5 papers
-  per wait, a daily spend cap of $0.50 shared by all runs, English and 2020 onward. A
+  per ingestion request (a run's own choice imports at most three), a daily spend cap of $0.50 shared by all runs, English and 2020 onward. A
   `deep_research` run waits at most `max_ingestion_wait_seconds` (900) for its request,
   outside its active-time budget, then switches once to the newly published generation.
 - **OpenAlex key:** discovery and OpenAlex content downloads need `OPENALEX_API_KEY`.

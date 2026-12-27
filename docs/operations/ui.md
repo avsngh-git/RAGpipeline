@@ -17,7 +17,9 @@ The UI has these pages:
 - **Runs:** browse the current key's runs, newest first, and open a run page.
 - **Run page:** in order, see the run header and status, ingestion state, answer,
   claims and their sources, **How this answer was made**, **What verification
-  removed**, **Diagnosis**, and **Budgets and provenance**. While a run is active,
+  removed**, **Diagnosis**, and **Budgets and provenance**. An answer with more than three claims
+  is folded after the third, and a claim marked `partial` asks you to check its lines
+  ([ADR-0041](../adr/0041-fold-and-mark-claims.md)). While a run is active,
   its status and timeline refresh automatically. The page also offers cancellation.
 
 Search and reading papers or runs require the `read` scope. Starting and cancelling

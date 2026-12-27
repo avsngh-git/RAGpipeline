@@ -6,21 +6,21 @@ A research run is one persisted execution of a question. This chapter explains w
 
 | | `quick` | `deep_research` |
 | --- | --- | --- |
-| Who decides the steps | Fixed code path | The model plans, code executes |
-| Steps | `search_papers` (10 hits) → `search_evidence` within up to 5 candidates (20 results) → record relevant un-ingested papers → answer | `plan` → `execute` (search, find papers online, choose some, request the import) → (`wait_ingestion`, search the imported papers) → `evaluate` → repeat or answer |
+| Who decides the steps | Fixed code path | Code sets the order and the first searches; the models plan more and judge the evidence |
+| Steps | `search_papers` (10 hits) → `search_evidence` within up to 5 candidates (30 results) → record relevant un-ingested papers → answer | `plan` → `execute` (search, find papers online, choose some, request the import) → (`wait_ingestion`, search the imported papers) → `evaluate` → repeat or answer |
 | Tools available | Search only | `search_papers`, `search_evidence`, `get_paper`, `get_citations`, `get_references`, `find_related_papers`, `discover_papers`, `request_ingestion` |
-| Model calls | One synthesis (plus retries) | Plan and evaluate calls each round, one call to choose papers, then the answer calls |
+| Model calls | One short call per passage to select lines, then one call to write (plus retries) | Plan and evaluate calls each round, one call to choose papers, then the answer calls |
 | Can add papers | No | Yes, if the caller's key has `ingest` |
 
 Both graphs are LangGraph state machines ([`graph_quick.py`](../../src/research_platform/agents/graph_quick.py), [`graph_deep.py`](../../src/research_platform/agents/graph_deep.py)) with a PostgreSQL checkpointer, so a run survives a process restart.
 
 ### The deep-research loop
 
-1. **Plan.** The model receives the question, filters, the tool definitions and observations so far, and proposes an *action batch*: a list of native tool calls. The first plan always includes searches.
+1. **Plan.** The model receives the question, filters, the tool definitions and observations so far, and proposes an *action batch*: a list of native tool calls. The first plan always starts with two searches for the whole question, for papers and for passages, which code adds.
 2. **Execute.** Code validates every action against its typed schema and budget, then runs it. Identical repeated actions are served from a ledger rather than re-executed. Observations are compact and structured; large results are stored by reference.
    OpenAlex is searched only when the model finds the library's evidence insufficient (step 4), or asks for it in its plan. After `discover_papers`, the 4B writer model sees the 10 closest papers that are not in the library and can be imported, and code requests the import of the first three it chooses ([ADR-0035](../adr/0035-code-driven-paper-import.md)).
 3. **Wait for ingestion** (only if `request_ingestion` was accepted). The run enters `waiting_for_ingestion` and polls its request for up to 900 s, outside its active-time budget. When the worker publishes the next generation, the run switches to it once, searches the imported papers with the question, and puts their passages before the earlier evidence.
-4. **Evaluate.** The 4B writer model, without thinking, decides whether the evidence is sufficient and, if not, proposes the next actions.
+4. **Evaluate.** The 4B writer model, without thinking, decides whether the evidence is sufficient and, if not, proposes the next actions. When it finds the evidence insufficient for the first time and does not ask for an online search, code adds one.
 5. Repeat until the evidence is sufficient, no actions remain, or a budget is exhausted; then **answer**.
 
 Retrieved text is always treated as evidence, never as instructions. The model cannot raise budgets, choose arbitrary URLs, run SQL or touch files: tools expose only typed research operations.
@@ -40,7 +40,7 @@ Budgets are enforced in code, recorded in the run's provenance, and part of its 
 | `max_model_retries` | 2 | 0–5 | Retries after invalid model output |
 | `max_active_seconds` | 1,800 | up to 3,600 | Wall-clock time spent running |
 | `max_resumes` | 2 | 0–5 | Restarts survived |
-| `max_papers_per_wait` | 5 | 1–20 | Papers in one ingestion request |
+| `max_papers_per_wait` | 5 | 1–20 | Papers in one ingestion request. A run's own paper choice imports at most three |
 | `max_ingestion_wait_seconds` | 900 | up to 3,600 | Time waiting for the worker |
 
 ## Synthesis
@@ -73,7 +73,7 @@ The checks are:
 - **`scope_words_from_source`**: words such as "significantly", "always", "only", "both", "all", "best" and "highest" are used only if the lines use them.
 - **`names_from_source`**: every method or dataset name occurs there.
 
-All drafted claims, with their verdicts and failed checks, are stored. The checks do not catch a claim that misreads its lines. In the development tests about 1 kept claim in 10 was wrong, so the run page shows the exact lines under each claim.
+All drafted claims, with their verdicts and failed checks, are stored. The checks do not catch a claim that misreads its lines. In the development tests about 1 kept claim in 10 was wrong. A stricter judge later found 21 of 120 claims (18%) not fully supported ([benchmarks](../reference/benchmarks.md#answer-quality-baseline)). So the run page shows the exact lines under each claim.
 
 A kept claim gets the support label `partial` when no single cited line holds about 55% of its content words. Such a claim often joins lines that belong apart, so the run page asks the reader to check it. The page also folds the answer after its first three claims, because later ones are more often beside the point. Nothing is removed ([ADR-0041](../adr/0041-fold-and-mark-claims.md)).
 
@@ -104,6 +104,7 @@ A run that cannot finish fails with one category:
 | `retrieval_error` | Search failed |
 | `resume_exhausted` | The process restarted more than `max_resumes` times during the run |
 | `configuration_changed` | The effective configuration differs from the one the run started with |
+| `cancelled_by_principal` | The caller cancelled the run |
 | `internal` | Anything else |
 
 ## Provenance and run records

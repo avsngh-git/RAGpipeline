@@ -17,7 +17,7 @@ you intend to release. The
 promotes the same digest to the version tag and `latest`, and creates a GitHub Release
 whose notes include the digest. It does not rebuild the image.
 
-Phase 6 release tags use the `v0.6.x` series. For example, after confirming the main CI
+The current release is `v1.0.0`; earlier ones used the `v0.6.x` series. After confirming the main CI
 run for the chosen commit is green, set `MAIN_COMMIT` to that commit SHA, then create and
 push its version tag (`vX.Y.Z` is the release tag you deploy):
 
@@ -77,8 +77,8 @@ The repository ignores `.env`; keep real credentials there and out of commits. S
 | `HF_HUB_OFFLINE` | `1` ([Compose](../../docker-compose.yml)) | Uses cached Hugging Face files after the setup script fetches models ([demo setup](../../scripts/demo_load.sh)). |
 | `TRANSFORMERS_OFFLINE` | Same value as `HF_HUB_OFFLINE` ([Compose](../../docker-compose.yml)) | Keeps Transformers in offline mode after setup ([Compose](../../docker-compose.yml)). |
 | `RESEARCH_PLATFORM_LLM_BASE_URL` | `http://ollama:11434` ([Compose](../../docker-compose.yml)) | Sets the optional Ollama endpoint ([Compose](../../docker-compose.yml)). |
-| `RESEARCH_PLATFORM_LLM_MODEL` | `qwen3.5-2b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the optional Ollama model ([Compose](../../docker-compose.yml)). |
-| `RESEARCH_PLATFORM_LLM_WRITER_MODEL` | `qwen3.5-4b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the Ollama model that writes answers ([Compose](../../docker-compose.yml)). |
+| `RESEARCH_PLATFORM_LLM_MODEL` | `qwen3.5-2b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the Ollama model that plans and selects source lines ([Compose](../../docker-compose.yml)). |
+| `RESEARCH_PLATFORM_LLM_WRITER_MODEL` | `qwen3.5-4b-text:q4_k_m` ([Compose](../../docker-compose.yml)) | Selects the Ollama model that judges evidence, chooses papers and writes answers ([Compose](../../docker-compose.yml)). |
 | `OPENALEX_API_KEY` | Empty ([Compose](../../docker-compose.yml)) | Optional OpenAlex credential for online discovery ([settings](../../src/research_platform/config.py)). |
 | `RESEARCH_PLATFORM_DEPENDENCY_TIMEOUT_SECONDS` | `2` ([Compose](../../docker-compose.yml)) | Bounds PostgreSQL and Qdrant readiness checks ([readiness](../../src/research_platform/services/readiness.py)). |
 

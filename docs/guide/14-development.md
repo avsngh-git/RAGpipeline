@@ -31,7 +31,7 @@ Other top-level directories:
 
 | Path | Contents |
 | --- | --- |
-| `migrations/` | Forward-only SQL migrations 001–028 |
+| `migrations/` | Forward-only SQL migrations 001–030 |
 | `tests/` | Unit and API tests at the top level; `integration/` for live services; `security/` for attack suites |
 | `benchmarks/` | Frozen retrieval profiles, acceptance configurations, scripted regression cases |
 | `configs/` | Versioned JSON configurations and Ollama model files |
