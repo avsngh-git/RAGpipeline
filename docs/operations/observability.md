@@ -3,9 +3,26 @@
 Related guides: [retention](retention.md), [authentication](authentication.md) and
 [evaluation and run diagnosis](evaluation.md).
 
-The observability profile is optional. It adds Prometheus.
+## Start here: the Activity page
 
-## Start and stop
+Open **Activity** in the web UI. It needs no setup and no extra container
+([ADR-0042](../adr/0042-activity-page.md)). It answers:
+
+- **Is everything working?** The database, search index, search models and language models, memory and GPU
+  memory in use, the models Ollama holds, and papers waiting for import. It refreshes every 10 seconds.
+- **How did my runs go?** Runs, failures with their reason, and typical times for the last 24 hours, 7 days
+  or 30 days.
+- **What is slow?** The time each kind of step took in total, typically and at most, and the slowest runs.
+
+Open a run to see **Where the time went** in that run, and under **How this answer was made** each step
+with its prompt and output.
+
+Under WSL, memory means WSL's own limit. GPU memory counts every program, and is only shown once the app
+uses the GPU. It is often almost full during a run.
+
+The rest of this page is for closer study: an optional Prometheus, and the trace files.
+
+## Start and stop Prometheus
 
 Start the profile from the repository root:
 

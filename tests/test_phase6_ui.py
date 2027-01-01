@@ -130,6 +130,7 @@ def test_scripts_call_only_known_routes() -> None:
         "/v1/research",
         "/v1/research/",
         "/v1/me",
+        "/v1/status",
     }
 
 

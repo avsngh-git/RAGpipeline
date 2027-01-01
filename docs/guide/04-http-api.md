@@ -30,6 +30,8 @@ AUTH="Authorization: Bearer $KEY"
 | `GET` | `/v1/research/{run_id}/record` | `read` | run read | The run record: tool calls, model calls, drafted claims and their verdicts, diagnosis |
 | `GET` | `/v1/research/{run_id}/model-calls/{ordinal}` | `read` | run read | One model call's prompt, thinking and output, when recorded at trace content `full` under `trusted_private_local` |
 | `POST` | `/v1/research/{run_id}/cancel` | `research` | run read | Cancel an active run (category `cancelled_by_principal`); a finished run returns `409 run_not_active` |
+| `GET` | `/v1/activity` | `read` | run read | Your runs of the last `days` (1 to 90, default 7) added up: counts, times, failures and time per step |
+| `GET` | `/v1/status` | `read` | run read | What works on this machine now, memory in use, loaded models and waiting imports |
 | `GET` | `/v1/me` | `read` | run read | The calling key's principal, scopes and whether it can start runs |
 | `POST` | `/v1/collections/{collection_id}/ingest` | `ingest` | ingestion | Request ingestion of papers |
 | `GET` | `/v1/collections/{collection_id}/ingest/{request_id}` | `ingest` | run read | Read an ingestion request |

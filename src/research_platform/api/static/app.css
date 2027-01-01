@@ -90,6 +90,21 @@ table.data td.num, table.data th.num { text-align: right; font-variant-numeric: 
 .meter .fill.hot { background: var(--warn); }
 .meter meter { width: 100%; height: .65rem; accent-color: var(--accent); }
 .meter meter.hot { accent-color: var(--warn); }
+.meter.wide { grid-template-columns: 7.5rem 1fr 8rem; }
+.tiles { display: grid; grid-template-columns: repeat(auto-fit, minmax(9.5rem, 1fr)); gap: var(--s3); }
+.tile { display: flex; flex-direction: column; font-size: .82rem; }
+.tile-value { font-size: 1.5rem; font-weight: 600; }
+.period { gap: var(--s5); }
+.seg { align-self: flex-start; }
+table.data.bars { min-width: 34rem; }
+table.data.bars tbody th { color: var(--fg); font-weight: 400; font-size: .85rem; }
+table.data.bars td:nth-child(2) { width: 42%; vertical-align: middle; }
+table.data.bars.totals td:nth-child(2) { width: 24%; }
+table.data.bars td.num { white-space: nowrap; }
+.bar-track { position: relative; }
+.bar { height: .7rem; min-width: 2px; background: var(--accent); border-radius: 0 4px 4px 0; }
+.bar.bad { background: var(--bad); }
+.fail-note { color: var(--bad); font-weight: 600; }
 .textblock { display: block; font-family: var(--mono); font-size: .78rem; white-space: pre-wrap; overflow-wrap: anywhere; background: var(--sunk); border-radius: var(--r); padding: var(--s3); max-height: 18rem; overflow: auto; margin: 0; }
 .role { font-size: .7rem; letter-spacing: .06em; text-transform: uppercase; font-weight: 700; color: var(--muted); }
 .notice { border: 1px solid var(--warn); background: var(--warn-soft); color: var(--fg); border-radius: var(--r); padding: var(--s3); font-size: .88rem; }

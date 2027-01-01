@@ -2,6 +2,8 @@
 
 ## Observability
 
+Start with the **Activity** page of the web UI: what works now, how recent runs went and where their time goes. It needs no setup ([ADR-0042](../adr/0042-activity-page.md)).
+
 The platform produces four kinds of signal, and none of them is the only source of truth ([ADR-0026](../adr/0026-phase4-observability-and-run-records.md)).
 
 | Signal | What it holds | Where |

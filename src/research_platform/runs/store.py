@@ -7,6 +7,7 @@ from datetime import datetime, timedelta
 from typing import Protocol
 from uuid import UUID
 
+from research_platform.runs.activity import StepTotals
 from research_platform.runs.contracts import (
     AnswerOutcome,
     ClaimResult,
@@ -52,6 +53,14 @@ class RunStore(Protocol):
         limit: int,
         before: tuple[datetime, UUID] | None = None,
     ) -> tuple[RunSummary, ...]: ...
+
+    async def list_runs_since(
+        self, principal: str, since: datetime
+    ) -> tuple[RunSummary, ...]: ...
+
+    async def step_totals(
+        self, principal: str, since: datetime
+    ) -> tuple[StepTotals, ...]: ...
 
     async def count_active_runs(self, principal: str) -> int: ...
 
