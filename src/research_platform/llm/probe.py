@@ -1,4 +1,4 @@
-"""Cached health probe for the configured Ollama models."""
+"""Health and loaded models of the local Ollama server."""
 
 from __future__ import annotations
 
@@ -7,6 +7,27 @@ from collections.abc import Callable
 from typing import Any
 
 import httpx
+
+from research_platform.observability.machine import LoadedModel
+
+
+async def loaded_ollama_models(
+    http: httpx.AsyncClient, *, timeout_seconds: float = 2.0
+) -> tuple[LoadedModel, ...] | None:
+    """The models in memory, or None when Ollama does not say. It loads nothing."""
+    try:
+        response = await http.get("/api/ps", timeout=timeout_seconds)
+        response.raise_for_status()
+        return tuple(
+            LoadedModel(
+                name=item["name"],
+                total_bytes=item["size"],
+                gpu_bytes=item.get("size_vram", 0),
+            )
+            for item in response.json()["models"]
+        )
+    except (httpx.HTTPError, ValueError, TypeError, KeyError, AttributeError):
+        return None
 
 
 class OllamaProbe:

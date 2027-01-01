@@ -346,3 +346,40 @@ async def test_no_console_errors(
         page.get_by_role("heading", name="Claims and their sources")
     ).to_be_visible()
     assert console_errors == []
+
+
+async def test_activity_page_shows_the_machine_and_recent_runs(
+    page: Page, ui_server: UIServer, console_errors: list[str]
+) -> None:
+    _seed_completed(ui_server)
+    await _connect(page, ui_server)
+    await page.get_by_role("link", name="Activity", exact=True).click()
+
+    await expect(page.get_by_text("Database: working")).to_be_visible()
+    await expect(page.get_by_text("Quick, typical time")).to_be_visible()
+    row = page.get_by_role("row", name="Read one passage")
+    await expect(row).to_be_visible()
+    await expect(
+        page.get_by_role("heading", name="Slowest finished runs")
+    ).to_be_visible()
+
+    await page.get_by_role("button", name="24 hours").click()
+    await expect(page.get_by_role("button", name="24 hours")).to_have_attribute(
+        "aria-pressed", "true"
+    )
+    await expect(row).to_be_visible()
+    assert console_errors == []
+
+
+async def test_run_page_shows_where_the_time_went(
+    page: Page, ui_server: UIServer
+) -> None:
+    run_id = _seed_completed(ui_server)
+    await _connect(page, ui_server)
+    await page.goto(f"{ui_server.base_url}/#/runs/{run_id}")
+
+    await expect(
+        page.get_by_role("heading", name="Where the time went")
+    ).to_be_visible()
+    # The two passages read in a row share one line.
+    await expect(page.get_by_role("row", name="Read one passage × 2")).to_be_visible()

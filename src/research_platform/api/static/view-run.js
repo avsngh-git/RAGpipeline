@@ -2,6 +2,7 @@ import { ApiError, api } from "./api.js";
 import { h, pill } from "./dom.js";
 import { onLeave } from "./router.js";
 import { failureLine, fetchModelText, renderStory, statusPill } from "./run-record.js";
+import { renderTimeline } from "./run-timeline.js";
 
 const ACTIVE = ["queued", "running", "waiting_for_ingestion"];
 const viewState = new Map();
@@ -404,6 +405,7 @@ export function renderRun(match, main) {
       renderClaims(run.claims, run.papers),
       renderOnlinePapers(record),
       renderRelatedPapers(run),
+      renderTimeline(run, record),
       h("section", null, h("h2", { text: "How this answer was made" }), renderStory(run, record, state.textCache, state.openSet, (ordinal) => fetchModelText(runId, ordinal))),
       renderDrafts(record.drafted_claims),
       h("section", null, h("h2", { text: "Diagnosis" }),

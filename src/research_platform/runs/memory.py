@@ -7,8 +7,11 @@ import math
 from collections.abc import Mapping, Sequence
 from dataclasses import replace
 from datetime import UTC, datetime, timedelta
+from statistics import median
+from typing import Literal
 from uuid import UUID, uuid4
 
+from research_platform.runs.activity import StepTotals
 from research_platform.runs.contracts import (
     AnswerOutcome,
     ClaimResult,
@@ -106,27 +109,65 @@ class InMemoryRunStore:
             key=lambda run: (run.created_at, run.run_id),
             reverse=True,
         )
+        return tuple(self._summary(run) for run in runs[:limit])
+
+    def _summary(self, run: StoredRun) -> RunSummary:
+        run_id = run.run_id
+        return RunSummary(
+            run_id=run_id,
+            status=run.status,
+            mode=run.mode,
+            question=run.request.question,
+            answer_outcome=(
+                self._answers[run_id][1] if run_id in self._answers else None
+            ),
+            failure_category=(
+                self._failures[run_id][0] if run_id in self._failures else None
+            ),
+            created_at=run.created_at,
+            completed_at=run.completed_at,
+            active_seconds=run.active_seconds,
+        )
+
+    async def list_runs_since(
+        self, principal: str, since: datetime
+    ) -> tuple[RunSummary, ...]:
+        runs = sorted(
+            (
+                run
+                for run in self._runs.values()
+                if run.principal == principal and run.created_at >= since
+            ),
+            key=lambda run: (run.created_at, run.run_id),
+            reverse=True,
+        )
+        return tuple(self._summary(run) for run in runs)
+
+    async def step_totals(
+        self, principal: str, since: datetime
+    ) -> tuple[StepTotals, ...]:
+        groups: dict[tuple[Literal["model", "tool"], str], list[tuple[str, float]]] = {}
+        for run in await self.list_runs_since(principal, since):
+            for call in self._llm_calls.get(run.run_id, []):
+                record = call.record
+                groups.setdefault(("model", record.kind.value), []).append(
+                    (record.status, record.duration_ms / 1000)
+                )
+            for tool in self.tool_calls(run.run_id):
+                groups.setdefault(("tool", tool.tool_name), []).append(
+                    (tool.status, tool.duration_ms / 1000)
+                )
         return tuple(
-            RunSummary(
-                run_id=run.run_id,
-                status=run.status,
-                mode=run.mode,
-                question=run.request.question,
-                answer_outcome=(
-                    self._answers[run.run_id][1]
-                    if run.run_id in self._answers
-                    else None
-                ),
-                failure_category=(
-                    self._failures[run.run_id][0]
-                    if run.run_id in self._failures
-                    else None
-                ),
-                created_at=run.created_at,
-                completed_at=run.completed_at,
-                active_seconds=run.active_seconds,
+            StepTotals(
+                source=source,
+                name=name,
+                calls=len(calls),
+                failed=sum(status in ("failed", "rejected") for status, _ in calls),
+                total_seconds=sum(seconds for _, seconds in calls),
+                median_seconds=median(seconds for _, seconds in calls),
+                slowest_seconds=max(seconds for _, seconds in calls),
             )
-            for run in runs[:limit]
+            for (source, name), calls in groups.items()
         )
 
     async def count_active_runs(self, principal: str) -> int:

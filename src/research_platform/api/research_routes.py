@@ -10,12 +10,14 @@ from pydantic import BaseModel, ConfigDict
 
 from research_platform.auth.keys import Principal, Scope
 from research_platform.observability.request_context import get_request_id
+from research_platform.runs.activity import ActivityView
 from research_platform.runs.contracts import ResearchRequest, ResearchRunView, RunPage
 from research_platform.runs.record_views import ModelCallTextView, RunRecordView
 from research_platform.services.capabilities import (
     MeView,
     ResearchAPIServices,
     ResearchCapabilities,
+    StatusView,
 )
 
 from .rate_limits import RouteClass, rate_limited
@@ -53,7 +55,7 @@ def create_research_router(
         state = request.app.state
         return ResearchCapabilities(
             settings=state.settings,
-            phase2=None,
+            phase2=getattr(state, "phase2_services", None),
             research=_active_services(request, services),
             max_active_runs_per_principal=(
                 state.rate_limit_settings.max_active_runs_per_principal
@@ -100,6 +102,34 @@ def create_research_router(
         ],
     ) -> MeView:
         return await capabilities(request).me(principal=principal)
+
+    @router.get(
+        "/v1/activity",
+        response_model=ActivityView,
+        summary="Add up your recent research runs",
+    )
+    async def get_activity(
+        request: Request,
+        principal: Annotated[
+            Principal, Depends(rate_limited(Scope.READ, RouteClass.RUN_READ))
+        ],
+        days: Annotated[int, Query(ge=1, le=90)] = 7,
+    ) -> ActivityView:
+        return await capabilities(request).activity(principal=principal, days=days)
+
+    @router.get(
+        "/v1/status",
+        response_model=StatusView,
+        summary="Describe what runs on this machine now",
+    )
+    async def get_status(
+        request: Request,
+        _principal: Annotated[
+            Principal, Depends(rate_limited(Scope.READ, RouteClass.RUN_READ))
+        ],
+    ) -> StatusView:
+        report = await request.app.state.dependency_checker.check()
+        return await capabilities(request).status(dependencies=report.dependencies)
 
     @router.get(
         "/v1/research/{run_id}",

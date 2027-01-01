@@ -26,7 +26,7 @@ Read the chapters in order the first time; afterwards use them as reference.
 The guide summarizes and links to these; they hold the full detail.
 
 - [Architecture overview](../architecture/overview.md): component table and sequence diagrams.
-- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0041).
+- [Architecture decision records](../adr/): why each significant choice was made (ADR-0001 to ADR-0042).
 - [Benchmarks](../reference/benchmarks.md), the [writing-model comparison](../reference/writer-model-comparison.md) and [failure analysis](../reference/failure-analysis.md): measured results.
 - [Operations guides](../operations/): procedures for deployment, search, the generator, MCP, authentication, observability, evaluation and retention.
 - [Design](../design.md): purpose, how the parts fit together, rules and known limits. Where this guide and the design disagree, the design wins.

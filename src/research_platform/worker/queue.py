@@ -40,6 +40,19 @@ class IngestionQueue:
     def __init__(self, pool: asyncpg.Pool) -> None:
         self._pool = pool
 
+    async def backlog(self) -> tuple[int, int]:
+        """Requests waiting for the worker, and requests it is importing now."""
+        async with self._pool.acquire() as connection:
+            row = await connection.fetchrow(
+                """
+                SELECT count(*) FILTER (WHERE status = 'pending') AS waiting,
+                       count(*) FILTER (WHERE status = 'claimed') AS importing
+                FROM ingestion_requests
+                WHERE status IN ('pending', 'claimed')
+                """
+            )
+        return row["waiting"], row["importing"]
+
     async def pending_count(self) -> int:
         """Number of requests pending or claimed."""
         async with self._pool.acquire() as connection:

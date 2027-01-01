@@ -14,6 +14,7 @@ import asyncpg  # type: ignore[import-untyped]
 
 from research_platform.llm.contracts import ChatMessage
 from research_platform.llm.types import CallKind
+from research_platform.runs.activity import StepTotals
 from research_platform.runs.contracts import (
     AnswerOutcome,
     ClaimResult,
@@ -182,28 +183,56 @@ class RunRepository:
                 before[1] if before is not None else None,
                 limit,
             )
-        return tuple(
-            RunSummary(
-                run_id=row["id"],
-                status=RunStatus(row["status"]),
-                mode=ResearchMode(row["mode"]),
-                question=row["question"],
-                answer_outcome=(
-                    AnswerOutcome(row["answer_outcome"])
-                    if row["answer_outcome"] is not None
-                    else None
-                ),
-                failure_category=(
-                    FailureCategory(row["failure_category"])
-                    if row["failure_category"] is not None
-                    else None
-                ),
-                created_at=row["created_at"],
-                completed_at=row["completed_at"],
-                active_seconds=row["active_seconds"],
+        return tuple(_run_summary(row) for row in rows)
+
+    async def list_runs_since(
+        self, principal: str, since: datetime
+    ) -> tuple[RunSummary, ...]:
+        """One principal's runs created at or after ``since``, newest first."""
+        async with self._pool.acquire() as connection:
+            rows = await connection.fetch(
+                """
+                SELECT id, status, mode, request->>'question' AS question, answer_outcome,
+                       failure_category, created_at, completed_at, active_seconds
+                FROM research_runs
+                WHERE principal = $1 AND created_at >= $2
+                ORDER BY created_at DESC, id DESC
+                """,
+                principal,
+                since,
             )
-            for row in rows
-        )
+        return tuple(_run_summary(row) for row in rows)
+
+    async def step_totals(
+        self, principal: str, since: datetime
+    ) -> tuple[StepTotals, ...]:
+        """Add up the tool and model calls of the runs ``list_runs_since`` returns."""
+        async with self._pool.acquire() as connection:
+            rows = await connection.fetch(
+                """
+                WITH runs AS (
+                    SELECT id FROM research_runs
+                    WHERE principal = $1 AND created_at >= $2
+                ), steps AS (
+                    SELECT 'model' AS source, kind AS name, status, duration_ms
+                    FROM llm_calls JOIN runs ON runs.id = run_id
+                    UNION ALL
+                    SELECT 'tool', tool_name, status, coalesce(duration_ms, 0)
+                    FROM tool_calls JOIN runs ON runs.id = run_id
+                )
+                SELECT source, name, count(*) AS calls,
+                       count(*) FILTER (WHERE status IN ('failed', 'rejected')) AS failed,
+                       sum(duration_ms) / 1000 AS total_seconds,
+                       percentile_cont(0.5) WITHIN GROUP (ORDER BY duration_ms) / 1000
+                           AS median_seconds,
+                       max(duration_ms) / 1000 AS slowest_seconds
+                FROM steps
+                GROUP BY source, name
+                """,
+                principal,
+                since,
+            )
+        return tuple(StepTotals.model_validate(dict(row)) for row in rows)
 
     async def list_runs(
         self, statuses: Sequence[RunStatus], *, limit: int = 100
@@ -980,6 +1009,28 @@ async def _validate_claim_evidence(
     stored = {row["handle"]: (row["chunk_id"], row["paper_id"]) for row in rows}
     if stored != requested:
         raise ValueError("claim evidence must match evidence stored for this run")
+
+
+def _run_summary(row: asyncpg.Record) -> RunSummary:
+    return RunSummary(
+        run_id=row["id"],
+        status=RunStatus(row["status"]),
+        mode=ResearchMode(row["mode"]),
+        question=row["question"],
+        answer_outcome=(
+            AnswerOutcome(row["answer_outcome"])
+            if row["answer_outcome"] is not None
+            else None
+        ),
+        failure_category=(
+            FailureCategory(row["failure_category"])
+            if row["failure_category"] is not None
+            else None
+        ),
+        created_at=row["created_at"],
+        completed_at=row["completed_at"],
+        active_seconds=row["active_seconds"],
+    )
 
 
 def _stored_run(row: asyncpg.Record) -> StoredRun:

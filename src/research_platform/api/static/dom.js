@@ -39,6 +39,16 @@ export function fmtMs(milliseconds) {
     : `${Math.round(milliseconds)} ms`;
 }
 
+// For times that can be long: 850 ms, 42 s, 9 min 51 s, 1 h 30 min.
+export function fmtDuration(milliseconds) {
+  const seconds = Math.round(milliseconds / 1000);
+  if (seconds < 60) return fmtMs(milliseconds);
+  const [large, small, units] = seconds < 3600
+    ? [Math.floor(seconds / 60), seconds % 60, ["min", "s"]]
+    : [Math.floor(seconds / 3600), Math.floor((seconds % 3600) / 60), ["h", "min"]];
+  return `${large} ${units[0]}${small ? ` ${small} ${units[1]}` : ""}`;
+}
+
 export function fmtInt(value) {
   return value.toLocaleString("en-US");
 }

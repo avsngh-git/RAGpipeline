@@ -337,6 +337,7 @@ def create_app(
     app.state.phase2_services = api_services
     app.state.research_services = research_services
     app.state.settings = settings
+    app.state.dependency_checker = dependency_checker
     app.state.auth_settings = auth_settings
     app.state.api_key_store = api_key_store
     app.state.rate_limit_settings = rate_limit_settings
@@ -435,7 +436,7 @@ async def _build_research_services(
         unload_ollama_model,
         writer_decoding_settings,
     )
-    from research_platform.llm.probe import OllamaProbe
+    from research_platform.llm.probe import OllamaProbe, loaded_ollama_models
     from research_platform.observability.content import (
         TraceContent,
         trace_content_from_env,
@@ -470,6 +471,7 @@ async def _build_research_services(
         raise RuntimeError("Phase 2 API services are incomplete")
 
     store = RunRepository(runtime.pool)
+    ingestion_queue = IngestionQueue(runtime.pool)
     related = RelatedPaperReader(runtime.pool)
     discovery = await _build_discovery_service(settings, runtime, stack)
     similarity = _build_similarity_reader(settings, runtime)
@@ -524,7 +526,7 @@ async def _build_research_services(
             budgets=RunBudgets.model_validate(
                 {"max_papers_per_wait": DiscoverySettings().max_papers_per_wait}
             ),
-            ingestion=IngestionQueue(runtime.pool),
+            ingestion=ingestion_queue,
             serving_resolver=current_serving,
             code_revision=code_revision(),
             decoding=decoding_settings(settings),
@@ -556,6 +558,8 @@ async def _build_research_services(
         llm_available=OllamaProbe(
             llm_http, models=(settings.llm_model, settings.llm_writer_model)
         ),
+        loaded_models=functools.partial(loaded_ollama_models, llm_http),
+        import_backlog=ingestion_queue.backlog,
     )
 
 

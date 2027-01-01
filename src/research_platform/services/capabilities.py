@@ -2,11 +2,12 @@
 
 from __future__ import annotations
 
-from asyncio import CancelledError, timeout
+from asyncio import CancelledError, gather, timeout, to_thread
 from asyncio import TimeoutError as AsyncTimeoutError
-from collections.abc import Awaitable, Callable
+from collections.abc import Awaitable, Callable, Mapping
 from dataclasses import dataclass
-from typing import TYPE_CHECKING, Any, Literal, Protocol, cast
+from datetime import UTC, datetime, timedelta
+from typing import TYPE_CHECKING, Any, Literal, Protocol, TypeVar, cast
 from uuid import UUID
 
 from pydantic import BaseModel, ConfigDict, ValidationError
@@ -14,6 +15,14 @@ from pydantic import BaseModel, ConfigDict, ValidationError
 from research_platform.auth.keys import Principal, Scope
 from research_platform.config import Settings
 from research_platform.ingestion.indexing import SnapshotIndexMismatch
+from research_platform.observability.machine import (
+    LoadedModel,
+    MemoryUse,
+    app_memory_bytes,
+    gpu_memory,
+    system_memory,
+)
+from research_platform.runs.activity import ActivityView, summarize_activity
 from research_platform.runs.contracts import (
     FailureCategory,
     ResearchRequest,
@@ -62,6 +71,8 @@ from research_platform.services.citation_cursor import decode_cursor, encode_cur
 from research_platform.services.errors import AppError
 from research_platform.services.run_cursor import decode_run_cursor, encode_run_cursor
 
+_T = TypeVar("_T")
+
 if TYPE_CHECKING:
     from research_platform.runs.store import StoredRun as StoredRun
 
@@ -75,6 +86,8 @@ class ResearchAPIServices:
     serving: ServingIdentity
     serving_resolver: Callable[[], Awaitable[ServingIdentity]] | None = None
     llm_available: Callable[[], Awaitable[bool]] | None = None
+    loaded_models: Callable[[], Awaitable[tuple[LoadedModel, ...] | None]] | None = None
+    import_backlog: Callable[[], Awaitable[tuple[int, int]]] | None = None
 
 
 ResearchRunsState = Literal[
@@ -90,6 +103,22 @@ class MeView(BaseModel):
     scopes: tuple[str, ...]
     research_runs: ResearchRunsState
     evidence_text: bool
+
+
+class StatusView(BaseModel):
+    """What runs on this machine now. ``None`` means it could not be read."""
+
+    model_config = ConfigDict(frozen=True, extra="forbid")
+    database: bool
+    search_index: bool
+    search_models: bool
+    language_models: bool
+    system_memory: MemoryUse | None
+    app_memory_bytes: int | None
+    gpu_memory: MemoryUse | None
+    loaded_models: tuple[LoadedModel, ...] | None
+    imports_waiting: int | None
+    imports_running: int | None
 
 
 class SearchExecutor(Protocol):
@@ -189,6 +218,16 @@ def safe_call_error(error: Exception) -> AppError:
     if isinstance(error, (ValueError, ValidationError)):
         return AppError("invalid_request", "The request is invalid.", 422)
     return AppError("internal_error", "The request could not be completed.", 500)
+
+
+async def _read(source: Callable[[], Awaitable[_T]] | None) -> _T | None:
+    """One optional reading for the status; a failure must not hide the others."""
+    if source is None:
+        return None
+    try:
+        return await source()
+    except Exception:
+        return None
 
 
 async def bounded_call(operation: Callable[[], Awaitable[Any]]) -> Any:
@@ -508,6 +547,43 @@ class ResearchCapabilities:
             evidence_text=(
                 self.settings.evidence_access_profile == "trusted_private_local"
             ),
+        )
+
+    async def activity(self, *, principal: Principal, days: int) -> ActivityView:
+        """The principal's own runs of the last days, added up."""
+        if self.research is None:
+            raise AppError(
+                "service_unavailable",
+                "The research service is not configured.",
+                status_code=503,
+            )
+        since = datetime.now(UTC) - timedelta(days=days)
+        store = self.research.store
+        runs, steps = await gather(
+            store.list_runs_since(principal.name, since),
+            store.step_totals(principal.name, since),
+        )
+        return summarize_activity(since, runs, steps)
+
+    async def status(self, *, dependencies: Mapping[str, bool]) -> StatusView:
+        """What runs on this machine now; a part that cannot be read stays empty."""
+        research = self.research
+        available, models, backlog = await gather(
+            _read(research.llm_available if research else None),
+            _read(research.loaded_models if research else None),
+            _read(research.import_backlog if research else None),
+        )
+        return StatusView(
+            database=dependencies.get("postgres", False),
+            search_index=dependencies.get("qdrant", False),
+            search_models=self.phase2 is not None and self.phase2.search is not None,
+            language_models=available is True,
+            system_memory=system_memory(),
+            app_memory_bytes=app_memory_bytes(),
+            gpu_memory=await to_thread(gpu_memory),
+            loaded_models=models,
+            imports_waiting=backlog[0] if backlog else None,
+            imports_running=backlog[1] if backlog else None,
         )
 
     async def search_papers(
